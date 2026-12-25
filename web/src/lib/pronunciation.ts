@@ -1,5 +1,10 @@
+import { Converter } from "opencc-js/t2cn";
 import { pinyin } from "pinyin-pro";
 import { stripPunctuation } from "@/lib/speechRecognition";
+
+/** Recognisers sometimes answer in traditional characters, which pinyin-pro
+ *  reads one by one: 歡 becomes huān where 欢 in 喜欢 is a light huan. */
+const simplify = Converter({ from: "t", to: "cn" });
 
 /**
  * Compares what the recogniser heard with the target by SOUND, not by
@@ -16,6 +21,8 @@ export interface Syllable {
   final: string;
   /** 1-4, or 0 for the neutral tone. */
   tone: number;
+  /** The tone as said in the sentence: a third tone rises before another. */
+  spoken: number;
 }
 
 export interface Mismatch {
@@ -29,7 +36,7 @@ export interface Mismatch {
 
 export function toSyllables(hanzi: string): Syllable[] {
   // Only hanzi, so every array below lines up with `chars`.
-  const chars = Array.from(stripPunctuation(hanzi)).filter((c) => /\p{Script=Han}/u.test(c));
+  const chars = Array.from(stripPunctuation(simplify(hanzi))).filter((c) => /\p{Script=Han}/u.test(c));
   const text = chars.join("");
   if (!text) return [];
   const read = (pattern: "pinyin" | "initial" | "final" | "num") =>
@@ -39,17 +46,21 @@ export function toSyllables(hanzi: string): Syllable[] {
       toneType: pattern === "pinyin" ? "symbol" : "none",
     }) as string[];
   const [full, initials, finals, tones] = [read("pinyin"), read("initial"), read("final"), read("num")];
+  const tone = (i: number) => Number(tones[i] ?? 0);
   return chars.map((char, i) => {
     const initial = initials[i] ?? "";
     let final = finals[i] ?? "";
     // Pinyin spells ü as u after y: yu, yue, yuan, yun.
     if (initial === "y" && final.startsWith("u")) final = `ü${final.slice(1)}`;
-    return { char, pinyin: full[i] ?? "", initial, final, tone: Number(tones[i] ?? 0) };
+    return { char, pinyin: full[i] ?? "", initial, final, tone: tone(i), spoken: tone(i) === 3 && tone(i + 1) === 3 ? 2 : tone(i) };
   });
 }
 
 const sameSound = (a: Syllable, b: Syllable) => a.initial === b.initial && a.final === b.final;
-const same = (a: Syllable, b: Syllable) => sameSound(a, b) && a.tone === b.tone;
+// The same character counts as a match even when a misheard neighbour changed
+// its reading: 欢 is light in 喜欢, but not once 喜 is heard as 西.
+const same = (a: Syllable, b: Syllable) =>
+  a.char === b.char || (sameSound(a, b) && (a.tone === b.tone || a.spoken === b.spoken));
 
 function kindOf(expected: Syllable, heard: Syllable): MismatchKind {
   if (sameSound(expected, heard)) return "tone";
@@ -115,9 +126,12 @@ const INITIAL_IPA: Record<string, string> = {
   b: "p", p: "pʰ", d: "t", t: "tʰ", g: "k", k: "kʰ", h: "x", m: "m", n: "n", f: "f", l: "l",
 };
 
+const risingThird = (s: Syllable) => s.tone === 3 && s.spoken === 2;
+
 /** The sound to work on, as the tutor names it: IPA, or "tone 2". */
 export function mismatchPhoneme(m: Mismatch): string | null {
   if (m.kind === "missing" || m.kind === "syllable") return null;
+  if (m.kind === "tone" && risingThird(m.expected)) return "tone 3 rising";
   if (m.kind === "tone") return m.expected.tone ? `tone ${m.expected.tone}` : "neutral tone";
   if (m.kind === "initial") return INITIAL_IPA[m.expected.initial] ?? (m.expected.initial || null);
   if (m.expected.final.startsWith("ü")) return "y";
@@ -150,8 +164,10 @@ export function describeMismatch(m: Mismatch): { detail: string; from: string; t
   const { expected: e, heard: h, kind } = m;
   if (!h) return null;
   if (kind === "tone") {
+    const name = e.tone ? `Tone ${e.tone}` : "The neutral tone";
+    const should = risingThird(e) ? "rises before another third tone" : TONE_SHAPE[e.tone];
     return {
-      detail: `Right sounds, wrong tone. ${e.tone ? `Tone ${e.tone}` : "The neutral tone"} ${TONE_SHAPE[e.tone]}; the one heard ${TONE_SHAPE[h.tone]}.`,
+      detail: `Right sounds, wrong tone. ${name} ${should}; the one heard ${TONE_SHAPE[h.spoken]}.`,
       from: e.pinyin,
       to: h.pinyin,
     };

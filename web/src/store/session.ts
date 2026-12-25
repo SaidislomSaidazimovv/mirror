@@ -56,10 +56,11 @@ export interface TutorExplanation {
   /** Which engine produced this content:
    *  - "openai"   — primary (GPT-4o-mini, set in /api/explain.py)
    *  - "gemini"   — automatic backup when OpenAI is unreachable
+   *  - "guide" — the written tone cues, used for every tone mismatch
    *  - "fallback" — the offline phoneme × L1 × language library
    *    (used when both live providers fail or while a live call
    *    is in flight) */
-  source: "openai" | "gemini" | "fallback";
+  source: "openai" | "gemini" | "fallback" | "guide";
   language: TutorLanguage;
 }
 

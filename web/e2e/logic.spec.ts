@@ -1,3 +1,4 @@
+import { getInstantTutor } from "../src/lib/tutorFallback";
 import { sentenceCells } from "../src/lib/tones";
 import { expect, test } from "@playwright/test";
 import { movementMatch } from "../src/lib/movementMatch";
@@ -12,7 +13,12 @@ test("comparison is by sound", () => {
     // target, heard, kind, phoneme, match %
     [HERO, "我喜欢学中文。", null, null, 100],
     ["他是老师", "她是老师", null, null, 100],
+    [HERO, "我喜歡學中文。", null, null, 100], // traditional characters
+    [HERO, "我喜歡雪中文", "tone", "tone 2", 83],
     [HERO, "我喜欢雪中文", "tone", "tone 2", 83],
+    [HERO, "握喜欢学中文", "tone", "tone 3 rising", 83],
+    [HERO, "我西欢学中文", "tone", "tone 3", 83],
+    ["你好", "泥好", null, null, 100], // sounds the same before a third tone
     ["知道", "吃到", "initial", "ʈʂ", 50],
     ["绿色", "路色", "final", "y", 50],
     ["下雨", "下五", "syllable", null, 50],
@@ -79,4 +85,13 @@ test("a breathy patch does not break the pitch line", () => {
   const p = pitchContour(x);
   const gap = Math.max(...p.slice(1).map((q, i) => q.x - p[i].x));
   expect(gap).toBeLessThan(0.05);
+});
+
+test("every tone has its own written advice in every language", () => {
+  const tones = ["tone 1", "tone 2", "tone 3", "tone 3 rising", "tone 4", "neutral tone"];
+  for (const language of ["uz", "ru", "en"] as const) {
+    const said = tones.map((t) => getInstantTutor(t, language));
+    expect(new Set(said.map((s) => s.explanation)).size).toBe(tones.length);
+    expect(said.every((s) => s.source === "guide")).toBe(true);
+  }
 });

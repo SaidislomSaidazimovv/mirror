@@ -218,11 +218,11 @@ export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
           {mismatch.kind === "tone" && mismatch.heard && (
             <div className="mt-4 grid grid-cols-2 text-center">
               <div>
-                <ToneLine shape={toneShape(mismatch.expected.tone)} width={6} delay={0.8} className="h-16" />
+                <ToneLine shape={toneShape(mismatch.expected.spoken)} width={6} delay={0.8} className="h-16" />
                 <div className="mt-2 text-sm text-fg/70">Target</div>
               </div>
               <div className="text-signal-600">
-                <ToneLine shape={toneShape(mismatch.heard.tone)} width={6} delay={1.2} className="h-16" />
+                <ToneLine shape={toneShape(mismatch.heard.spoken)} width={6} delay={1.2} className="h-16" />
                 <div className="mt-2 text-sm">Heard</div>
               </div>
             </div>

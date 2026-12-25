@@ -1,5 +1,7 @@
 /**
- * Offline articulation cues, shown when the live tutor is unreachable.
+ * Written articulation cues. Tones always use these, because the live tutor
+ * kept telling learners to drop the voice after a rising tone; other sounds use
+ * them when the live tutor is unreachable.
  * Deliberately about how to make the target sound only: claims about what a
  * learner's first language does belong to a source we can point at.
  */
@@ -46,6 +48,16 @@ const CUES: Record<string, Cue> = {
     ru: ["Третий тон низкий: голос опускается и остаётся внизу.", "Опустите голос в самый низ и задержите его там."],
     en: ["Tone 3 is low: the voice drops and stays down.", "Drop to the bottom of your voice and stay there."],
   },
+  "tone 3 rising": {
+    uz: ["Uchinchi ton boshqa uchinchi tondan oldin ko'tarilib aytiladi, xuddi ikkinchi tondek.", "Shu bo'g'inni «a?» deb so'ragandek ko'taring, keyingisini esa past ayting."],
+    ru: ["Третий тон перед другим третьим тоном поднимается, как второй.", "Поднимите этот слог, как в вопросе «а?», а следующий скажите низко."],
+    en: ["A third tone rises before another third tone, just like tone 2.", "Lift this syllable like “huh?” and say the next one low."],
+  },
+  "neutral tone": {
+    uz: ["Bu bo'g'in yengil tonda: qisqa va urg'usiz aytiladi.", "Oldingi bo'g'inni to'liq ayting, bunisini esa unga qisqa qilib ulab yuboring."],
+    ru: ["Этот слог в лёгком тоне: он короткий и безударный.", "Скажите предыдущий слог полностью, а этот коротко присоедините к нему."],
+    en: ["This syllable has the neutral tone: short and unstressed.", "Give the syllable before it full length and let this one follow briefly."],
+  },
   "tone 4": {
     uz: ["To'rtinchi ton yuqoridan pastga keskin tushadi.", "Qat'iy buyruq bergandek qisqa ayting."],
     ru: ["Четвёртый тон резко падает сверху вниз.", "Скажите слог коротко, как твёрдый приказ."],
@@ -59,7 +71,9 @@ const GENERIC: Cue = {
   en: ["This syllable came out differently.", "Play the model slowly and repeat only this syllable three times."],
 };
 
+export const isTone = (phoneme: string) => phoneme.includes("tone");
+
 export function getInstantTutor(phoneme: string, language: TutorLanguage): TutorExplanation {
   const [explanation, tip] = (CUES[phoneme] ?? GENERIC)[language];
-  return { explanation, tip, source: "fallback", language };
+  return { explanation, tip, source: isTone(phoneme) ? "guide" : "fallback", language };
 }

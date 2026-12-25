@@ -62,7 +62,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
           <div className="flex items-center gap-2">
             <Sparkles className="h-3.5 w-3.5 text-fg/60 shrink-0" strokeWidth={1.5} />
             <span className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-              AI Tutor · {providerLabel}
+              {tutor?.source === "guide" ? "Tutor · Tone guide" : `AI Tutor · ${providerLabel}`}
             </span>
           </div>
 
@@ -119,6 +119,8 @@ export function AITutorPanel({ onLanguageChange }: Props) {
                   ? "OpenAI · Live"
                   : tutor.source === "gemini"
                     ? "Gemini · Live"
+                    : tutor.source === "guide"
+                      ? "Written guide"
                     : "Offline fallback"}
               </span>
               <span>Lang · {tutor.language.toUpperCase()}</span>

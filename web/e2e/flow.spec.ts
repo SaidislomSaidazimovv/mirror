@@ -125,11 +125,9 @@ test("a wrong tone is reported as a tone", async ({ page }) => {
   await record(page);
   await expect(page.getByText("Tone mismatch")).toBeVisible();
   await expect(page.getByText("Expected 学 (xué), heard 雪 (xuě).")).toBeVisible();
-  expect(calls.find((c) => c.path === "explain")?.body).toMatchObject({
-    phoneme: "tone 2",
-    expected: "xué",
-    heard: "xuě",
-  });
+  // Tone advice is written, not generated.
+  await expect(page.getByText("Ikkinchi ton o'rtadan yuqoriga ko'tariladi.")).toBeVisible();
+  expect(calls.some((c) => c.path === "explain")).toBe(false);
 });
 
 test("a custom sentence is compared with itself", async ({ page }) => {
@@ -253,7 +251,7 @@ test("a denied microphone is explained", async ({ page }) => {
 });
 
 test("the chosen tutor language is kept for the next attempt", async ({ page }) => {
-  const calls = await open(page, { heard: "我喜欢雪中文" });
+  const calls = await open(page, { heard: "我喜欢削中文" });
   await useDemoVoice(page);
   await record(page);
   await page.getByRole("tab", { name: "RU" }).click();
