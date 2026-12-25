@@ -10,6 +10,8 @@
  * ("Demo Cannot Fail") so we degrade to pre-rendered fallbacks fast.
  */
 
+import { toWav } from "@/lib/audio";
+
 const BASE = import.meta.env.VITE_API_BASE_URL || "";
 
 export interface AsrResponse {
@@ -104,7 +106,8 @@ export const api = {
    */
   async asr(audio: Blob): Promise<AsrResponse> {
     const fd = new FormData();
-    fd.append("audio", audio, "target.webm");
+    const wav = await toWav(audio).catch(() => null);
+    fd.append("audio", wav ?? audio, wav ? "target.wav" : "target.webm");
     // 90s — HF Whisper cold start can hit 60s + transcription time.
     // The backend sends `x-wait-for-model: true` so HF holds until ready.
     return postWithTimeout<AsrResponse>("/api/asr", fd, 90000);
