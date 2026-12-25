@@ -310,3 +310,14 @@ test("the camera opens straight from the first screen and closes back to it", as
   await page.getByRole("button", { name: "Close camera" }).click();
   await expect(page.getByLabel("Capture reference first")).toBeVisible();
 });
+
+test("without browser recognition the server gets a WAV of the recording", async ({ page }) => {
+  await open(page, { heard: "", whisper: "我喜歡學中文。" });
+  await useDemoVoice(page);
+  const sent = page.waitForRequest("**/api/asr");
+  await record(page);
+  const body = (await sent).postDataBuffer()!;
+  expect(body.includes('filename="target.wav"')).toBe(true);
+  expect(body.subarray(body.indexOf("RIFF")).length).toBeGreaterThan(8000);
+  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+});
