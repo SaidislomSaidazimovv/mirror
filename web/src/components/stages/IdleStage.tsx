@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { Mic, AlertCircle, ArrowRight } from "lucide-react";
+import { Camera, Mic, AlertCircle, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LanguageToggle } from "@/components/LanguageToggle";
@@ -16,6 +16,7 @@ import type { DemoSentence } from "@/lib/demoData";
 interface Props {
   onStartRecording: () => void;
   onStartReference: () => void;
+  onOpenCamera: () => void;
   micError: string | null;
 }
 
@@ -30,7 +31,7 @@ interface Props {
  * demo voice" button lives on the ReferenceStage for time-pressed
  * walkthroughs.
  */
-export function IdleStage({ onStartRecording, onStartReference, micError }: Props) {
+export function IdleStage({ onStartRecording, onStartReference, onOpenCamera, micError }: Props) {
   const reference = useSession((s) => s.reference);
   const clone = useSession((s) => s.clone);
   const setCustomSentence = useSession((s) => s.setCustomSentence);
@@ -150,6 +151,10 @@ export function IdleStage({ onStartRecording, onStartReference, micError }: Prop
               Capture reference <ArrowRight className="h-4 w-4" />
             </Button>
           )}
+
+          <Button variant="outline" onClick={onOpenCamera}>
+            <Camera className="h-4 w-4" /> Practise lips on camera
+          </Button>
         </div>
 
         <div className="mt-14 max-w-4xl mx-auto">

@@ -395,7 +395,11 @@ export default function App() {
 
   const onGoldenContinue = useCallback(() => session.goto("mirror"), [session]);
 
-  const onMirrorDone = useCallback(() => session.goto("resolved"), [session]);
+  // Opened from the first screen there is no attempt to report on.
+  const onMirrorDone = useCallback(
+    () => (session.targetRecording ? session.goto("resolved") : resetAttempt()),
+    [session, resetAttempt]
+  );
 
   /* ----------- Reference capture sub-flow ----------- */
 
@@ -554,6 +558,7 @@ export default function App() {
             <IdleStage
               onStartRecording={onStartRecording}
               onStartReference={onStartReference}
+              onOpenCamera={() => session.goto("mirror")}
               micError={mainRec.error}
             />
           </StageView>
@@ -587,7 +592,7 @@ export default function App() {
           </StageView>
         ) : session.stage === "mirror" ? (
           <StageView stageKey="mirror" variant="fade">
-            <MirrorStage onDone={onMirrorDone} onSkip={onMirrorDone} />
+            <MirrorStage onDone={onMirrorDone} onSkip={onMirrorDone} standalone={!session.targetRecording} />
           </StageView>
         ) : session.stage === "resolved" ? (
           <StageView stageKey="resolved" variant="slide">

@@ -302,3 +302,13 @@ for (const width of [320, 375, 768, 900, 1024]) {
     expect(await overflow()).toBe(0);
   });
 }
+
+test("the camera opens straight from the first screen and closes back to it", async ({ page }) => {
+  await open(page, { heard: HERO });
+  await page.getByRole("button", { name: "Practise lips on camera" }).click();
+  await expect(page.getByText("Your face · live camera")).toBeVisible();
+  const playing = () => page.locator("video").evaluate((v: HTMLVideoElement) => !v.paused && v.videoWidth > 0);
+  await expect.poll(playing).toBe(true);
+  await page.getByRole("button", { name: "Close camera" }).click();
+  await expect(page.getByLabel("Capture reference first")).toBeVisible();
+});

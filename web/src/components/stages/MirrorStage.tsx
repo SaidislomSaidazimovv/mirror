@@ -30,6 +30,8 @@ function supportsWebGL2(): boolean {
 interface Props {
   onDone: () => void;
   onSkip: () => void;
+  /** Opened straight from the first screen, without a recording. */
+  standalone?: boolean;
 }
 
 /**
@@ -46,7 +48,7 @@ interface Props {
  * to a static SVG target and a "model unavailable" badge — the loop
  * still completes via the Skip button.
  */
-export function MirrorStage({ onDone, onSkip }: Props) {
+export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
   const sentence = useActiveSentence();
   const setPeakMirrorAlignmentPct = useSession((s) => s.setPeakMirrorAlignmentPct);
   const peakSoFar = useSession((s) => s.peakMirrorAlignmentPct);
@@ -274,33 +276,16 @@ export function MirrorStage({ onDone, onSkip }: Props) {
   }, [displayedAlignment]);
 
   return (
-    <div className="container py-8 sm:py-12 md:py-14">
+    <div className="container py-6 sm:py-8">
       <div className="max-w-5xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-4">
           <Badge variant="gold">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-gold animate-pulse" />
             LIP MIRROR · FACE LANDMARKER
           </Badge>
           <Button variant="ghost" size="sm" onClick={onSkip}>
-            <X className="h-4 w-4" /> Skip mirror
+            <X className="h-4 w-4" /> {standalone ? "Close camera" : "Skip mirror"}
           </Button>
-        </div>
-
-        {/* Hero match score — large mono number, counts up smoothly,
-            turns success-green at ≥90 with a soft glow. The displayed
-            value is the raw alignment from the tracker; there is no
-            multiplier behind it. */}
-        <div className={cn("mb-6", has3D ? "grid sm:grid-cols-[auto_minmax(0,1fr)] gap-x-10 gap-y-4 items-center" : "flex justify-center")}>
-          {has3D ? (
-            <>
-              <MatchScore value={displayedAlignment} />
-              <OpeningTrace samples={tracker.samples} targetAt={targetAt} windowSec={windowSec} />
-            </>
-          ) : (
-            <p className="text-sm text-fg/60">
-              This device cannot show the 3D model, so there is no movement score.
-            </p>
-          )}
         </div>
 
         {/* v02 §6.7 split layout — left = synthetic Mandarin avatar,
@@ -418,9 +403,26 @@ export function MirrorStage({ onDone, onSkip }: Props) {
               </div>
             </div>
             <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-              Your Face
+              Your face · live camera
             </div>
           </div>
+        </div>
+
+        {/* Hero match score — large mono number, counts up smoothly,
+            turns success-green at ≥90 with a soft glow. The displayed
+            value is the raw alignment from the tracker; there is no
+            multiplier behind it. */}
+        <div className={cn("mb-6", has3D ? "grid sm:grid-cols-[auto_minmax(0,1fr)] gap-x-10 gap-y-4 items-center" : "flex justify-center")}>
+          {has3D ? (
+            <>
+              <MatchScore value={displayedAlignment} />
+              <OpeningTrace samples={tracker.samples} targetAt={targetAt} windowSec={windowSec} />
+            </>
+          ) : (
+            <p className="text-sm text-fg/60">
+              This device cannot show the 3D model, so there is no movement score.
+            </p>
+          )}
         </div>
 
         {/* Compact stats row + sentence reference + continue button. */}
