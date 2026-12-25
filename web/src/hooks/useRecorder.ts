@@ -20,6 +20,7 @@ import {
   type AudioPipeline,
   type Recording,
 } from "@/lib/audio";
+import { livePitch, type VoiceSample } from "@/lib/pitch";
 
 const HISTORY = 160;
 const RMS_INTERVAL_MS = 28;
@@ -31,9 +32,13 @@ export interface UseRecorderResult {
   state: RecorderState;
   error: string | null;
   liveSamples: number[];
+  /** Pitch and loudness since the recording started. */
+  liveVoice: VoiceSample[];
   elapsed: number;
   start: () => Promise<boolean>;
   stop: () => Promise<Recording | null>;
+  /** Release the mic and throw the capture away; onFinish never fires. */
+  cancel: () => void;
 }
 
 export function useRecorder(
@@ -53,6 +58,7 @@ export function useRecorder(
   const [state, setState] = useState<RecorderState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [liveSamples, setLiveSamples] = useState<number[]>([]);
+  const [liveVoice, setLiveVoice] = useState<VoiceSample[]>([]);
   const [elapsed, setElapsed] = useState(0);
 
   /** Stop both timers without touching the pipeline. */
@@ -105,6 +111,7 @@ export function useRecorder(
     }
     setError(null);
     setLiveSamples([]);
+    setLiveVoice([]);
     setElapsed(0);
     setState("processing");
 
@@ -131,8 +138,12 @@ export function useRecorder(
       const buf = new Float32Array(live.analyser.fftSize);
       live.analyser.getFloatTimeDomainData(buf);
       let sum = 0;
-      for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-      const rms = Math.sqrt(sum / buf.length);
+      const recent = buf.subarray(-1024);
+      for (let i = 0; i < recent.length; i++) sum += recent[i] * recent[i];
+      const rms = Math.sqrt(sum / recent.length);
+      const hz = rms > 0.003 ? livePitch(buf, live.context.sampleRate) : 0;
+      const t = (performance.now() - startedAtRef.current) / 1000;
+      setLiveVoice((prev) => [...prev, { t, hz, rms }]);
       setLiveSamples((prev) => {
         const next = prev.length >= HISTORY ? prev.slice(-(HISTORY - 1)) : prev.slice();
         next.push(rms);
@@ -158,6 +169,15 @@ export function useRecorder(
   /** Manual stop. Returns the recording (or null on failure). */
   const stop = useCallback(() => finalize(), [finalize]);
 
+  const cancel = useCallback(() => {
+    clearTimers();
+    const live = pipelineRef.current;
+    if (!live) return;
+    pipelineRef.current = null;
+    abortPipeline(live);
+    setState("idle");
+  }, [clearTimers]);
+
   /** On unmount, dispose any live pipeline. */
   useEffect(() => {
     return () => {
@@ -170,5 +190,5 @@ export function useRecorder(
     };
   }, [clearTimers]);
 
-  return { state, error, liveSamples, elapsed, start, stop };
+  return { state, error, liveSamples, liveVoice, elapsed, start, stop, cancel };
 }

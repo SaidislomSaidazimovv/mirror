@@ -1,19 +1,23 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { Mic, AlertCircle, ArrowRight } from "lucide-react";
+import { Camera, Mic, AlertCircle, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { MicError } from "@/components/MicError";
 import { SentencePrompt } from "@/components/SentencePrompt";
 import { CustomSentenceModal } from "@/components/CustomSentenceModal";
 import { SentenceLibraryDropdown } from "@/components/SentenceLibraryDropdown";
 import { useSession } from "@/store/session";
+import { BrushRing } from "@/components/Brush";
 import { ease } from "@/motion/presets";
 import type { DemoSentence } from "@/lib/demoData";
 
 interface Props {
   onStartRecording: () => void;
   onStartReference: () => void;
+  onOpenCamera: () => void;
+  micError: string | null;
 }
 
 /**
@@ -27,7 +31,7 @@ interface Props {
  * demo voice" button lives on the ReferenceStage for time-pressed
  * walkthroughs.
  */
-export function IdleStage({ onStartRecording, onStartReference }: Props) {
+export function IdleStage({ onStartRecording, onStartReference, onOpenCamera, micError }: Props) {
   const reference = useSession((s) => s.reference);
   const clone = useSession((s) => s.clone);
   const setCustomSentence = useSession((s) => s.setCustomSentence);
@@ -51,9 +55,9 @@ export function IdleStage({ onStartRecording, onStartReference }: Props) {
   };
 
   return (
-    <div className="container py-8 sm:py-12 md:py-14 grid place-items-center">
-      <div className="w-full max-w-3xl">
-        <div className="flex justify-end mb-4">
+    <div className="container py-6 sm:py-8 grid place-items-center grid-cols-[minmax(0,1fr)]">
+      <div className="w-full">
+        <div className="flex justify-end mb-4 sm:-mb-7">
           <SentenceLibraryDropdown
             onSelect={handleCustomSelect}
             onNew={() => setCustomModalOpen(true)}
@@ -61,25 +65,9 @@ export function IdleStage({ onStartRecording, onStartReference }: Props) {
         </div>
         <SentencePrompt />
 
-        <div className="mt-10 sm:mt-14 md:mt-16 flex flex-col items-center gap-6">
-          <div className="relative">
-            {/* v02 §5.6 mesh motif — corner accents framing the mic. */}
-            <div
-              className="absolute -top-6 -left-6 w-10 h-10 mesh-corner pointer-events-none"
-              aria-hidden
-            />
-            <div
-              className="absolute -top-6 -right-6 w-10 h-10 mesh-corner pointer-events-none"
-              aria-hidden
-            />
-            <div
-              className="absolute -bottom-6 -left-6 w-10 h-10 mesh-corner pointer-events-none"
-              aria-hidden
-            />
-            <div
-              className="absolute -bottom-6 -right-6 w-10 h-10 mesh-corner pointer-events-none"
-              aria-hidden
-            />
+        <div className="mt-9 sm:mt-10 flex flex-col items-center gap-4">
+          <div className="relative m-7 md:m-8">
+            <BrushRing ready={micEnabled} className="absolute -inset-7 md:-inset-8" />
             {/* v02 §6.2 mic spec:
                  - 120px diameter circle
                  - bg --fg-primary (near black)
@@ -135,11 +123,11 @@ export function IdleStage({ onStartRecording, onStartReference }: Props) {
 
           <div className="text-center max-w-xs sm:max-w-none">
             {micEnabled ? (
-              <div className="font-data text-[11px] uppercase tracking-[0.22em] text-fg/40 leading-relaxed">
+              <div className="font-data text-[11px] uppercase tracking-[0.22em] text-fg/60 leading-relaxed">
                 {/* Full clause on tablets+; mobile drops the
                     "hold to record" middle clause so the line keeps
                     the keyboard hint legible at 288px width. */}
-                Press <kbd className="px-1.5 py-0.5 border border-line text-fg/60 font-data text-[10px]">SPACE</kbd> to speak
+                Press <kbd className="px-1.5 py-0.5 border border-line text-fg/60 font-data text-[11px]">SPACE</kbd> to speak
                 <span className="hidden sm:inline"> · hold to record</span>
                 <span> · auto-stops at 8s</span>
               </div>
@@ -149,6 +137,8 @@ export function IdleStage({ onStartRecording, onStartReference }: Props) {
               </div>
             )}
           </div>
+
+          <MicError message={micError} />
 
           {micEnabled && (
             <div className="mt-2 flex items-center gap-4">
@@ -161,9 +151,13 @@ export function IdleStage({ onStartRecording, onStartReference }: Props) {
               Capture reference <ArrowRight className="h-4 w-4" />
             </Button>
           )}
+
+          <Button variant="outline" onClick={onOpenCamera}>
+            <Camera className="h-4 w-4" /> Practise lips on camera
+          </Button>
         </div>
 
-        <div className="mt-14">
+        <div className="mt-14 max-w-4xl mx-auto">
           <div className="hairline mb-6" />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <ReferenceCard
@@ -217,11 +211,11 @@ function ReferenceCard({ ok, hasClone, usingDemoVoice, cloneFailed, onStart }: R
   const heading = !hasClone || cloneFailed ? "Capture native timbre first." : "Voice ready.";
 
   const body = !hasClone
-    ? "Read a short paragraph in your own language so Golden Voice can clone your timbre without leaking your Mandarin accent."
+    ? "Read a short paragraph in your own language so the model sentence can be spoken in a clone of your voice."
     : cloneFailed
-      ? "Voice cloning didn't complete — Golden Voice is using the bundled demo clip for now. Try re-capturing; check your mic and network if it fails again."
+      ? "Voice cloning didn't complete, so there is no model voice yet. Record again, or continue with the stock voice."
       : usingDemoVoice
-        ? "You skipped reference capture — Golden Voice will play the bundled demo voice. Record a fresh reference any time to hear yourself instead."
+        ? "You skipped reference capture — the model sentence will be read by a stock voice. Record a reference any time to hear yourself instead."
         : ok
           ? "Your voice is cloned. Each Golden Voice playback will speak the sentence in your own timbre."
           : "Your voice is ready. Each Golden Voice playback will speak the sentence in your own timbre.";
@@ -229,7 +223,7 @@ function ReferenceCard({ ok, hasClone, usingDemoVoice, cloneFailed, onStart }: R
   return (
     <div className="clinical-card clinical-card-interactive p-5">
       <div className="flex items-center justify-between mb-3">
-        <span className="font-data text-[10px] uppercase tracking-[0.2em] text-fg/40">Step 0 · Reference</span>
+        <span className="font-data text-[11px] uppercase tracking-[0.2em] text-fg/60">Step 0 · Reference</span>
         <Badge variant={badgeVariant}>{badgeLabel}</Badge>
       </div>
       <div className="font-stamp text-2xl leading-tight mb-2">{heading}</div>
@@ -245,16 +239,16 @@ function BeliefCard() {
   return (
     <div className="clinical-card clinical-card-interactive p-5">
       <div className="flex items-center justify-between mb-3">
-        <span className="font-data text-[10px] uppercase tracking-[0.2em] text-fg/40">How it works</span>
-        <span className="text-fg/30 inline-flex items-center gap-1">
-          <AlertCircle className="h-3 w-3" /> <span className="font-data text-[10px] uppercase tracking-[0.18em]">10-sec loop</span>
+        <span className="font-data text-[11px] uppercase tracking-[0.2em] text-fg/60">How it works</span>
+        <span className="text-fg/60 inline-flex items-center gap-1">
+          <AlertCircle className="h-3 w-3" /> <span className="font-data text-[11px] uppercase tracking-[0.18em]">4 steps</span>
         </span>
       </div>
       <ol className="space-y-2 text-sm font-data text-fg/60 leading-relaxed">
-        <li className="flex gap-3"><span className="text-fg/30 w-5">01</span><span><span className="text-fg">Speak.</span> Read the Mandarin sentence into the mic.</span></li>
-        <li className="flex gap-3"><span className="text-fg/30 w-5">02</span><span><span className="text-fg">Diagnose.</span> L1-specific phoneme error card.</span></li>
-        <li className="flex gap-3"><span className="text-fg/30 w-5">03</span><span><span className="text-fg">Golden voice.</span> Your own voice — corrected.</span></li>
-        <li className="flex gap-3"><span className="text-fg/30 w-5">04</span><span><span className="text-fg">Mirror.</span> Match the target lip shape.</span></li>
+        <li className="flex gap-3"><span className="text-fg/60 w-5">01</span><span><span className="text-fg">Speak.</span> Read the Mandarin sentence into the mic.</span></li>
+        <li className="flex gap-3"><span className="text-fg/60 w-5">02</span><span><span className="text-fg">Diagnose.</span> See which syllable was heard differently.</span></li>
+        <li className="flex gap-3"><span className="text-fg/60 w-5">03</span><span><span className="text-fg">Golden voice.</span> The sentence in your cloned voice, with both pitch lines.</span></li>
+        <li className="flex gap-3"><span className="text-fg/60 w-5">04</span><span><span className="text-fg">Mirror.</span> Follow the model mouth on camera.</span></li>
       </ol>
     </div>
   );

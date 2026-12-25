@@ -1,51 +1,19 @@
-/**
- * The "Unforgettable Moment" per Mirror DevHandover v02 §6.5.
- *
- * This card slams in at second 10 of the demo. It is the single
- * screenshot judges will share. The composition follows §6.5 exactly:
- *
- *     ●  L1 PATTERN DETECTED          ← pulsing red dot + mono label
- *     ─────────────────
- *     RUSSIAN L1                       ← text-display headline (80px)
- *     Palatalization on /zh/.          ← text-title subhead
- *     Tone 4 → Tone 2 drift on 中.
- *
- *     ┌──────────────────────────┐
- *     │  ʈʂ  →  ʐʲ               │   ← phoneme shift box (bg-muted)
- *     │  Expected vs detected    │
- *     └──────────────────────────┘
- *
- *     Pattern 7 of 11 known Russian L1
- *     → Mandarin error families
- *
- *     ─────────────────
- *     CHEN ET AL. INTERSPEECH 2013    ← text-micro citation
- *
- * Spring entrance 800ms {stiffness: 140, damping: 22, mass: 1}, then
- * internal elements stagger in: dot+label 100ms, headline 250ms,
- * subhead 400ms, phoneme-shift 500ms, pattern 600ms, citation 700ms.
- * The red dot keeps pulsing — the only thing moving once the card
- * has landed.
- */
-
-import { useState } from "react";
+/** What the recogniser heard against the target, as one large card. */
+import { useMemo, useState } from "react";
 import { motion, type Variants } from "motion/react";
 import { cn, timestamp } from "@/lib/utils";
-import type { Diagnosis, L1 } from "@/lib/demoData";
-import { L1_PHONEME_SUBSTITUTIONS } from "@/lib/demoData";
+import { describeMismatch, type Mismatch, type MismatchKind } from "@/lib/pronunciation";
 import { ease } from "@/motion/presets";
+import { PracticeSquare } from "@/components/Brush";
+import { ToneLine } from "@/components/ToneStaff";
+import { VoiceInk, useContour } from "@/components/VoiceInk";
+import { toneShape } from "@/lib/tones";
 
 interface Props {
-  diagnosis: Diagnosis;
-  /** The L1 the user picked — drives the pattern-family copy. */
-  l1?: L1;
-  /**
-   * The phoneme actually triggered by the live ASR diff. When set, the
-   * card's phoneme-shift box uses this real value (looking up the L1's
-   * typical substitution) instead of the static `diagnosis.phonemeShift`.
-   * Without it the box falls back to the sentence-level scripted shift.
-   */
-  triggeredPhoneme?: string | null;
+  /** Where the transcript left the target; null = everything matched. */
+  mismatch: Mismatch | null;
+  /** The attempt itself, drawn under the verdict. */
+  attemptUrl?: string;
   /** When true, the card is in screen-takeover hero mode. */
   hero?: boolean;
 }
@@ -95,42 +63,41 @@ const DELAYS = {
   subhead: 0.4,
   detail: 0.5,
   phoneme: 0.5,
-  pattern: 0.55,
   hairline: 0.6,
-  citation: 0.6,
   footer: 0.7,
 } as const;
 
-const L1_NAME: Record<L1, string> = {
-  russian: "Russian",
-  uzbek: "Uzbek",
+const LABEL: Record<MismatchKind, string> = {
+  tone: "Tone mismatch",
+  initial: "Consonant mismatch",
+  final: "Vowel mismatch",
+  syllable: "Different syllable",
+  missing: "Syllable not heard",
 };
 
-export function DiagnosisCard({
-  diagnosis,
-  l1 = "russian",
-  triggeredPhoneme = null,
-  hero = true,
-}: Props) {
-  // Stamp a deterministic "patient id" so the card feels like a reading.
+export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
   const [stampedAt] = useState<string>(() => timestamp());
-
-  // Build the phoneme-shift display dynamically when a real triggered
-  // phoneme is available. expected = the phoneme the user was supposed
-  // to produce; detected = the L1-typical substitution for that phoneme
-  // (from L1_PHONEME_SUBSTITUTIONS). If the trigger isn't in our
-  // substitution table or we don't have one, fall back to the scripted
-  // sentence-level shift hardcoded in demoData.
-  const shift = (() => {
-    if (triggeredPhoneme) {
-      const sub = L1_PHONEME_SUBSTITUTIONS[l1][triggeredPhoneme];
-      if (sub) return { expected: triggeredPhoneme, detected: sub };
-      // Known phoneme but no L1 substitution mapping — show the trigger
-      // alone so the box still reflects the live signal.
-      return { expected: triggeredPhoneme, detected: "—" };
-    }
-    return diagnosis.phonemeShift;
-  })();
+  const voice = useContour(attemptUrl);
+  const strokes = useMemo(() => [{ points: voice ?? [] }], [voice]);
+  const difference = mismatch && describeMismatch(mismatch);
+  const at = mismatch ? `${mismatch.expected.char} (${mismatch.expected.pinyin})` : "";
+  const copy = !mismatch
+    ? {
+        label: "Syllables matched",
+        headline: "NO MISMATCH",
+        subhead: "The recogniser heard every syllable.",
+        detail:
+          "Speech recognition guesses the likeliest sentence, so it can miss a weak tone. " +
+          "The next screen draws your measured pitch against the model.",
+      }
+    : {
+        label: LABEL[mismatch.kind],
+        headline: `MISMATCH AT ${mismatch.expected.char}`,
+        subhead: mismatch.heard
+          ? `Expected ${at}, heard ${mismatch.heard.char} (${mismatch.heard.pinyin}).`
+          : `${at} was not heard.`,
+        detail: difference?.detail ?? "Say the whole sentence in one go and try again.",
+      };
 
   return (
     <motion.div
@@ -142,25 +109,26 @@ export function DiagnosisCard({
         // --shadow-4 (the dramatic depth), 64px padding, max-width 720px.
         // Padding scales down on mobile so the 80px display headline has
         // room to breathe instead of slamming into the card edges.
-        "relative w-full max-w-180 mx-auto bg-white rounded-xl shadow-4",
-        hero ? "p-6 sm:p-10 md:p-12 lg:p-16" : "p-5 sm:p-8"
+        "relative w-full max-w-260 mx-auto bg-white rounded-xl shadow-4",
+        hero ? "p-6 sm:p-10 md:p-12" : "p-5 sm:p-8"
       )}
     >
       {/* Top instrument header — corner registration marks + meta line. */}
       <motion.div
         variants={itemVariantsAt(DELAYS.header)}
-        className="flex items-center justify-between border-b border-line/60 pb-3 mb-8 font-data text-micro tracking-[0.2em] uppercase text-fg/40"
+        className="flex items-center justify-between border-b border-line/60 pb-3 mb-8 font-data text-micro tracking-[0.2em] uppercase text-fg/60"
       >
         <div className="flex items-center gap-4">
           <CornerMark />
-          <span>Phonetic Analysis · Mirror/v01</span>
+          <span>Syllable check</span>
         </div>
         <div className="flex items-center gap-4">
-          <span>READING #{stampedAt.replace(/:/g, "")}</span>
           <CornerMark mirrored />
         </div>
       </motion.div>
 
+      <div className={cn(mismatch && "grid md:grid-cols-[minmax(0,1fr)_17rem] gap-8 lg:gap-14 items-start")}>
+      <div className="min-w-0">
       {/* v02 §6.5 — pulsing red dot + L1 PATTERN DETECTED label. The
           red dot pulse is the only thing moving once the card lands. */}
       <motion.div
@@ -168,14 +136,19 @@ export function DiagnosisCard({
         className="flex items-center gap-3 mb-6"
       >
         <span
-          className="inline-block w-2 h-2 rounded-full bg-signal"
+          className={cn("inline-block w-2 h-2 rounded-full", mismatch ? "bg-signal" : "bg-success")}
           style={{
             animation: "diagnosisPulse 1200ms ease-in-out infinite",
           }}
           aria-hidden
         />
-        <span className="font-mono text-micro uppercase tracking-[0.22em] text-signal">
-          L1 Pattern Detected
+        <span
+          className={cn(
+            "font-mono text-micro uppercase tracking-[0.22em]",
+            mismatch ? "text-signal-600" : "text-success"
+          )}
+        >
+          {copy.label}
         </span>
       </motion.div>
 
@@ -189,13 +162,14 @@ export function DiagnosisCard({
       <motion.h1
         variants={itemVariantsAt(DELAYS.headline)}
         className={cn(
-          "font-stamp text-signal tracking-tightest wrap-break-word",
+          "font-stamp tracking-tightest wrap-break-word",
+          mismatch ? "text-signal-600" : "text-success",
           hero
-            ? "text-4xl sm:text-5xl md:text-6xl lg:text-display"
+            ? "text-4xl sm:text-5xl md:text-6xl lg:text-[72px]"
             : "text-3xl md:text-4xl"
         )}
       >
-        {diagnosis.headline}
+        {copy.headline}
       </motion.h1>
 
       {/* Subhead — clinical descriptor.
@@ -204,11 +178,11 @@ export function DiagnosisCard({
       <motion.div
         variants={itemVariantsAt(DELAYS.subhead)}
         className={cn(
-          "font-stamp text-fg mt-4 wrap-break-word",
+          "font-stamp normal-case text-fg mt-4 wrap-break-word",
           hero ? "text-xl sm:text-2xl md:text-title" : "text-lg md:text-xl"
         )}
       >
-        {diagnosis.subhead}
+        {copy.subhead}
       </motion.div>
 
       {/* Detail — physician-note tone.
@@ -220,38 +194,49 @@ export function DiagnosisCard({
           hero ? "text-body-lg" : "text-sm"
         )}
       >
-        {diagnosis.detail}
+        {copy.detail}
       </motion.p>
 
-      {/* v02 §6.5 — phoneme shift box: bg-muted, radius-md, mono.
-          Expected stays in fg, detected pops in signal-red. */}
-      <motion.div
-        variants={itemVariantsAt(DELAYS.phoneme)}
-        className="mt-8 bg-muted rounded-md p-6 flex items-center gap-4 font-mono"
-      >
-        <span className="text-2xl text-fg tracking-tighter">
-          {shift.expected}
-        </span>
-        <span className="text-fg/40" aria-hidden>
-          →
-        </span>
-        <span className="text-2xl text-signal tracking-tighter">
-          {shift.detected}
-        </span>
-        <span className="ml-auto text-micro uppercase tracking-[0.2em] text-fg/40">
-          Expected vs detected
-        </span>
-      </motion.div>
+      {difference && (
+        <motion.div
+          variants={itemVariantsAt(DELAYS.phoneme)}
+          className="mt-8 bg-muted rounded-md p-6 flex flex-wrap items-center gap-4 text-2xl"
+        >
+          <span className="text-fg">{difference.from}</span>
+          <span className="text-fg/60" aria-hidden>
+            →
+          </span>
+          <span className="text-signal">{difference.to}</span>
+          <span className="ml-auto text-sm text-fg/60">target → heard</span>
+        </motion.div>
+      )}
 
-      {/* v02 §6.5 — pattern counter. */}
-      <motion.p
-        variants={itemVariantsAt(DELAYS.pattern)}
-        className="mt-6 text-fg/60 font-data text-body"
-      >
-        Pattern {diagnosis.patternNumber} of {diagnosis.patternTotal} known {L1_NAME[l1]} L1
-        <span className="text-fg/40"> → </span>
-        Mandarin error families.
-      </motion.p>
+      </div>
+      {mismatch && (
+        <motion.div variants={itemVariantsAt(DELAYS.detail)} className="w-full max-w-68 mx-auto">
+          <PracticeSquare char={mismatch.expected.char} />
+          {mismatch.kind === "tone" && mismatch.heard && (
+            <div className="mt-4 grid grid-cols-2 text-center">
+              <div>
+                <ToneLine shape={toneShape(mismatch.expected.tone)} width={6} delay={0.8} className="h-16" />
+                <div className="mt-2 text-sm text-fg/70">Target</div>
+              </div>
+              <div className="text-signal-600">
+                <ToneLine shape={toneShape(mismatch.heard.tone)} width={6} delay={1.2} className="h-16" />
+                <div className="mt-2 text-sm">Heard</div>
+              </div>
+            </div>
+          )}
+        </motion.div>
+      )}
+      </div>
+
+      {strokes[0].points.length > 0 && (
+        <motion.figure variants={itemVariantsAt(DELAYS.phoneme)} className="mt-8">
+          <VoiceInk strokes={strokes} label="Your recording: height is pitch, thickness is loudness" className="h-32 sm:h-40" />
+          <figcaption className="mt-2 text-sm text-fg/60">Your recording, measured from the sound itself</figcaption>
+        </motion.figure>
+      )}
 
       {/* Hairline rule — animates in left-to-right beneath the body. */}
       <motion.div
@@ -259,22 +244,13 @@ export function DiagnosisCard({
         className="relative h-px my-8 overflow-hidden"
       >
         <div className="absolute inset-0 bg-line" />
-        <div className="absolute inset-y-0 left-0 bg-signal animate-hairline" />
-      </motion.div>
-
-      {/* Footer citation — text-micro, the legitimacy stamp. */}
-      <motion.div
-        variants={itemVariantsAt(DELAYS.citation)}
-        className="flex items-center justify-between font-data text-micro tracking-[0.22em] uppercase text-fg/40"
-      >
-        <span>{diagnosis.citation}</span>
-        <span className="text-signal/80">SIGNAL</span>
+        <div className={cn("absolute inset-y-0 left-0 animate-hairline", mismatch ? "bg-signal" : "bg-success")} />
       </motion.div>
 
       {/* Bottom instrument footer — frame closure. */}
       <motion.div
         variants={itemVariantsAt(DELAYS.footer)}
-        className="mt-2 flex items-center justify-between border-t border-line/60 pt-3 font-data text-micro tracking-[0.2em] uppercase text-fg/30"
+        className="mt-2 flex items-center justify-between border-t border-line/60 pt-3 font-data text-micro tracking-[0.2em] uppercase text-fg/60"
       >
         <div className="flex items-center gap-2">
           <CornerMark inverted />
@@ -296,7 +272,7 @@ function CornerMark({ mirrored = false, inverted = false }: { mirrored?: boolean
       height="10"
       viewBox="0 0 10 10"
       className={cn(
-        "shrink-0 text-fg/40",
+        "shrink-0 text-fg/60",
         mirrored && "scale-x-[-1]",
         inverted && "scale-y-[-1]"
       )}

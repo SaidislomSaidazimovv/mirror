@@ -58,3 +58,7 @@ tmp/
 CHANGELOG.md
 NOTES.md
 PROGRESS.md
+
+# Playwright output
+web/test-results/
+web/playwright-report/

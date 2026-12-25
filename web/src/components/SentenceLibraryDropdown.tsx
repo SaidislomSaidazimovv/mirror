@@ -90,14 +90,14 @@ export function SentenceLibraryDropdown({ onSelect, onNew }: Props) {
           </button>
 
           {entries.length === 0 ? (
-            <div className="px-4 py-6 text-center font-data text-xs text-fg/40 leading-relaxed">
+            <div className="px-4 py-6 text-center font-data text-xs text-fg/60 leading-relaxed">
               No saved sentences yet.
               <br />
               Translate one and it'll appear here.
             </div>
           ) : (
             <>
-              <div className="px-4 py-2 font-data text-[10px] uppercase tracking-[0.22em] text-fg/40 border-b border-line/60 bg-fg/2">
+              <div className="px-4 py-2 font-data text-[11px] uppercase tracking-[0.22em] text-fg/60 border-b border-line/60 bg-fg/2">
                 Recent · last {entries.length}
               </div>
               {entries.map((entry) => (
@@ -114,7 +114,7 @@ export function SentenceLibraryDropdown({ onSelect, onNew }: Props) {
                     <div className="font-cjk text-lg text-fg truncate">
                       {entry.hanzi}
                     </div>
-                    <div className="font-data text-xs text-fg/40 mt-0.5 truncate">
+                    <div className="font-data text-xs text-fg/60 mt-0.5 truncate">
                       {entry.translation}
                     </div>
                   </div>
@@ -125,7 +125,7 @@ export function SentenceLibraryDropdown({ onSelect, onNew }: Props) {
                     // meant touch devices had no way to delete an
                     // entry. Surface it at reduced opacity on touch,
                     // keep the hover bump on pointer-enabled UIs.
-                    className="text-fg/30 hover:text-signal transition-colors opacity-60 md:opacity-0 md:group-hover:opacity-100 shrink-0 mt-1 p-1.5 -m-1.5"
+                    className="text-fg/60 hover:text-signal transition-colors opacity-60 md:opacity-0 md:group-hover:opacity-100 shrink-0 mt-1 p-1.5 -m-1.5"
                     aria-label="Remove sentence"
                   >
                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />

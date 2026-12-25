@@ -2,11 +2,13 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, CheckCircle2, ArrowRight, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { OpeningTrace } from "@/components/OpeningTrace";
 import { MatchScore } from "@/components/MatchScore";
 import { SyntheticAvatar } from "@/components/SyntheticAvatar";
 import { useSession } from "@/store/session";
 import { useActiveSentence } from "@/lib/activeSentence";
 import { useLipTracker } from "@/hooks/useLipTracker";
+import { buildVisemeTrack, jawOpenAt, trackDuration } from "@/lib/pinyinToVisemes";
 import { cn } from "@/lib/utils";
 
 // Avatar3DViseme pulls in three.js (~200KB gzipped). Lazy-load so the
@@ -28,6 +30,8 @@ function supportsWebGL2(): boolean {
 interface Props {
   onDone: () => void;
   onSkip: () => void;
+  /** Opened straight from the first screen, without a recording. */
+  standalone?: boolean;
 }
 
 /**
@@ -38,14 +42,13 @@ interface Props {
  *   2. Lazily load the MediaPipe Tasks-Vision face landmarker (WebGL).
  *   3. Per frame: detect 468 face landmarks, extract the lip outline,
  *      and draw it on a canvas overlaid on the video element.
- *   4. Compute a real alignment score from mouth openness relative to
- *      a per-sentence target — no more fake 3-second timer.
+ *   4. Score how closely the mouth follows the avatar's movement.
  *
  * If the model fails to load (offline, no WebGL), the stage degrades
  * to a static SVG target and a "model unavailable" badge — the loop
  * still completes via the Skip button.
  */
-export function MirrorStage({ onDone, onSkip }: Props) {
+export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
   const sentence = useActiveSentence();
   const setPeakMirrorAlignmentPct = useSession((s) => s.setPeakMirrorAlignmentPct);
   const peakSoFar = useSession((s) => s.peakMirrorAlignmentPct);
@@ -64,12 +67,13 @@ export function MirrorStage({ onDone, onSkip }: Props) {
   // back, but that path is just for runtime crashes.
   const has3D = useMemo(() => supportsWebGL2(), []);
 
-  const tracker = useLipTracker({ targetOpenness: 0.04, tolerance: 0.035 });
+  // The score follows the same track the 3D avatar plays, so it cannot be
+  // earned by holding one pose. The 2D drawing has its own timing: no score.
+  const track = useMemo(() => buildVisemeTrack(sentence?.hanzi ?? ""), [sentence?.hanzi]);
+  const targetAt = (t: number) => (has3D ? jawOpenAt(track, t) : 0);
+  const windowSec = Math.max(3, trackDuration(track));
+  const tracker = useLipTracker({ targetAt, windowSec });
 
-  // We render the raw alignment straight from the MediaPipe tracker —
-  // no multiplier, no time-based ramp. Users actually have to match
-  // the target openness to see the score climb; partial matches stay
-  // in the 40-70% range, which is the truthful reading.
   const displayedAlignment = Math.round(tracker.alignment);
 
   // onDone is wired straight to the user's button click — no auto-
@@ -237,32 +241,19 @@ export function MirrorStage({ onDone, onSkip }: Props) {
   // 3. When alignment crosses the threshold, mark matched.
   useEffect(() => {
     if (status !== "ready") return;
-    if (displayedAlignment >= 80) setStatus("matched");
+    if (displayedAlignment >= 75) setStatus("matched");
   }, [displayedAlignment, status]);
 
-  // 3b. Record the peak alignment for the RESOLVED report — but
-  // require the score to HOLD above a threshold for several frames
-  // before counting it. Without this, a single spurious frame
-  // (random MediaPipe blip, the user adjusting their seat, a sneeze)
-  // could lock in a "peak match" the user never actually produced.
-  // We use a small ring buffer of the last 8 raw scores (~270 ms at
-  // 30 fps) and only update the peak when the *minimum* of that
-  // window beats the current best — meaning the user genuinely
-  // sustained the match for a quarter-second.
-  const sustainedBufferRef = useRef<number[]>([]);
+  // 3b. The best score so far goes into the RESOLVED report. Each score
+  // already covers a whole pass of the sentence, so one lucky frame cannot
+  // set it.
   useEffect(() => {
-    const buf = sustainedBufferRef.current;
-    buf.push(tracker.alignment);
-    if (buf.length > 8) buf.shift();
-    if (buf.length < 8) return;
-    const sustained = Math.round(Math.min(...buf));
-    if (peakSoFar === null || sustained > peakSoFar) {
-      setPeakMirrorAlignmentPct(sustained);
+    if (tracker.frame && has3D && tracker.alignment > (peakSoFar ?? -1)) {
+      setPeakMirrorAlignmentPct(tracker.alignment);
     }
-    // peakSoFar is updated by this same effect; intentionally read-only
-    // dependency so we only refire when alignment moves.
+    // peakSoFar is updated by this same effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tracker.alignment]);
+  }, [tracker.alignment, !!tracker.frame]);
 
   // MIRROR stage: no auto-advance. User watches the synthetic avatar
   // mouth the sentence, mimics it on the right, and clicks "Lock in
@@ -276,7 +267,7 @@ export function MirrorStage({ onDone, onSkip }: Props) {
   const crossed95Ref = useRef(false);
   useEffect(() => {
     if (crossed95Ref.current) return;
-    if (displayedAlignment >= 95) {
+    if (displayedAlignment >= 90) {
       crossed95Ref.current = true;
       setLockBeat(true);
       const t = window.setTimeout(() => setLockBeat(false), 180);
@@ -285,24 +276,16 @@ export function MirrorStage({ onDone, onSkip }: Props) {
   }, [displayedAlignment]);
 
   return (
-    <div className="container py-8 sm:py-12 md:py-14">
+    <div className="container py-6 sm:py-8">
       <div className="max-w-5xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-4">
           <Badge variant="gold">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-gold animate-pulse" />
             LIP MIRROR · FACE LANDMARKER
           </Badge>
           <Button variant="ghost" size="sm" onClick={onSkip}>
-            <X className="h-4 w-4" /> Skip mirror
+            <X className="h-4 w-4" /> {standalone ? "Close camera" : "Skip mirror"}
           </Button>
-        </div>
-
-        {/* Hero match score — large mono number, counts up smoothly,
-            turns success-green at ≥90 with a soft glow. The displayed
-            value is the raw alignment from the tracker; there is no
-            multiplier behind it. */}
-        <div className="flex justify-center mb-10">
-          <MatchScore value={displayedAlignment} />
         </div>
 
         {/* v02 §6.7 split layout — left = synthetic Mandarin avatar,
@@ -339,7 +322,7 @@ export function MirrorStage({ onDone, onSkip }: Props) {
               )}
             </div>
             <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-              {has3D ? "Your Avatar · 3D viseme" : "Your Avatar"}
+              {has3D ? "Model mouth · follow it" : "Model mouth"}
             </div>
           </div>
 
@@ -353,7 +336,7 @@ export function MirrorStage({ onDone, onSkip }: Props) {
               )}
             >
               {status === "loading" && (
-                <div className="absolute inset-0 grid place-items-center font-data text-micro uppercase tracking-[0.22em] text-fg/40 z-10">
+                <div className="absolute inset-0 grid place-items-center font-data text-micro uppercase tracking-[0.22em] text-fg/60 z-10">
                   <span className="flex items-center gap-2">
                     <Camera className="h-4 w-4" /> Requesting webcam…
                   </span>
@@ -420,31 +403,48 @@ export function MirrorStage({ onDone, onSkip }: Props) {
               </div>
             </div>
             <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-              Your Face
+              Your face · live camera
             </div>
           </div>
+        </div>
+
+        {/* Hero match score — large mono number, counts up smoothly,
+            turns success-green at ≥90 with a soft glow. The displayed
+            value is the raw alignment from the tracker; there is no
+            multiplier behind it. */}
+        <div className={cn("mb-6", has3D ? "grid sm:grid-cols-[auto_minmax(0,1fr)] gap-x-10 gap-y-4 items-center" : "flex justify-center")}>
+          {has3D ? (
+            <>
+              <MatchScore value={displayedAlignment} />
+              <OpeningTrace samples={tracker.samples} targetAt={targetAt} windowSec={windowSec} />
+            </>
+          ) : (
+            <p className="text-sm text-fg/60">
+              This device cannot show the 3D model, so there is no movement score.
+            </p>
+          )}
         </div>
 
         {/* Compact stats row + sentence reference + continue button. */}
         <div className="grid md:grid-cols-[1fr_auto] gap-6 items-center">
           <div className="clinical-card p-4 flex items-center gap-6">
             <div className="flex-1">
-              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40">
+              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
                 Sentence
               </div>
               <div className="font-cjk text-xl mt-1">{sentence?.hanzi}</div>
               <div className="font-data text-xs text-fg/50 mt-0.5">{sentence?.pinyin}</div>
             </div>
             <div className="hidden md:block">
-              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40">
-                Landmarks
+              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
+                Camera
               </div>
               <div className="font-stamp text-lg leading-tight mt-1">
-                {tracker.ready ? "468 tracked" : tracker.error ? "Tracker offline" : "Initializing…"}
+                {tracker.frame ? "Face found" : tracker.ready ? "No face yet" : tracker.error ? "Tracker offline" : "Initializing…"}
               </div>
             </div>
             <div className="hidden md:block">
-              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40">
+              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
                 Openness
               </div>
               <div className="font-mono text-lg tabular-nums mt-1">

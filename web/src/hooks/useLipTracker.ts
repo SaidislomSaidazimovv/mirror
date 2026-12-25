@@ -4,16 +4,16 @@
  * Lazily loads `@mediapipe/tasks-vision` + the WASM-backed model from
  * Google's CDN on first use. Per frame, runs the detector against the
  * provided <video> and returns the lip-outline landmarks (normalized to
- * [0,1]) plus a real alignment metric derived from mouth openness and
- * width relative to a per-sentence target.
+ * [0,1]) plus how well the mouth follows the avatar (see movementMatch).
  *
  * Why not @mediapipe/face_mesh (the old API): it's deprecated and ships
  * with the old solution API that doesn't run on top of Tasks-Vision's
  * WebGL backend.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
+import { movementMatch, type MouthSample } from "@/lib/movementMatch";
 
 export interface LipFrame {
   /** Outer lip outline polygon (normalized coords). */
@@ -33,17 +33,17 @@ export interface LipFrame {
   rightBrow: { x: number; y: number }[];
   /** Nose centerline. */
   nose: { x: number; y: number }[];
-  /** Vertical opening of the lips (0..1, normalized to face height). */
+  /** Vertical opening of the lips as a share of face height. */
   openness: number;
   /** Width of the lips (0..1, normalized to face width). */
   width: number;
 }
 
 export interface LipTrackerOptions {
-  /** Target openness (0..1) we want the user to match. */
-  targetOpenness?: number;
-  /** Tolerance band around the target. */
-  tolerance?: number;
+  /** The avatar's jaw opening at a performance.now() time in seconds. */
+  targetAt: (t: number) => number;
+  /** Seconds of movement each score looks at: at least one avatar loop. */
+  windowSec: number;
 }
 
 export interface LipTrackerResult {
@@ -51,8 +51,10 @@ export interface LipTrackerResult {
   error: string | null;
   /** Latest detected frame, or null until a face is found. */
   frame: LipFrame | null;
-  /** Real alignment 0..100 based on how close `openness` is to target. */
+  /** 0..100: how closely the mouth follows the avatar. */
   alignment: number;
+  /** Mouth opening over the scoring window, updated in place. */
+  samples: RefObject<MouthSample[]>;
   attach: (video: HTMLVideoElement) => void;
   detach: () => void;
 }
@@ -85,7 +87,8 @@ const NOSE_IDX = [168, 6, 197, 195, 5, 4, 1, 19, 94, 2];
 
 const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
-const WASM_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm";
+// Keep in step with the installed package version.
+const WASM_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm";
 
 let landmarkerPromise: Promise<FaceLandmarker> | null = null;
 
@@ -105,8 +108,11 @@ async function getLandmarker(): Promise<FaceLandmarker> {
   return landmarkerPromise;
 }
 
-export function useLipTracker(opts: LipTrackerOptions = {}): LipTrackerResult {
-  const { targetOpenness = 0.045, tolerance = 0.03 } = opts;
+export function useLipTracker(opts: LipTrackerOptions): LipTrackerResult {
+  const optsRef = useRef(opts);
+  optsRef.current = opts;
+  const samplesRef = useRef<MouthSample[]>([]);
+  const scoredAtRef = useRef(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const landmarkerRef = useRef<FaceLandmarker | null>(null);
@@ -135,7 +141,8 @@ export function useLipTracker(opts: LipTrackerOptions = {}): LipTrackerResult {
         const all = lm.map((p) => ({ x: p.x, y: p.y }));
         // Openness = vertical distance between upper-inner (13) and
         // lower-inner (14). Width = corner-to-corner (61 ↔ 291).
-        const openness = Math.abs(lm[13].y - lm[14].y);
+        const openness =
+          Math.abs(lm[13].y - lm[14].y) / Math.max(0.01, Math.abs(lm[10].y - lm[152].y));
         const width = Math.abs(lm[61].x - lm[291].x);
         setFrame({
           outer: pick(OUTER_LIP_IDX),
@@ -151,28 +158,24 @@ export function useLipTracker(opts: LipTrackerOptions = {}): LipTrackerResult {
           width,
         });
 
-        // Score = 0 when the mouth is essentially closed. Without
-        // this gate, a resting face (openness ≈ 0.005) returns a
-        // 10-15 % score that the EMA accumulates into a peak even
-        // when the user never tried — the symptom the user flagged
-        // after watching the report. The cutoff at 0.012 matches a
-        // visibly parted-lip mouth; tighter than that = no credit.
-        const drift = Math.abs(openness - targetOpenness);
-        const rawScore =
-          openness < 0.012
-            ? 0
-            : Math.max(0, 100 - (drift / tolerance) * 100);
-        // Faster EMA (0.55/0.45) so the score drops back to zero
-        // promptly when the user closes their mouth, instead of the
-        // earlier 0.7/0.3 which carried high reads across closures.
-        setAlignment((prev) => prev * 0.55 + rawScore * 0.45);
+        const now = performance.now() / 1000;
+        const { targetAt, windowSec } = optsRef.current;
+        const samples = samplesRef.current;
+        samples.push({ t: now, open: openness });
+        while (now - samples[0].t > windowSec) samples.shift();
+        // Wait for a full window: a short stretch can match by chance.
+        if (now - scoredAtRef.current > 0.2) {
+          scoredAtRef.current = now;
+          const full = now - samples[0].t > windowSec * 0.9;
+          setAlignment(full ? movementMatch(samples, targetAt) : 0);
+        }
       }
     } catch (e) {
       // Skip the frame; transient detector errors are not fatal.
       void e;
     }
     rafRef.current = requestAnimationFrame(tick);
-  }, [targetOpenness, tolerance]);
+  }, []);
 
   const attach = useCallback(
     (video: HTMLVideoElement) => {
@@ -204,5 +207,5 @@ export function useLipTracker(opts: LipTrackerOptions = {}): LipTrackerResult {
 
   useEffect(() => () => detach(), [detach]);
 
-  return { ready, error, frame, alignment, attach, detach };
+  return { ready, error, frame, alignment, samples: samplesRef, attach, detach };
 }

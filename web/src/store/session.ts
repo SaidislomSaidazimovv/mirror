@@ -13,6 +13,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { L1, DemoSentence } from "@/lib/demoData";
+import type { Mismatch } from "@/lib/pronunciation";
 
 export type Stage =
   | "idle"
@@ -25,11 +26,7 @@ export type Stage =
   | "resolved"
   | "error";
 
-export interface PhonemeHit {
-  phoneme: string;
-  /** 0..1 — model confidence that this phoneme is wrong. */
-  errorScore: number;
-}
+export type AsrProvider = "browser" | "openai" | "huggingface" | "none";
 
 export interface ReferenceClip {
   blob: Blob;
@@ -40,6 +37,8 @@ export interface ReferenceClip {
 export interface VoiceClone {
   /** ElevenLabs voice id once cloning has completed. */
   voiceId: string;
+  /** Signed by /api/clone; absent for the stock demo voice. */
+  voiceToken?: string;
   /** Whether we generated from the live recording or fell back to the canned voice. */
   source: "live" | "fallback";
 }
@@ -103,29 +102,27 @@ interface SessionState {
   targetRecording: { url: string; blob: Blob } | null;
   setTargetRecording: (r: { url: string; blob: Blob } | null) => void;
 
-  phonemeHits: PhonemeHit[];
-  triggeredPhoneme: string | null;
-  /** Phoneme index inside expectedPhonemes (so AnalyzingStage can flash the right cell). */
-  triggeredPhonemeIdx: number | null;
-  setMddResult: (hits: PhonemeHit[], trigger: string | null, idx: number | null) => void;
+  /** First syllable where the attempt left the target sentence.
+   *  Null when the recogniser heard the whole sentence correctly. */
+  mismatch: Mismatch | null;
+  setMismatch: (m: Mismatch | null) => void;
 
   /** What the ASR (browser OR Whisper) actually heard. Empty if no-speech. */
   lastTranscript: string;
   setLastTranscript: (t: string) => void;
 
   /** Which engine produced the transcript — surfaced in the UI for honesty. */
-  asrProvider: "browser" | "huggingface" | "none";
-  setAsrProvider: (p: "browser" | "huggingface" | "none") => void;
+  asrProvider: AsrProvider;
+  setAsrProvider: (p: AsrProvider) => void;
 
   /** Reason string from the failing ASR call — shown in NoSpeechStage for debug. */
   asrReason: string | null;
   setAsrReason: (r: string | null) => void;
 
-  /** ASR confidence 0..1 — browser SR returns a real number, Whisper
-   *  doesn't (we use 0.7 as the default). Drives the SPEAK row of
-   *  the RESOLVED report so it isn't a binary captured/not. */
-  asrConfidence: number;
-  setAsrConfidence: (v: number) => void;
+  /** Confidence 0..1 as reported by the browser engine; null when the
+   *  engine gave none. Never filled in with a made-up default. */
+  asrConfidence: number | null;
+  setAsrConfidence: (v: number | null) => void;
 
   golden: GoldenClip | null;
   setGolden: (g: GoldenClip | null) => void;
@@ -151,7 +148,7 @@ interface SessionState {
   /** Recording duration in seconds — captured after the user stops. */
   recordingDurationSec: number | null;
   setRecordingDurationSec: (v: number | null) => void;
-  /** Character-level coverage % between target hanzi and the ASR transcript. */
+  /** Share of target syllables the recogniser heard as intended. */
   charCoveragePct: number | null;
   setCharCoveragePct: (v: number | null) => void;
   /** How much of the Golden Voice clip the user actually heard, 0-100. */
@@ -189,13 +186,11 @@ export const useSession = create<SessionState>()(
       stage: "idle",
       error: null,
       targetRecording: null,
-      phonemeHits: [],
-      triggeredPhoneme: null,
-      triggeredPhonemeIdx: null,
+      mismatch: null,
       lastTranscript: "",
       asrProvider: "none",
       asrReason: null,
-      asrConfidence: 0,
+      asrConfidence: null,
       golden: null,
       goldenError: null,
       tutor: null,
@@ -218,11 +213,8 @@ export const useSession = create<SessionState>()(
   targetRecording: null,
   setTargetRecording: (targetRecording) => set({ targetRecording }),
 
-  phonemeHits: [],
-  triggeredPhoneme: null,
-  triggeredPhonemeIdx: null,
-  setMddResult: (phonemeHits, triggeredPhoneme, triggeredPhonemeIdx) =>
-    set({ phonemeHits, triggeredPhoneme, triggeredPhonemeIdx }),
+  mismatch: null,
+  setMismatch: (mismatch) => set({ mismatch }),
 
   lastTranscript: "",
   setLastTranscript: (lastTranscript) => set({ lastTranscript }),
@@ -233,7 +225,7 @@ export const useSession = create<SessionState>()(
   asrReason: null,
   setAsrReason: (asrReason) => set({ asrReason }),
 
-  asrConfidence: 0,
+  asrConfidence: null,
   setAsrConfidence: (asrConfidence) => set({ asrConfidence }),
 
   golden: null,

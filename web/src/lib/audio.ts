@@ -76,7 +76,8 @@ export async function startPipeline(): Promise<AudioPipeline> {
   const context = new AudioCtx();
   const source = context.createMediaStreamSource(stream);
   const analyser = context.createAnalyser();
-  analyser.fftSize = 1024;
+  // Long enough for one pitch window (54 ms) at 48 kHz.
+  analyser.fftSize = 4096;
   source.connect(analyser);
 
   const mimeType = pickMimeType();

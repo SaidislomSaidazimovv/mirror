@@ -1,5 +1,5 @@
 import { pinyin } from "pinyin-pro";
-import { finalToViseme, initialToViseme, type Viseme } from "./visemeMap";
+import { VISEME_SHAPES, finalToViseme, initialToViseme, type Viseme } from "./visemeMap";
 
 /**
  * Time-stamped viseme — one mouth shape and how long it should hold.
@@ -109,4 +109,17 @@ export function sampleVisemeTrack(
   }
   const last = track[track.length - 1].viseme;
   return { current: last, next: last, alpha: 0 };
+}
+
+/** One loop of the avatar: the track plus a short rest. */
+export function trackDuration(track: VisemeFrame[]): number {
+  return track.length > 0 ? track[track.length - 1].t + 0.5 : 1;
+}
+
+/** Jaw opening the avatar shows at clock time `now` (seconds). */
+export function jawOpenAt(track: VisemeFrame[], now: number): number {
+  const loop = trackDuration(track);
+  const s = sampleVisemeTrack(track, ((now % loop) + loop) % loop);
+  const [a, b] = [VISEME_SHAPES[s.current].jawOpen, VISEME_SHAPES[s.next].jawOpen];
+  return a + (b - a) * s.alpha;
 }
