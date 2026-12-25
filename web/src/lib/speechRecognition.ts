@@ -91,14 +91,20 @@ export interface RecognitionResult {
  */
 export interface RecognitionSession {
   result: Promise<RecognitionResult>;
+  /** The user finished speaking: ask the engine for its final result now,
+   *  and give up after a short grace period if it never answers. */
+  stop: () => void;
   abort: () => void;
 }
+
+const STOP_GRACE_MS = 2500;
 
 export function startRecognition(lang = "zh-CN", maxSeconds = 9): RecognitionSession {
   const Ctor = getCtor();
   if (!Ctor) {
     return {
       result: Promise.resolve({ transcript: "", confidence: 0, supported: false }),
+      stop: () => undefined,
       abort: () => undefined,
     };
   }
@@ -111,6 +117,7 @@ export function startRecognition(lang = "zh-CN", maxSeconds = 9): RecognitionSes
 
   let settled = false;
   let timeout: ReturnType<typeof setTimeout> | null = null;
+  let giveUp: () => void = () => undefined;
 
   const result = new Promise<RecognitionResult>((resolve) => {
     const finish = (r: RecognitionResult) => {
@@ -124,6 +131,8 @@ export function startRecognition(lang = "zh-CN", maxSeconds = 9): RecognitionSes
       }
       resolve(r);
     };
+
+    giveUp = () => finish({ transcript: "", confidence: 0, supported: true, error: "timeout" });
 
     recognizer.onresult = (event) => {
       const final = event.results[0];
@@ -163,10 +172,19 @@ export function startRecognition(lang = "zh-CN", maxSeconds = 9): RecognitionSes
       return;
     }
 
-    timeout = setTimeout(() => {
-      finish({ transcript: "", confidence: 0, supported: true, error: "timeout" });
-    }, maxSeconds * 1000);
+    timeout = setTimeout(giveUp, maxSeconds * 1000);
   });
+
+  const stop = () => {
+    if (settled) return;
+    try {
+      recognizer.stop();
+    } catch {
+      // ignore — likely already stopped
+    }
+    if (timeout) clearTimeout(timeout);
+    timeout = setTimeout(giveUp, STOP_GRACE_MS);
+  };
 
   const abort = () => {
     if (settled) return;
@@ -177,7 +195,11 @@ export function startRecognition(lang = "zh-CN", maxSeconds = 9): RecognitionSes
     }
   };
 
-  return { result, abort };
+  return { result, stop, abort };
+}
+
+export function stripPunctuation(s: string): string {
+  return s.replace(/[\s　、。，！？.,!?]/g, "");
 }
 
 /**
@@ -188,10 +210,8 @@ export function startRecognition(lang = "zh-CN", maxSeconds = 9): RecognitionSes
  */
 export function findFirstMismatch(expected: string, detected: string): number {
   if (!detected) return -1;
-  // Normalize by stripping punctuation and whitespace.
-  const norm = (s: string) => s.replace(/[\s　、。，！？.,!?]/g, "");
-  const e = norm(expected);
-  const d = norm(detected);
+  const e = stripPunctuation(expected);
+  const d = stripPunctuation(detected);
   const len = Math.min(e.length, d.length);
   for (let i = 0; i < len; i++) {
     if (e[i] !== d[i]) return i;
@@ -223,9 +243,8 @@ export function charCoveragePct(
   detected: string,
   confidence = 1
 ): number {
-  const norm = (s: string) => s.replace(/[\s　、。，！？.,!?]/g, "");
-  const e = norm(expected);
-  const d = norm(detected);
+  const e = stripPunctuation(expected);
+  const d = stripPunctuation(detected);
   if (e.length === 0) return 0;
   let matched = 0;
   const minLen = Math.min(e.length, d.length);

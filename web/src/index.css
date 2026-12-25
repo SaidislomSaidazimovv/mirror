@@ -8,7 +8,7 @@
  * its pixels." Warm off-white canvas (#FAFAF7), black-with-breath
  * text (#0A0A0A), signal red used exactly twice in the whole product
  * (DIAGNOSIS only), gold used exactly once (GOLDEN VOICE only),
- * success green used exactly once (mirror match ≥ 90%).
+ * success green marks success only (mirror match ≥ 90%, clean transcript).
  */
 @import "tailwindcss";
 
@@ -69,7 +69,7 @@
   --color-gold-soft:   #FBF4E2;
   --color-gold-glow:   rgba(200, 147, 46, 0.18);
 
-  --color-success:      #16804A; /* used at mirror match ≥ 90% only */
+  --color-success:      #16804A; /* success moments only */
   --color-success-soft: #ECF6F0;
 
   /* Typography — per v02 §5.3 PP Neue Montreal is the protagonist,

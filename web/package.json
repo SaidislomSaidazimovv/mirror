@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
+    "test:e2e": "playwright test",
     "prerender-demo-audio": "node tools/prerender-demo-audio.mjs",
     "generate-avatar-frames": "node tools/generate-avatar-frames.mjs"
   },
@@ -32,6 +33,7 @@
     "zustand": "^5.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@types/node": "^22.9.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

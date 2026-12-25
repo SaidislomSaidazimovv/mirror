@@ -9,7 +9,7 @@ import { ease } from "@/motion/presets";
 /**
  * Mirror DevHandover v02 §6.4 ANALYZING — six syllable tiles, a thin
  * progress bar, and a label that swaps through "Listening" → "Reading"
- * → "Pattern matched" over ~1.5 s before the DIAGNOSIS card slams in.
+ * → "Comparing" over ~1.5 s before the DIAGNOSIS card slams in.
  *
  *     ┌──────┬──────┬──────┬──────┬──────┐
  *     │  wǒ  │ xǐ   │ huan │ xué  │ zhōng│ ...
@@ -28,33 +28,24 @@ const ANALYZE_DURATION_MS = 1500;
 const LABEL_TIMINGS = [
   { at: 0, text: "Listening" },
   { at: 500, text: "Reading" },
-  { at: 1200, text: "Pattern matched" },
+  { at: 1200, text: "Comparing" },
 ] as const;
 
 export function AnalyzingStage() {
   const triggeredPhoneme = useSession((s) => s.triggeredPhoneme);
   const triggeredPhonemeIdx = useSession((s) => s.triggeredPhonemeIdx);
   const asrProvider = useSession((s) => s.asrProvider);
-  const l1 = useSession((s) => s.l1);
 
   const sentence = useActiveSentence();
   const syllables = sentence?.syllables ?? [];
 
-  // Map the triggered phoneme back to a syllable index. Prefer the
-  // store's explicit triggeredPhonemeIdx; fall back to the scripted
-  // diagnosis trigger when nothing else is set.
+  // Map the triggered phoneme back to a syllable index. No trigger (still
+  // listening, or no mismatch) means no tile is flagged.
   const triggerSyllableIdx = (() => {
-    if (!sentence) return -1;
-    const triggerPhonemeIdx =
-      triggeredPhonemeIdx !== null && triggeredPhonemeIdx >= 0
-        ? triggeredPhonemeIdx
-        : sentence.expectedPhonemes.indexOf(
-            triggeredPhoneme ?? sentence.diagnoses[l1].triggerPhoneme
-          );
-    if (triggerPhonemeIdx < 0) return -1;
+    if (!sentence || triggeredPhonemeIdx === null) return -1;
     // Last char whose phoneme index is ≤ trigger index.
     for (let i = sentence.charPhonemeIdx.length - 1; i >= 0; i--) {
-      if (sentence.charPhonemeIdx[i] <= triggerPhonemeIdx) return i;
+      if (sentence.charPhonemeIdx[i] <= triggeredPhonemeIdx) return i;
     }
     return 0;
   })();
@@ -123,7 +114,7 @@ export function AnalyzingStage() {
           <div className="relative flex justify-center flex-wrap gap-2">
           {syllables.map((syl, i) => {
             const isTrigger = settled && i === triggerSyllableIdx;
-            const dimAtRest = settled && !isTrigger;
+            const dimAtRest = settled && triggerSyllableIdx >= 0 && !isTrigger;
             return (
               <motion.div
                 key={`${syl}-${i}`}
@@ -164,7 +155,7 @@ export function AnalyzingStage() {
           </div>
         </div>
 
-        {/* v02 §6.4 — swapping label: Listening / Reading / Pattern matched. */}
+        {/* v02 §6.4 — swapping label: Listening / Reading / Comparing. */}
         <div className="text-center font-data text-meta uppercase tracking-[0.22em] text-fg/60 h-5">
           <motion.span
             key={LABEL_TIMINGS[labelIdx].text}

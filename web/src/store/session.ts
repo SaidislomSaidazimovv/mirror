@@ -31,6 +31,14 @@ export interface PhonemeHit {
   errorScore: number;
 }
 
+export interface Mismatch {
+  /** Expected hanzi, and its pinyin syllable when known. */
+  expected: string;
+  syllable: string;
+  /** What the ASR heard there. Empty when the transcript ended early. */
+  heard: string;
+}
+
 export interface ReferenceClip {
   blob: Blob;
   url: string;
@@ -40,6 +48,8 @@ export interface ReferenceClip {
 export interface VoiceClone {
   /** ElevenLabs voice id once cloning has completed. */
   voiceId: string;
+  /** Signed by /api/clone; absent for the stock demo voice. */
+  voiceToken?: string;
   /** Whether we generated from the live recording or fell back to the canned voice. */
   source: "live" | "fallback";
 }
@@ -108,6 +118,11 @@ interface SessionState {
   /** Phoneme index inside expectedPhonemes (so AnalyzingStage can flash the right cell). */
   triggeredPhonemeIdx: number | null;
   setMddResult: (hits: PhonemeHit[], trigger: string | null, idx: number | null) => void;
+
+  /** First character where the transcript left the target sentence.
+   *  Null when the recogniser heard the whole sentence correctly. */
+  mismatch: Mismatch | null;
+  setMismatch: (m: Mismatch | null) => void;
 
   /** What the ASR (browser OR Whisper) actually heard. Empty if no-speech. */
   lastTranscript: string;
@@ -192,6 +207,7 @@ export const useSession = create<SessionState>()(
       phonemeHits: [],
       triggeredPhoneme: null,
       triggeredPhonemeIdx: null,
+      mismatch: null,
       lastTranscript: "",
       asrProvider: "none",
       asrReason: null,
@@ -223,6 +239,9 @@ export const useSession = create<SessionState>()(
   triggeredPhonemeIdx: null,
   setMddResult: (phonemeHits, triggeredPhoneme, triggeredPhonemeIdx) =>
     set({ phonemeHits, triggeredPhoneme, triggeredPhonemeIdx }),
+
+  mismatch: null,
+  setMismatch: (mismatch) => set({ mismatch }),
 
   lastTranscript: "",
   setLastTranscript: (lastTranscript) => set({ lastTranscript }),

@@ -4,6 +4,7 @@ import { Mic, ArrowLeft, ArrowRight, Square, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Waveform } from "@/components/Waveform";
+import { MicError } from "@/components/MicError";
 import { REFERENCE_SCRIPTS } from "@/lib/demoData";
 import { useSession } from "@/store/session";
 import { formatSeconds } from "@/lib/utils";
@@ -11,6 +12,7 @@ import { ease } from "@/motion/presets";
 import { cn } from "@/lib/utils";
 
 interface Props {
+  micError: string | null;
   recording: boolean;
   liveSamples: number[];
   elapsed: number;
@@ -53,6 +55,7 @@ const itemVariants: Variants = {
  *           Hold space to record
  */
 export function ReferenceStage({
+  micError,
   recording,
   liveSamples,
   elapsed,
@@ -241,8 +244,9 @@ export function ReferenceStage({
                 <Mic className="h-7 w-7" strokeWidth={1.5} />
               </motion.button>
               <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40">
-                Hold to record — auto-stops at {maxSeconds}s
+                Tap to record — auto-stops at {maxSeconds}s
               </div>
+              <MicError message={micError} />
             </>
           ) : (
             <Button variant="signal" size="xl" onClick={onStop}>

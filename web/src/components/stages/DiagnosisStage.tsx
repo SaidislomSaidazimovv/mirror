@@ -24,6 +24,7 @@ interface Props {
 export function DiagnosisStage({ onTutorLanguageChange, onContinue }: Props) {
   const l1 = useSession((s) => s.l1);
   const triggeredPhoneme = useSession((s) => s.triggeredPhoneme);
+  const mismatch = useSession((s) => s.mismatch);
   const sentence = useActiveSentence();
 
   if (!sentence) return null;
@@ -35,14 +36,15 @@ export function DiagnosisStage({ onTutorLanguageChange, onContinue }: Props) {
         diagnosis={diagnosis}
         l1={l1}
         triggeredPhoneme={triggeredPhoneme}
+        mismatch={mismatch}
         hero
       />
 
-      <AITutorPanel onLanguageChange={onTutorLanguageChange} />
+      {triggeredPhoneme && <AITutorPanel onLanguageChange={onTutorLanguageChange} />}
 
       <div className="mt-12 flex flex-col items-center gap-3">
         <Button variant="gold" size="lg" onClick={onContinue}>
-          Hear yourself correct it <ArrowRight className="h-4 w-4" />
+          {mismatch ? "Hear yourself correct it" : "Hear your golden voice"} <ArrowRight className="h-4 w-4" />
         </Button>
         <div className="font-data text-[10px] uppercase tracking-[0.22em] text-fg/40">
           Press <kbd className="px-1.5 py-0.5 border border-line text-fg/60 font-data">ENTER</kbd> to continue

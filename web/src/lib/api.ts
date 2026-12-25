@@ -21,6 +21,9 @@ export interface AsrResponse {
 
 export interface CloneResponse {
   voiceId: string;
+  /** Proof that this session created the voice; /api/synth and
+   *  /api/clone_delete refuse a cloned voice without it. */
+  voiceToken?: string;
   source: "elevenlabs" | "fallback";
 }
 
@@ -152,14 +155,14 @@ export const api = {
     return postWithTimeout<CloneResponse>("/api/clone", fd, 45000);
   },
 
-  async synthesize(voiceId: string, text: string): Promise<SynthResponse> {
+  async synthesize(voiceId: string, text: string, voiceToken?: string): Promise<SynthResponse> {
     // 20s was racing the actual ElevenLabs response — the
     // (cancelled) entries in the user's network tab fired at 20.4s
     // because our AbortController hit the budget right when the API
     // was about to return. Flash v2.5 fresh-clone calls can take
     // 15-25s on cold paths; 35s clears that window comfortably while
     // still bounded enough that a truly hung backend fails fast.
-    return postWithTimeout<SynthResponse>("/api/synth", { voiceId, text }, 35000);
+    return postWithTimeout<SynthResponse>("/api/synth", { voiceId, text, voiceToken }, 35000);
   },
 
   /**
@@ -173,11 +176,11 @@ export const api = {
    * (sendBeacon survives the unload); this method is the fallback
    * for explicit in-tab cleanup (e.g. the "Re-capture" button).
    */
-  async deleteVoice(voiceId: string): Promise<{ ok: boolean; reason?: string }> {
+  async deleteVoice(voiceId: string, voiceToken?: string): Promise<{ ok: boolean; reason?: string }> {
     try {
       return await postWithTimeout<{ ok: boolean; reason?: string }>(
         "/api/clone_delete",
-        { voiceId },
+        { voiceId, voiceToken },
         4000
       );
     } catch (err) {

@@ -23,6 +23,7 @@ import {
   findFirstMismatch,
   isSpeechRecognitionSupported,
   startRecognition,
+  stripPunctuation,
   type RecognitionSession,
 } from "@/lib/speechRecognition";
 import type { Recording } from "@/lib/audio";
@@ -52,16 +53,23 @@ export default function App() {
   // drives the analysis (real signal, per DEV_HANDOVER §5).
   const recognitionRef = useRef<RecognitionSession | null>(null);
 
+  // Bumped whenever an attempt starts or is abandoned. Async work captures
+  // the value first and drops its result if the attempt has moved on.
+  const attemptRef = useRef(0);
+  const tutorRequestRef = useRef(0);
+
   const handleMainFinish = useCallback(
     async (result: Recording) => {
+      recognitionRef.current?.stop();
       session.setTargetRecording({ url: result.url, blob: result.blob });
       session.setRecordingDurationSec(result.duration);
       session.goto("analyzing");
       await runAnalysisAndDiagnosis(result);
     },
-    // runAnalysisAndDiagnosis is defined below; session updates are stable.
+    // runAnalysisAndDiagnosis is defined below and never changes; store
+    // setters are stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [session.l1, session.sentenceId]
+    []
   );
 
   const mainRec = useRecorder(MAIN_MAX_SECONDS, handleMainFinish);
@@ -93,7 +101,7 @@ export default function App() {
         previousClone.source === "live" &&
         previousClone.voiceId !== "demo-fallback"
       ) {
-        void api.deleteVoice(previousClone.voiceId);
+        void api.deleteVoice(previousClone.voiceId, previousClone.voiceToken);
       }
 
       // Stay on the ReferenceStage with a visible progress indicator
@@ -104,6 +112,7 @@ export default function App() {
         const cloneRes = await api.cloneVoice(result.blob, `mirror-${session.l1}`);
         session.setClone({
           voiceId: cloneRes.voiceId,
+          voiceToken: cloneRes.voiceToken,
           source: cloneRes.source === "elevenlabs" ? "live" : "fallback",
         });
       } catch {
@@ -119,6 +128,23 @@ export default function App() {
 
   const refRec = useRecorder(REF_MAX_SECONDS, processReferenceRecording);
 
+  const startingRef = useRef(false);
+  const releasedEarlyRef = useRef(false);
+
+  // Every path back to IDLE goes through here so nothing from the old
+  // attempt — mic, recogniser, in-flight calls — survives the reset.
+  const resetAttempt = useCallback(() => {
+    attemptRef.current++;
+    tutorRequestRef.current++;
+    releasedEarlyRef.current = true;
+    mainRec.cancel();
+    recognitionRef.current?.abort();
+    recognitionRef.current = null;
+    session.reset();
+    // mainRec.cancel and the store setters are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const onStartRecording = useCallback(async () => {
     // Defense-in-depth: IdleStage disables the mic when no clone exists
     // and routes the click here only after a clone is set, but a stale
@@ -128,8 +154,17 @@ export default function App() {
       setMode("reference");
       return;
     }
+    if (startingRef.current) return;
+    startingRef.current = true;
+    releasedEarlyRef.current = false;
     const ok = await mainRec.start();
+    startingRef.current = false;
     if (!ok) return;
+    if (releasedEarlyRef.current) {
+      mainRec.cancel();
+      return;
+    }
+    attemptRef.current++;
     // Kick off parallel ASR. If unsupported, the session resolves with
     // an empty transcript and we treat it as "no-speech" honestly.
     if (isSpeechRecognitionSupported()) {
@@ -141,14 +176,22 @@ export default function App() {
   }, [mainRec, session]);
 
   const onStopRecording = useCallback(async () => {
+    if (startingRef.current) {
+      releasedEarlyRef.current = true;
+      return;
+    }
     const result = await mainRec.stop();
     if (result) await handleMainFinish(result);
   }, [mainRec, handleMainFinish]);
 
   const requestTutorExplanation = useCallback(
     async (phoneme: string, transcript: string, language: TutorLanguage) => {
+      // Read live state: this callback outlives sentence and L1 changes.
+      const session = useSession.getState();
       const sentence = session.customSentence ?? getDemoSentence(session.sentenceId);
       if (!sentence) return;
+      const request = ++tutorRequestRef.current;
+      const stale = () => tutorRequestRef.current !== request;
       // The panel renders a spinner while OpenAI is in flight
       // (typical 2-5s) — the library is no longer painted up front.
       // With Gemini's 8-15s latency we needed the instant canned
@@ -168,6 +211,7 @@ export default function App() {
           phoneme,
           language,
         });
+        if (stale()) return;
         if (res.source === "openai" || res.source === "gemini") {
           session.setTutor({
             explanation: res.explanation,
@@ -183,14 +227,13 @@ export default function App() {
           session.setTutor(getInstantTutor(phoneme, language, session.l1));
         }
       } catch {
+        if (stale()) return;
         // Network failure or AbortController timeout. Same emergency
         // path as a fallback-source response — paint the library.
         session.setTutor(getInstantTutor(phoneme, language, session.l1));
       }
     },
-    // session methods are stable
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [session.sentenceId, session.l1]
+    []
   );
 
   const onTutorLanguageChange = useCallback(
@@ -204,6 +247,11 @@ export default function App() {
 
   const runAnalysisAndDiagnosis = useCallback(
     async (target: Recording) => {
+      // Read live state: a memoised closure here used to miss custom
+      // sentences and diff the attempt against the built-in one.
+      const session = useSession.getState();
+      const attempt = attemptRef.current;
+      const abandoned = () => attemptRef.current !== attempt;
       const sentence = session.customSentence ?? getDemoSentence(session.sentenceId);
       if (!sentence) {
         session.fail("Demo sentence missing.");
@@ -220,6 +268,7 @@ export default function App() {
       const browserAsr = recognition
         ? await recognition.result
         : { transcript: "", confidence: 0, supported: false as const };
+      if (abandoned()) return;
       recognitionRef.current = null;
 
       let transcript = browserAsr.transcript;
@@ -262,6 +311,8 @@ export default function App() {
         }
       }
 
+      if (abandoned()) return;
+
       // Earlier builds had a §10 "demo cannot fail" fallback that
       // loaded a pre-computed analysis JSON when both ASR paths came
       // back empty — silence would still produce a coherent
@@ -273,17 +324,17 @@ export default function App() {
       session.setLastTranscript(transcript);
       session.setAsrProvider(provider);
       session.setAsrReason(reason);
-      // Browser SR returns a real confidence 0..1. Whisper / fallback
-      // paths return no signal, so we default to a neutral 0.7 there.
+      // Most browsers return a real confidence 0..1. Whisper never does and
+      // some engines report 0 for "unknown", so those default to 0.7.
       // The SPEAK row of the RESOLVED report keys off this number so
       // a high-confidence capture reads as ~90%, a hesitant one ~50%,
       // silence as 0%.
       session.setAsrConfidence(
         provider === "browser" && browserAsr.confidence > 0
           ? browserAsr.confidence
-          : provider === "huggingface"
-            ? 0.7
-            : 0
+          : provider === "none"
+            ? 0
+            : 0.7
       );
       // RESOLVED report needs the SPEAK coverage % — what fraction of the
       // target hanzi the user actually produced. 0 on no-speech.
@@ -294,30 +345,42 @@ export default function App() {
       // confidence score is the most honest signal we have that
       // counter-balances it.
       session.setCharCoveragePct(
-        charCoveragePct(sentence.hanzi, transcript, browserAsr.confidence)
+        charCoveragePct(
+          sentence.hanzi,
+          transcript,
+          provider === "browser" && browserAsr.confidence > 0 ? browserAsr.confidence : 1
+        )
       );
 
       const mismatchCharIdx = findFirstMismatch(sentence.hanzi, transcript);
       const noSpeech = transcript.length === 0;
-      const perfect = !noSpeech && mismatchCharIdx === -1;
 
-      // Pick the real trigger phoneme: if the user actually said
-      // something wrong, point to that character's signature phoneme;
-      // otherwise fall back to the scripted trigger so the demo card
-      // still has a phoneme to highlight.
-      let triggerPhoneme: string;
-      let triggerIdx: number;
-      if (mismatchCharIdx >= 0 && mismatchCharIdx < sentence.charPhonemeIdx.length) {
-        triggerIdx = sentence.charPhonemeIdx[mismatchCharIdx];
-        triggerPhoneme = sentence.expectedPhonemes[triggerIdx];
+      // Only a real mismatch names a phoneme. A transcript that matches the
+      // target gets the "no mismatch" card instead of a scripted error.
+      let triggerPhoneme: string | null = null;
+      let triggerIdx: number | null = null;
+      if (mismatchCharIdx >= 0) {
+        const expectedChars = stripPunctuation(sentence.hanzi);
+        const heardChars = stripPunctuation(transcript);
+        session.setMismatch({
+          expected: expectedChars[mismatchCharIdx] ?? "",
+          syllable: sentence.syllables[mismatchCharIdx] ?? "",
+          heard: heardChars[mismatchCharIdx] ?? "",
+        });
+        // Custom sentences carry LLM-made indices that can point past the
+        // phoneme list; then we name the character but no phoneme.
+        const idx = sentence.charPhonemeIdx[mismatchCharIdx];
+        if (sentence.expectedPhonemes[idx]) {
+          triggerIdx = idx;
+          triggerPhoneme = sentence.expectedPhonemes[idx];
+        }
       } else {
-        triggerPhoneme = sentence.diagnoses[session.l1].triggerPhoneme;
-        triggerIdx = sentence.expectedPhonemes.indexOf(triggerPhoneme);
+        session.setMismatch(null);
       }
 
       const hits = sentence.expectedPhonemes.map((p, i) => ({
         phoneme: p,
-        errorScore: i === triggerIdx ? 0.82 : Math.random() * 0.22,
+        errorScore: i === triggerIdx ? 1 : 0,
       }));
       session.setMddResult(hits, triggerPhoneme, triggerIdx);
 
@@ -325,26 +388,22 @@ export default function App() {
       // so it runs in parallel with the visual pacing. By the time
       // DiagnosisStage renders, the AITutorPanel often already has its
       // explanation ready instead of showing a spinner.
-      if (!noSpeech) {
+      if (!noSpeech && triggerPhoneme) {
         void requestTutorExplanation(triggerPhoneme, transcript, session.tutorLanguage);
       }
 
       // Pace the analyzing animation regardless of how fast ASR resolved.
       await sleep(1800);
+      if (abandoned()) return;
       session.bumpAttempts();
 
       if (noSpeech) {
         session.goto("no_speech");
         return;
       }
-      // Perfect attempt still slams the diagnosis for the demo,
-      // because judges expect the wow moment — see DEV_HANDOVER §5.
-      void perfect;
       session.goto("diagnosis");
     },
-    // requestTutorExplanation is stable across renders (its deps are sentenceId+l1)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [session.l1, session.sentenceId]
+    [requestTutorExplanation]
   );
 
   const onDiagnosisContinue = useCallback(async () => {
@@ -359,6 +418,7 @@ export default function App() {
     // session.clone is guaranteed to be set by the time we reach this
     // stage: IdleStage refuses to start recording without it. The
     // ?? on the next line is therefore defense-in-depth only.
+    const attempt = attemptRef.current;
     const voiceId = session.clone?.voiceId ?? DEMO_USER.voiceId;
     if (!voiceId || voiceId === "demo-fallback") {
       // No usable voice ID — surface that to GoldenStage so it can
@@ -369,10 +429,12 @@ export default function App() {
       return;
     }
     try {
-      const res = await api.synthesize(voiceId, sentence.pinyin);
+      const res = await api.synthesize(voiceId, sentence.pinyin, session.clone?.voiceToken);
+      if (attemptRef.current !== attempt) return;
       const audio = base64ToBlobUrl(res.audioBase64, "audio/mpeg");
       session.setGolden({ url: audio, source: res.source });
     } catch (err) {
+      if (attemptRef.current !== attempt) return;
       // Live synthesis failed (network, timeout, ElevenLabs down).
       // Production policy: never substitute a different speaker's
       // voice. Clear the golden clip and let GoldenStage render
@@ -388,18 +450,15 @@ export default function App() {
 
   const onMirrorDone = useCallback(() => session.goto("resolved"), [session]);
 
-  const onResolvedAgain = useCallback(() => {
-    session.reset();
-  }, [session]);
-
-  const onResolvedNext = useCallback(() => {
-    session.reset();
-  }, [session]);
-
   /* ----------- Reference capture sub-flow ----------- */
 
   const onStartReference = useCallback(() => setMode("reference"), []);
-  const onExitReference = useCallback(() => setMode("main"), []);
+  const onExitReference = useCallback(() => {
+    refRec.cancel();
+    setMode("main");
+    // refRec.cancel is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // "Use demo voice (faster)" escape hatch — wires the bundled preset
   // voice into the session so the user can keep going without the 10s
@@ -443,7 +502,7 @@ export default function App() {
       if (!c || c.source !== "live" || c.voiceId === "demo-fallback") return;
       if (DEMO_USER.voiceId && c.voiceId === DEMO_USER.voiceId) return;
       try {
-        const blob = new Blob([JSON.stringify({ voiceId: c.voiceId })], {
+        const blob = new Blob([JSON.stringify({ voiceId: c.voiceId, voiceToken: c.voiceToken })], {
           type: "application/json",
         });
         navigator.sendBeacon("/api/clone_delete", blob);
@@ -470,9 +529,9 @@ export default function App() {
         : session.stage === "mirror"
           ? onMirrorDone
           : session.stage === "resolved"
-            ? onResolvedAgain
+            ? resetAttempt
             : session.stage === "no_speech"
-              ? () => session.reset()
+              ? resetAttempt
               : undefined;
 
   // Cmd/Ctrl+Shift+D — emergency reset. Wipes per-attempt state and
@@ -484,13 +543,13 @@ export default function App() {
     const prev = session.clone;
     if (prev && prev.source === "live" && prev.voiceId !== "demo-fallback") {
       if (!DEMO_USER.voiceId || prev.voiceId !== DEMO_USER.voiceId) {
-        void api.deleteVoice(prev.voiceId);
+        void api.deleteVoice(prev.voiceId, prev.voiceToken);
       }
     }
-    session.reset();
+    resetAttempt();
     session.setClone(null);
     setMode("main");
-  }, [session]);
+  }, [session, resetAttempt]);
 
   // The earlier Cmd+G "force Golden Voice fallback" shortcut was
   // removed with the rest of the demo-voice swap path — there is no
@@ -507,7 +566,7 @@ export default function App() {
     onStartRecord: onStartRecording,
     onStopRecord: onStopRecording,
     onAdvance: stageAdvance,
-    onReset: () => session.reset(),
+    onReset: resetAttempt,
     onKillswitch,
   });
 
@@ -531,6 +590,7 @@ export default function App() {
         {mode === "reference" ? (
           <StageView stageKey="reference" variant="slide">
             <ReferenceStage
+              micError={refRec.error}
               recording={refRec.state === "recording"}
               liveSamples={refRec.liveSamples}
               elapsed={refRec.elapsed}
@@ -547,6 +607,7 @@ export default function App() {
             <IdleStage
               onStartRecording={onStartRecording}
               onStartReference={onStartReference}
+              micError={mainRec.error}
             />
           </StageView>
         ) : session.stage === "recording" ? (
@@ -571,11 +632,11 @@ export default function App() {
           </StageView>
         ) : session.stage === "no_speech" ? (
           <StageView stageKey="no_speech" variant="slide">
-            <NoSpeechStage onRetry={() => session.reset()} />
+            <NoSpeechStage onRetry={resetAttempt} />
           </StageView>
         ) : session.stage === "golden" ? (
           <StageView stageKey="golden" variant="scan">
-            <GoldenStage onContinue={onGoldenContinue} onRetry={() => session.reset()} />
+            <GoldenStage onContinue={onGoldenContinue} onRetry={resetAttempt} />
           </StageView>
         ) : session.stage === "mirror" ? (
           <StageView stageKey="mirror" variant="fade">
@@ -583,11 +644,11 @@ export default function App() {
           </StageView>
         ) : session.stage === "resolved" ? (
           <StageView stageKey="resolved" variant="slide">
-            <ResolvedStage onAgain={onResolvedAgain} onNext={onResolvedNext} />
+            <ResolvedStage onAgain={resetAttempt} onNext={resetAttempt} />
           </StageView>
         ) : (
           <StageView stageKey="error" variant="fade">
-            <ErrorView message={session.error ?? "Unknown error"} onReset={() => session.reset()} />
+            <ErrorView message={session.error ?? "Unknown error"} onReset={resetAttempt} />
           </StageView>
         )}
       </main>

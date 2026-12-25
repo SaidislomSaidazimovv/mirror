@@ -34,6 +34,8 @@ export interface UseRecorderResult {
   elapsed: number;
   start: () => Promise<boolean>;
   stop: () => Promise<Recording | null>;
+  /** Release the mic and throw the capture away; onFinish never fires. */
+  cancel: () => void;
 }
 
 export function useRecorder(
@@ -158,6 +160,15 @@ export function useRecorder(
   /** Manual stop. Returns the recording (or null on failure). */
   const stop = useCallback(() => finalize(), [finalize]);
 
+  const cancel = useCallback(() => {
+    clearTimers();
+    const live = pipelineRef.current;
+    if (!live) return;
+    pipelineRef.current = null;
+    abortPipeline(live);
+    setState("idle");
+  }, [clearTimers]);
+
   /** On unmount, dispose any live pipeline. */
   useEffect(() => {
     return () => {
@@ -170,5 +181,5 @@ export function useRecorder(
     };
   }, [clearTimers]);
 
-  return { state, error, liveSamples, elapsed, start, stop };
+  return { state, error, liveSamples, elapsed, start, stop, cancel };
 }

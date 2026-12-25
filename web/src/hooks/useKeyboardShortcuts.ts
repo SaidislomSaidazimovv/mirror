@@ -20,7 +20,8 @@ interface Options {
   enabled?: boolean;
   /**
    * What spacebar should do at this moment:
-   *   - "start" → keydown triggers `onStartRecord` (IDLE)
+   *   - "start" → keydown triggers `onStartRecord` (IDLE); an early
+   *               keyup triggers `onStopRecord`
    *   - "stop"  → keyup triggers `onStopRecord` (RECORDING)
    *   - null    → spacebar ignored
    */
@@ -62,7 +63,11 @@ export function useKeyboardShortcuts({
   const spaceHeldRef = useRef(false);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      // The keyup may land while we are not listening; don't stay "held".
+      spaceHeldRef.current = false;
+      return;
+    }
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isTextInputFocused()) return;
@@ -107,7 +112,9 @@ export function useKeyboardShortcuts({
       const wasHeld = spaceHeldRef.current;
       spaceHeldRef.current = false;
       if (!wasHeld) return;
-      if (spaceMode === "stop" && onStopRecord) {
+      // Also fires in "start" mode: on a quick tap the key is released
+      // while the mic is still opening, before the stage has changed.
+      if (spaceMode && onStopRecord) {
         e.preventDefault();
         onStopRecord();
       }

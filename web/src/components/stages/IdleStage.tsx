@@ -4,6 +4,7 @@ import { Mic, AlertCircle, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { MicError } from "@/components/MicError";
 import { SentencePrompt } from "@/components/SentencePrompt";
 import { CustomSentenceModal } from "@/components/CustomSentenceModal";
 import { SentenceLibraryDropdown } from "@/components/SentenceLibraryDropdown";
@@ -14,6 +15,7 @@ import type { DemoSentence } from "@/lib/demoData";
 interface Props {
   onStartRecording: () => void;
   onStartReference: () => void;
+  micError: string | null;
 }
 
 /**
@@ -27,7 +29,7 @@ interface Props {
  * demo voice" button lives on the ReferenceStage for time-pressed
  * walkthroughs.
  */
-export function IdleStage({ onStartRecording, onStartReference }: Props) {
+export function IdleStage({ onStartRecording, onStartReference, micError }: Props) {
   const reference = useSession((s) => s.reference);
   const clone = useSession((s) => s.clone);
   const setCustomSentence = useSession((s) => s.setCustomSentence);
@@ -149,6 +151,8 @@ export function IdleStage({ onStartRecording, onStartReference }: Props) {
               </div>
             )}
           </div>
+
+          <MicError message={micError} />
 
           {micEnabled && (
             <div className="mt-2 flex items-center gap-4">

@@ -32,7 +32,8 @@ import { useState } from "react";
 import { motion, type Variants } from "motion/react";
 import { cn, timestamp } from "@/lib/utils";
 import type { Diagnosis, L1 } from "@/lib/demoData";
-import { L1_PHONEME_SUBSTITUTIONS } from "@/lib/demoData";
+import type { Mismatch } from "@/store/session";
+import { L1_LABELS, L1_PHONEME_SUBSTITUTIONS } from "@/lib/demoData";
 import { ease } from "@/motion/presets";
 
 interface Props {
@@ -40,12 +41,12 @@ interface Props {
   /** The L1 the user picked — drives the pattern-family copy. */
   l1?: L1;
   /**
-   * The phoneme actually triggered by the live ASR diff. When set, the
-   * card's phoneme-shift box uses this real value (looking up the L1's
-   * typical substitution) instead of the static `diagnosis.phonemeShift`.
-   * Without it the box falls back to the sentence-level scripted shift.
+   * The phoneme behind the first mismatching character of the live ASR
+   * diff, or null when nothing mismatched (or it could not be mapped).
    */
   triggeredPhoneme?: string | null;
+  /** Where the transcript left the target; null = everything matched. */
+  mismatch: Mismatch | null;
   /** When true, the card is in screen-takeover hero mode. */
   hero?: boolean;
 }
@@ -110,27 +111,53 @@ export function DiagnosisCard({
   diagnosis,
   l1 = "russian",
   triggeredPhoneme = null,
+  mismatch,
   hero = true,
 }: Props) {
   // Stamp a deterministic "patient id" so the card feels like a reading.
   const [stampedAt] = useState<string>(() => timestamp());
 
-  // Build the phoneme-shift display dynamically when a real triggered
-  // phoneme is available. expected = the phoneme the user was supposed
-  // to produce; detected = the L1-typical substitution for that phoneme
-  // (from L1_PHONEME_SUBSTITUTIONS). If the trigger isn't in our
-  // substitution table or we don't have one, fall back to the scripted
-  // sentence-level shift hardcoded in demoData.
-  const shift = (() => {
-    if (triggeredPhoneme) {
-      const sub = L1_PHONEME_SUBSTITUTIONS[l1][triggeredPhoneme];
-      if (sub) return { expected: triggeredPhoneme, detected: sub };
-      // Known phoneme but no L1 substitution mapping — show the trigger
-      // alone so the box still reflects the live signal.
-      return { expected: triggeredPhoneme, detected: "—" };
-    }
-    return diagnosis.phonemeShift;
-  })();
+  // The written diagnosis (subhead, detail, pattern, citation) describes one
+  // phoneme per sentence. Show it only when that is the phoneme the attempt
+  // actually tripped on; otherwise describe the mismatch we did see.
+  const scripted = !!mismatch?.heard && triggeredPhoneme === diagnosis.triggerPhoneme;
+  const substitute = triggeredPhoneme
+    ? L1_PHONEME_SUBSTITUTIONS[l1][triggeredPhoneme] ??
+      (scripted ? diagnosis.phonemeShift.detected : null)
+    : null;
+
+  const at = mismatch
+    ? `${mismatch.expected}${mismatch.syllable ? ` (${mismatch.syllable})` : ""}`
+    : "";
+  const copy = !mismatch
+    ? {
+        label: "Transcript matched",
+        headline: "NO MISMATCH",
+        subhead: "The recogniser heard every character.",
+        detail:
+          "This check compares text only. It does not measure your tones or accent — " +
+          "listen to the golden voice and compare by ear.",
+      }
+    : scripted
+      ? {
+          label: "L1 Pattern Detected",
+          headline: diagnosis.headline,
+          subhead: diagnosis.subhead,
+          detail: diagnosis.detail,
+        }
+      : {
+          label: "Mismatch detected",
+          headline: `MISMATCH AT ${mismatch.expected}`,
+          subhead: mismatch.heard
+            ? `Expected ${at}, heard ${mismatch.heard}.`
+            : `The recording ended before ${at}.`,
+          detail: !mismatch.heard
+            ? "Say the whole sentence in one go and try again."
+            : substitute
+              ? `${L1_LABELS[l1].name} speakers often replace /${triggeredPhoneme}/ with /${substitute}/.`
+              : "The first character that differs from the target sentence.",
+        };
+  const showShift = substitute !== null && !!mismatch?.heard;
 
   return (
     <motion.div
@@ -168,14 +195,19 @@ export function DiagnosisCard({
         className="flex items-center gap-3 mb-6"
       >
         <span
-          className="inline-block w-2 h-2 rounded-full bg-signal"
+          className={cn("inline-block w-2 h-2 rounded-full", mismatch ? "bg-signal" : "bg-success")}
           style={{
             animation: "diagnosisPulse 1200ms ease-in-out infinite",
           }}
           aria-hidden
         />
-        <span className="font-mono text-micro uppercase tracking-[0.22em] text-signal">
-          L1 Pattern Detected
+        <span
+          className={cn(
+            "font-mono text-micro uppercase tracking-[0.22em]",
+            mismatch ? "text-signal" : "text-success"
+          )}
+        >
+          {copy.label}
         </span>
       </motion.div>
 
@@ -189,13 +221,14 @@ export function DiagnosisCard({
       <motion.h1
         variants={itemVariantsAt(DELAYS.headline)}
         className={cn(
-          "font-stamp text-signal tracking-tightest wrap-break-word",
+          "font-stamp tracking-tightest wrap-break-word",
+          mismatch ? "text-signal" : "text-success",
           hero
             ? "text-4xl sm:text-5xl md:text-6xl lg:text-display"
             : "text-3xl md:text-4xl"
         )}
       >
-        {diagnosis.headline}
+        {copy.headline}
       </motion.h1>
 
       {/* Subhead — clinical descriptor.
@@ -208,7 +241,7 @@ export function DiagnosisCard({
           hero ? "text-xl sm:text-2xl md:text-title" : "text-lg md:text-xl"
         )}
       >
-        {diagnosis.subhead}
+        {copy.subhead}
       </motion.div>
 
       {/* Detail — physician-note tone.
@@ -220,38 +253,43 @@ export function DiagnosisCard({
           hero ? "text-body-lg" : "text-sm"
         )}
       >
-        {diagnosis.detail}
+        {copy.detail}
       </motion.p>
 
       {/* v02 §6.5 — phoneme shift box: bg-muted, radius-md, mono.
-          Expected stays in fg, detected pops in signal-red. */}
-      <motion.div
-        variants={itemVariantsAt(DELAYS.phoneme)}
-        className="mt-8 bg-muted rounded-md p-6 flex items-center gap-4 font-mono"
-      >
-        <span className="text-2xl text-fg tracking-tighter">
-          {shift.expected}
-        </span>
-        <span className="text-fg/40" aria-hidden>
-          →
-        </span>
-        <span className="text-2xl text-signal tracking-tighter">
-          {shift.detected}
-        </span>
-        <span className="ml-auto text-micro uppercase tracking-[0.2em] text-fg/40">
-          Expected vs detected
-        </span>
-      </motion.div>
+          The red side is the usual substitute for this L1, not something
+          measured in the audio. */}
+      {showShift && (
+        <motion.div
+          variants={itemVariantsAt(DELAYS.phoneme)}
+          className="mt-8 bg-muted rounded-md p-6 flex items-center gap-4 font-mono"
+        >
+          <span className="text-2xl text-fg tracking-tighter">
+            {triggeredPhoneme}
+          </span>
+          <span className="text-fg/40" aria-hidden>
+            →
+          </span>
+          <span className="text-2xl text-signal tracking-tighter">
+            {substitute}
+          </span>
+          <span className="ml-auto text-micro uppercase tracking-[0.2em] text-fg/40">
+            Expected vs typical L1 substitute
+          </span>
+        </motion.div>
+      )}
 
       {/* v02 §6.5 — pattern counter. */}
-      <motion.p
-        variants={itemVariantsAt(DELAYS.pattern)}
-        className="mt-6 text-fg/60 font-data text-body"
-      >
-        Pattern {diagnosis.patternNumber} of {diagnosis.patternTotal} known {L1_NAME[l1]} L1
-        <span className="text-fg/40"> → </span>
-        Mandarin error families.
-      </motion.p>
+      {scripted && (
+        <motion.p
+          variants={itemVariantsAt(DELAYS.pattern)}
+          className="mt-6 text-fg/60 font-data text-body"
+        >
+          Pattern {diagnosis.patternNumber} of {diagnosis.patternTotal} known {L1_NAME[l1]} L1
+          <span className="text-fg/40"> → </span>
+          Mandarin error families.
+        </motion.p>
+      )}
 
       {/* Hairline rule — animates in left-to-right beneath the body. */}
       <motion.div
@@ -263,13 +301,15 @@ export function DiagnosisCard({
       </motion.div>
 
       {/* Footer citation — text-micro, the legitimacy stamp. */}
-      <motion.div
-        variants={itemVariantsAt(DELAYS.citation)}
-        className="flex items-center justify-between font-data text-micro tracking-[0.22em] uppercase text-fg/40"
-      >
-        <span>{diagnosis.citation}</span>
-        <span className="text-signal/80">SIGNAL</span>
-      </motion.div>
+      {scripted && (
+        <motion.div
+          variants={itemVariantsAt(DELAYS.citation)}
+          className="flex items-center justify-between font-data text-micro tracking-[0.22em] uppercase text-fg/40"
+        >
+          <span>{diagnosis.citation}</span>
+          <span className="text-signal/80">SIGNAL</span>
+        </motion.div>
+      )}
 
       {/* Bottom instrument footer — frame closure. */}
       <motion.div

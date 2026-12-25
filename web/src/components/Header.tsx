@@ -23,13 +23,14 @@ export function Header() {
       <div className="container flex items-center justify-between h-14 gap-2 sm:gap-4 md:gap-6">
         <div className="flex items-center gap-3 md:gap-4 shrink-0 min-w-0">
           <Wordmark />
-          <span className="font-data text-[10px] text-fg/40 tracking-[0.22em] uppercase hidden md:inline">
+          <span className="font-data text-[10px] text-fg/40 tracking-[0.22em] uppercase hidden lg:inline">
             v01 · Tashkent → World
           </span>
         </div>
         {/* v02 §6.2 step indicator — persists across stages so the
-            viewer always knows where they are in the 4-step loop. */}
-        <div className="hidden md:flex">
+            viewer always knows where they are in the 4-step loop.
+            It needs ~990px beside the badge, hence lg and not md. */}
+        <div className="hidden lg:flex">
           <StepIndicator />
         </div>
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">

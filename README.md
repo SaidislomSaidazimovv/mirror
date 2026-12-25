@@ -105,6 +105,16 @@ npm i -g vercel
 vercel dev                 # http://localhost:3000
 ```
 
+## Tests
+
+```bash
+# API: origin, voice ownership, limits, malformed input (fake upstream)
+python3 -m unittest discover tests
+
+# Browser flow: production build, fake mic, mocked API
+cd web && npm run test:e2e
+```
+
 ## Why This Is Honest
 
 The phoneme trigger is derived from real ASR. Whisper Large V3 or the browser engine returns Mandarin, which Mirror diffs against the expected sentence character by character. The first mismatching character maps to its signature phoneme, and that phoneme drives the analysis grid and the diagnosis card. The L1 label is taken from the user's manual language toggle, not from the audio.
