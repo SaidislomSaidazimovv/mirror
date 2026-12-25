@@ -17,14 +17,19 @@ SITE = "https://mirror.example"
 
 upstream = []
 upstream_status = 200
+openai_status = 200
+chat_reply = {}
 
 
 class Upstream(BaseHTTPRequestHandler):
     def _any(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         upstream.append((self.command, self.path, body))
-        out = json.dumps({"voice_id": VOICE, "text": "你好", "secret": "BILLING"}).encode()
-        self.send_response(upstream_status)
+        status = upstream_status
+        if self.path.startswith("/openai") and openai_status != 200:
+            status = openai_status
+        out = json.dumps({"choices": [{"message": {"content": json.dumps(chat_reply)}}], "voice_id": VOICE, "text": "你好", "secret": "BILLING"}).encode()
+        self.send_response(status)
         self.send_header("Content-Length", str(len(out)))
         self.end_headers()
         self.wfile.write(out)
@@ -57,6 +62,8 @@ def setUpModule():
         spec = importlib.util.spec_from_file_location(f"api_{name}", API / f"{name}.py")
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
+        if hasattr(mod, "OPENAI_ASR_ENDPOINT"):
+            mod.OPENAI_ASR_ENDPOINT = base + "/openai-asr"
         if hasattr(mod, "OPENAI_ENDPOINT"):
             mod.OPENAI_ENDPOINT = base + "/openai"
         modules[name], ports[name] = mod, serve(mod.handler)
@@ -74,19 +81,21 @@ def call(name, body, origin=SITE, headers=None):
     return res.status, json.loads(res.read()), res
 
 
-def audio(size=5000, label="mirror-uzbek"):
+def audio(size=5000, label="mirror-uzbek", consent=b"yes"):
     return (
         b'--B\r\nContent-Disposition: form-data; name="audio"; filename="a.webm"\r\n'
         b"Content-Type: audio/webm\r\n\r\n" + b"x" * size +
         b'\r\n--B\r\nContent-Disposition: form-data; name="label"\r\n\r\n' + label.encode() +
+        b'\r\n--B\r\nContent-Disposition: form-data; name="consent"\r\n\r\n' + consent +
         b"\r\n--B--\r\n"
     ), {"Content-Type": "multipart/form-data; boundary=B"}
 
 
 class ApiTest(unittest.TestCase):
     def setUp(self):
-        global upstream_status
-        upstream_status = 200
+        global upstream_status, openai_status
+        upstream_status = openai_status = 200
+        chat_reply.clear()
         upstream.clear()
         for m in modules.values():
             m._rate_hits.clear()
@@ -178,7 +187,36 @@ class ApiTest(unittest.TestCase):
 
     def test_asr_ok(self):
         raw, h = audio()
-        self.assertEqual(call("asr", raw, headers=h)[1]["transcript"], "你好")
+        out = call("asr", raw, headers=h)[1]
+        self.assertEqual((out["transcript"], out["source"]), ("你好", "openai"))
+        self.assertEqual(len(upstream), 1)
+
+    def test_asr_falls_back_to_whisper(self):
+        global openai_status
+        raw, h = audio()
+        for openai_status in (400, 429):
+            out = call("asr", raw, headers=h)[1]
+            self.assertEqual((out["transcript"], out["source"]), ("你好", "huggingface"))
+
+    def test_clone_needs_consent(self):
+        raw, h = audio(consent=b"")
+        self.assertEqual(call("clone", raw, headers=h)[0], 400)
+        self.assertEqual(upstream, [])
+
+    def test_translate_returns_only_chinese(self):
+        body = {"text": "salom", "sourceL1": "uzbek"}
+        for hanzi, source in (("你好", "openai"), ("hello", "fallback"), (None, "fallback"),
+                              ("好" * 61, "fallback")):
+            chat_reply["hanzi"] = hanzi
+            self.assertEqual(call("translate", body)[1]["source"], source)
+
+    def test_explain(self):
+        body = {"l1": "uzbek", "language": "uz", "phoneme": "tone 2", "expected": "xué", "heard": "xuě"}
+        chat_reply.update(explanation="a", tip="b")
+        self.assertEqual(call("explain", body)[1]["source"], "openai")
+        self.assertIn("xué", json.loads(upstream[0][2])["messages"][1]["content"])
+        chat_reply.clear()
+        self.assertEqual(call("explain", body)[1]["source"], "fallback")
 
 
 if __name__ == "__main__":

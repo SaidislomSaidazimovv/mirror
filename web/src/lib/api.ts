@@ -15,7 +15,7 @@ const BASE = import.meta.env.VITE_API_BASE_URL || "";
 export interface AsrResponse {
   /** Mandarin transcript Whisper produced. Empty when nothing usable. */
   transcript: string;
-  source: "huggingface" | "fallback";
+  source: "openai" | "huggingface" | "fallback";
   reason?: string | null;
 }
 
@@ -40,6 +40,9 @@ export interface ExplainRequest {
   l1: "russian" | "uzbek";
   phoneme: string;
   language: "uz" | "ru" | "en";
+  /** Pinyin of the target syllable and of the one heard instead. */
+  expected?: string;
+  heard?: string;
 }
 
 export interface ExplainResponse {
@@ -52,21 +55,6 @@ export interface ExplainResponse {
   reason?: string | null;
 }
 
-/** Per-L1 diagnosis the /api/translate endpoint returns inside its
- *  `diagnoses` object. Shape mirrors the static `Diagnosis` type from
- *  demoData.ts so a custom sentence drops straight into the existing
- *  DiagnosisCard / DemoSentence pipeline. */
-export interface TranslateDiagnosis {
-  headline: string;
-  subhead: string;
-  detail: string;
-  triggerPhoneme: string;
-  phonemeShift: { expected: string; detected: string };
-  patternNumber: number;
-  patternTotal: number;
-  citation: string;
-}
-
 export interface TranslateRequest {
   text: string;
   sourceL1: "russian" | "uzbek" | "english";
@@ -74,15 +62,8 @@ export interface TranslateRequest {
 
 export interface TranslateResponse {
   hanzi: string;
-  expectedPhonemes: string[];
-  charPhonemeIdx: number[];
-  diagnoses: {
-    russian: TranslateDiagnosis;
-    uzbek: TranslateDiagnosis;
-  };
   source: "openai" | "fallback";
   error?: string;
-  detail?: string;
 }
 
 class TimeoutError extends Error {
@@ -115,7 +96,7 @@ async function postWithTimeout<T>(path: string, body: FormData | object, timeout
 
 export const api = {
   /**
-   * Server-side ASR via HuggingFace Whisper Large V3.
+   * Server-side speech recognition (OpenAI, then HuggingFace Whisper).
    * Used as a fallback when the browser's Web Speech API is unavailable
    * (Firefox) or returns an error. Generous timeout — Whisper may take
    * a few seconds on warm requests and significantly longer on a cold
@@ -147,6 +128,8 @@ export const api = {
             : "webm";
     fd.append("audio", reference, `reference.${ext}`);
     fd.append("label", label);
+    // The recording button stays disabled until the consent box is ticked.
+    fd.append("consent", "yes");
     // We've measured ElevenLabs IVC at 18-28s during peak load (the
     // 30s ceiling was getting hit and falling back to demo voice).
     // 45s gives the server's 30s upstream budget room plus proxy
@@ -189,28 +172,20 @@ export const api = {
   },
 
   /**
-   * Gemini 2.0 Flash native-language explanation of the L1 phoneme error.
+   * Native-language explanation of the sound that differed.
    * Returns within a few seconds; the backend always returns a usable
    * payload (canned fallback if the Gemini call fails) so the UI can
    * surface *something* on every diagnosis.
    */
   async explain(req: ExplainRequest): Promise<ExplainResponse> {
-    // Gemini 2.0 Flash is usually <5s but can hit 15-20s on cold
-    // starts. Bumped to 30s so the AI Tutor panel actually fills with
-    // a Gemini answer instead of falling back to the canned copy.
+    // Covers the OpenAI attempt plus the Gemini backup on the server.
     return postWithTimeout<ExplainResponse>("/api/explain", req, 30000);
-  },
-
-  async health(): Promise<{ ok: boolean; elevenlabs: boolean; hf: boolean }> {
-    const res = await fetch(`${BASE}/api/health`, { method: "POST" });
-    return res.json();
   },
 
   /**
    * Custom-sentence translation pipeline. The user types in their
-   * native language; the server replies with Mandarin hanzi + IPA
-   * phonemes + per-L1 diagnoses. Pinyin is derived client-side via
-   * pinyin-pro so the LLM doesn't waste tokens generating it.
+   * native language; the server replies with hanzi only. Pinyin and
+   * every sound comparison are derived client-side via pinyin-pro.
    *
    * Typical latency: 4-10s on OpenAI GPT-4o-mini. We allow 30s here
    * — well over the 25s server-side budget — so a slow first call

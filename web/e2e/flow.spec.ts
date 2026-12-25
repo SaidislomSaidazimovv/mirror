@@ -60,16 +60,6 @@ async function open(page: Page, o: Options): Promise<Call[]> {
       explain: { explanation: "Because.", tip: "Do this.", source: "openai" },
       translate: {
         hanzi: "今天天气很好",
-        // One phoneme short on purpose: the LLM does this in production.
-        expectedPhonemes: ["tɕ", "tʰ", "tʰ", "tɕʰ", "x"],
-        charPhonemeIdx: [0, 1, 2, 3, 4, 5],
-        diagnoses: Object.fromEntries(
-          ["russian", "uzbek"].map((l) => [l, {
-            headline: "SCRIPTED", subhead: "s", detail: "d", triggerPhoneme: "tɕ",
-            phonemeShift: { expected: "tɕ", detected: "tʃ" },
-            patternNumber: 1, patternTotal: 1, citation: "c",
-          }])
-        ),
         source: "openai",
       },
     };
@@ -85,7 +75,7 @@ const liveMics = (page: Page) =>
 
 async function useDemoVoice(page: Page) {
   await page.getByLabel("Capture reference first").click();
-  await page.getByText("Skip with demo voice").click();
+  await page.getByText("Skip and use a stock voice").click();
   await expect(mic(page)).toBeVisible();
 }
 
@@ -97,11 +87,11 @@ async function record(page: Page) {
 
 async function goToReport(page: Page) {
   await page.keyboard.press("Enter");
-  await expect(page.getByText("PERFECT MANDARIN.")).toBeVisible();
+  await expect(page.getByText("IN MANDARIN.")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Skip mirror")).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Overall completion")).toBeVisible();
+  await expect(page.getByText("Practice readout, not an assessment")).toBeVisible();
 }
 
 async function pickCustomSentence(page: Page) {
@@ -117,30 +107,29 @@ async function pickCustomSentence(page: Page) {
   await expect(accept).toBeHidden(); // the backdrop swallows clicks while it fades
 }
 
-test("a perfect attempt is not given a scripted error", async ({ page }) => {
+const row = (page: Page, note: string) =>
+  page.getByText(note, { exact: true }).locator("xpath=../..").innerText();
+
+test("a perfect attempt is not given an error", async ({ page }) => {
   const calls = await open(page, { heard: HERO });
   await useDemoVoice(page);
   await record(page);
   await expect(page.getByText("NO MISMATCH")).toBeVisible();
-  await expect(page.getByText(/L1 DETECTED|Interspeech/i)).toHaveCount(0);
+  await expect(page.getByText("AI Tutor", { exact: false })).toHaveCount(0);
   expect(calls.some((c) => c.path === "explain")).toBe(false);
 });
 
-test("the card describes the character that actually differed", async ({ page }) => {
-  await open(page, { heard: "他喜欢学中文" });
+test("a wrong tone is reported as a tone", async ({ page }) => {
+  const calls = await open(page, { heard: "我喜欢雪中文" });
   await useDemoVoice(page);
   await record(page);
-  await expect(page.getByText("MISMATCH AT 我")).toBeVisible();
-  await expect(page.getByText("Expected 我 (wǒ), heard 他.")).toBeVisible();
-  await expect(page.getByText(/Interspeech|Retroflex/i)).toHaveCount(0);
-});
-
-test("the written diagnosis shows when its own phoneme mismatched", async ({ page }) => {
-  await open(page, { heard: "我喜欢学东文" });
-  await useDemoVoice(page);
-  await record(page);
-  await expect(page.getByText("RUSSIAN L1 DETECTED")).toBeVisible();
-  await expect(page.getByText(/Retroflex/i).first()).toBeVisible();
+  await expect(page.getByText("Tone mismatch")).toBeVisible();
+  await expect(page.getByText("Expected 学 (xué), heard 雪 (xuě).")).toBeVisible();
+  expect(calls.find((c) => c.path === "explain")?.body).toMatchObject({
+    phoneme: "tone 2",
+    expected: "xué",
+    heard: "xuě",
+  });
 });
 
 test("a custom sentence is compared with itself", async ({ page }) => {
@@ -150,34 +139,59 @@ test("a custom sentence is compared with itself", async ({ page }) => {
   await record(page);
   await expect(page.getByText("NO MISMATCH")).toBeVisible();
   await goToReport(page);
-  await expect(page.getByText("92%")).toHaveCount(3); // speak, coverage, overall
+  expect(await row(page, "matched")).toContain("100%");
+  expect(await row(page, "engine confidence")).toContain("92%");
 });
 
-test("a custom sentence with broken phoneme indices still gets a card", async ({ page }) => {
-  await open(page, { heard: "今天天气很坏" });
-  await useDemoVoice(page);
-  await pickCustomSentence(page);
-  await record(page);
-  await expect(page.getByText("MISMATCH AT 好")).toBeVisible();
-});
-
-test("Whisper fallback gets real coverage", async ({ page }) => {
+test("server recognition is used when the browser hears nothing", async ({ page }) => {
   await open(page, { heard: "", whisper: HERO });
   await useDemoVoice(page);
   await record(page);
   await expect(page.getByText("NO MISMATCH")).toBeVisible();
   await goToReport(page);
-  await expect(page.getByText("100%")).toBeVisible();
+  expect(await row(page, "matched")).toContain("100%");
+  expect(await row(page, "engine confidence")).toContain("—");
 });
 
-test("an engine that reports confidence 0 is treated as unknown", async ({ page }) => {
+test("an engine that reports confidence 0 shows a dash", async ({ page }) => {
   await open(page, { heard: HERO, confidence: 0 });
   await useDemoVoice(page);
   await record(page);
   await expect(page.getByText("NO MISMATCH")).toBeVisible();
   await goToReport(page);
-  await expect(page.getByText("100%")).toBeVisible();
-  await expect(page.getByText("70%")).toBeVisible();
+  expect(await row(page, "engine confidence")).toContain("—");
+});
+
+test("the stock voice is never presented as the learner's own", async ({ page }) => {
+  await open(page, { heard: HERO });
+  await useDemoVoice(page);
+  await record(page);
+  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("MODEL VOICE · STOCK SPEAKER")).toBeVisible();
+  await expect(page.getByText(/YOUR VOICE|clone of your/i)).toHaveCount(0);
+});
+
+test("the content policy blocks nothing the app loads", async ({ page }) => {
+  const blocked: string[] = [];
+  page.on("console", (m) => {
+    if (/Content Security Policy/i.test(m.text())) blocked.push(m.text());
+  });
+  // The avatar's texture decoder runs in a worker and reports as a page error.
+  page.on("pageerror", (e) => {
+    if (/Content Security Policy/i.test(e.message)) blocked.push(e.message);
+  });
+  const decoder = page.waitForResponse(/basis_transcoder\.wasm/);
+  await open(page, { heard: HERO });
+  await useDemoVoice(page);
+  await record(page);
+  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Skip mirror")).toBeVisible();
+  await decoder;
+  await page.waitForTimeout(3000);
+  expect(blocked).toEqual([]);
 });
 
 test("Escape while recording releases the mic for good", async ({ page }) => {
@@ -197,7 +211,7 @@ test("Escape while analyzing does not jump to a diagnosis later", async ({ page 
   await open(page, { heard: HERO });
   await useDemoVoice(page);
   await record(page);
-  await expect(page.getByText("PHONEME DETECTION")).toBeVisible();
+  await expect(page.getByText("CHECKING SYLLABLES")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.waitForTimeout(2500);
   await expect(mic(page)).toBeVisible();
@@ -229,21 +243,23 @@ test("a silent speech engine does not stall the result", async ({ page }) => {
 test("a denied microphone is explained", async ({ page }) => {
   await open(page, { heard: HERO, micDenied: true });
   await page.getByLabel("Capture reference first").click();
+  await expect(page.getByLabel("Start reference capture")).toBeDisabled();
+  await page.getByRole("checkbox").check();
   await page.getByLabel("Start reference capture").click();
   await expect(page.getByRole("alert")).toContainText("Microphone access was denied");
-  await page.getByText("Skip with demo voice").click();
+  await page.getByText("Skip and use a stock voice").click();
   await mic(page).click({ force: true });
   await expect(page.getByRole("alert")).toContainText("Microphone access was denied");
 });
 
 test("the chosen tutor language is kept for the next attempt", async ({ page }) => {
-  const calls = await open(page, { heard: "他喜欢学中文" });
+  const calls = await open(page, { heard: "我喜欢雪中文" });
   await useDemoVoice(page);
   await record(page);
   await page.getByRole("tab", { name: "RU" }).click();
   await page.keyboard.press("Escape");
   await record(page);
-  await expect(page.getByText("MISMATCH AT 我")).toBeVisible();
+  await expect(page.getByText("MISMATCH AT 学")).toBeVisible();
   const languages = calls.filter((c) => c.path === "explain").map((c) => c.body.language);
   expect(languages).toEqual(["uz", "ru", "ru"]);
 });
@@ -251,6 +267,8 @@ test("the chosen tutor language is kept for the next attempt", async ({ page }) 
 test("a cloned voice is used and released with its token", async ({ page }) => {
   const calls = await open(page, { heard: HERO });
   await page.getByLabel("Capture reference first").click();
+  await expect(page.getByLabel("Start reference capture")).toBeDisabled();
+  await page.getByRole("checkbox").check();
   await page.getByLabel("Start reference capture").click();
   await page.waitForTimeout(600);
   await page.getByText(/Stop & clone/).click();
@@ -279,7 +297,7 @@ for (const width of [320, 375, 768, 900, 1024]) {
     await expect(page.getByText("MISMATCH AT 我")).toBeVisible();
     expect(await overflow()).toBe(0);
     await page.keyboard.press("Enter");
-    await expect(page.getByText("PERFECT MANDARIN.")).toBeVisible();
+    await expect(page.getByText("IN MANDARIN.")).toBeVisible();
     expect(await overflow()).toBe(0);
   });
 }

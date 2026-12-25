@@ -107,9 +107,6 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
         pinyin,
         translation: trimmed,
         syllables,
-        expectedPhonemes: res.expectedPhonemes,
-        charPhonemeIdx: res.charPhonemeIdx,
-        diagnoses: res.diagnoses,
         sourceL1,
         createdAt: Date.now(),
       };

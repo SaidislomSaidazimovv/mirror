@@ -12,7 +12,7 @@ export default defineConfig({
     permissions: ["microphone", "camera"],
     serviceWorkers: "block",
     launchOptions: {
-      args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+      args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--enable-unsafe-swiftshader"],
     },
   },
   webServer: {

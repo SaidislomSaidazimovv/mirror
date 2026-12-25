@@ -44,6 +44,10 @@ function readStore(): StoredShape {
       return { version: SCHEMA_VERSION, entries: [] };
     }
     if (!Array.isArray(parsed.entries)) return { version: SCHEMA_VERSION, entries: [] };
+    // Anything can be in localStorage; one bad row must not break the app.
+    parsed.entries = parsed.entries.filter(
+      (e) => typeof e?.hanzi === "string" && typeof e.pinyin === "string" && Array.isArray(e.syllables)
+    );
     return parsed;
   } catch {
     return { version: SCHEMA_VERSION, entries: [] };

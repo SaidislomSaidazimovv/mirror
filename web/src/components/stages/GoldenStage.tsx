@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useSession } from "@/store/session";
 import { useActiveSentence } from "@/lib/activeSentence";
+import { PitchCompare } from "@/components/PitchCompare";
 import { cn } from "@/lib/utils";
 
 // Discrete playback rates exposed to the user — useful for picking
@@ -34,6 +35,8 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
   const golden = useSession((s) => s.golden);
   const goldenError = useSession((s) => s.goldenError);
   const clone = useSession((s) => s.clone);
+  const attempt = useSession((s) => s.targetRecording);
+  const ownVoice = clone?.source === "live";
   const sentence = useActiveSentence();
   const setGoldenListenedPct = useSession((s) => s.setGoldenListenedPct);
 
@@ -298,12 +301,12 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
   }, [synthesizing]);
 
   return (
-    <div className="container py-8 sm:py-12 md:py-14 grid place-items-center">
+    <div className="container py-8 sm:py-12 md:py-14 grid place-items-center grid-cols-[minmax(0,1fr)]">
       <div className="w-full max-w-3xl">
-        <div className="flex items-center justify-between mb-10">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-10">
           <Badge variant="gold">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-gold animate-pulse" />
-            GOLDEN VOICE · YOUR TIMBRE
+            {ownVoice ? "GOLDEN VOICE · YOUR CLONED VOICE" : "MODEL VOICE · STOCK SPEAKER"}
           </Badge>
           <span className="font-data text-[10px] uppercase tracking-[0.22em] text-fg/40">
             {providerLabel}
@@ -316,9 +319,9 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
             hanzi line follows the same scale curve. */}
         <div className="text-center mb-10">
           <h1 className="font-stamp text-4xl sm:text-5xl md:text-6xl lg:text-display text-fg leading-none wrap-break-word">
-            YOUR VOICE.
+            {ownVoice ? "YOUR VOICE," : "MODEL VOICE,"}
             <br />
-            PERFECT MANDARIN.
+            IN MANDARIN.
           </h1>
           <div className="font-cjk text-4xl sm:text-5xl md:text-6xl text-gold leading-none mt-6 sm:mt-8 wrap-break-word">
             {sentence?.hanzi}
@@ -330,7 +333,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
             history; reads as "this is speech" instead of a flat sine
             placeholder when the audio is between syllables. */}
         <div
-          className="clinical-card p-8"
+          className="clinical-card p-4 sm:p-8"
           style={{
             boxShadow:
               "0 0 0 1px rgba(200,147,46,0.18), 0 12px 32px rgba(200,147,46,0.18), 0 1px 2px rgba(10,10,10,0.04)",
@@ -365,7 +368,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
               <Loader2 className="h-7 w-7 text-gold animate-spin" strokeWidth={1.5} />
               <div className="text-center">
                 <div className="font-stamp text-lg leading-tight text-fg">
-                  Synthesizing your voice…
+                  {ownVoice ? "Synthesizing your voice…" : "Synthesizing the model voice…"}
                 </div>
                 <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/50 mt-1.5 tabular-nums">
                   ElevenLabs Flash v2.5 · {synthElapsed.toFixed(1)}s
@@ -511,13 +514,17 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
             aria-hidden
           />
           <span>
-            Same person ·{" "}
+            {ownVoice ? "AI clone of your voice" : "Stock voice"} ·{" "}
             {durationSec !== null ? durationSec.toFixed(1) : "—"}s synthesized
             {playbackRate !== 1 && (
               <span className="ml-2 text-gold">· {playbackRate}× speed</span>
             )}
           </span>
         </div>
+
+        {attempt?.url && golden?.url && (
+          <PitchCompare attemptUrl={attempt.url} modelUrl={golden.url} />
+        )}
 
         {/* The earlier "Using demo voice" transparent-fallback banner
             was removed — there is no longer a demo MP3 to silently
@@ -531,9 +538,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
               <div className="text-sm font-data text-fg/70 leading-relaxed">
                 <strong className="text-fg">Audio unavailable.</strong> The
                 live synthesis call didn't return. We deliberately don't
-                play a substitute speaker — only your own cloned voice
-                ships from this screen. Try Retry capture if the issue
-                persists, or check your network.
+                play a substitute. Try again, or check your network.
               </div>
             </div>
           </div>

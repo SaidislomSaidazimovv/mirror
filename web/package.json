@@ -7,9 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "lint": "eslint .",
     "test:e2e": "playwright test",
-    "prerender-demo-audio": "node tools/prerender-demo-audio.mjs",
     "generate-avatar-frames": "node tools/generate-avatar-frames.mjs"
   },
   "dependencies": {

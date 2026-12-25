@@ -1,33 +1,12 @@
-"""POST /api/explain — Gemini 2.0 Flash proxy for native-language tutoring.
+"""POST /api/explain — a short explanation of one mispronounced sound.
 
-The DiagnosisCard carries the deterministic clinical readout
-(headline + phoneme shift + citation). This endpoint adds a *second
-voice* underneath the card: a 2–3 sentence native-language
-explanation of why the user's L1 pulls them into this specific
-phoneme error, plus one actionable articulatory tip. The frontend
-paints an offline phoneme × L1 × language library entry the moment
-the diagnosis lands, then upgrades it with this response when Gemini
-returns.
+The browser has already worked out what differed (see
+web/src/lib/pronunciation.ts); the model only words it in the learner's
+language. OpenAI runs first, Gemini second. When both fail the response has
+source "fallback" and the browser shows its offline cue instead.
 
-Request:
-    {
-      "transcript": "user heard text (Mandarin)",
-      "target":     "expected hanzi",
-      "pinyin":     "expected pinyin",
-      "l1":         "russian" | "uzbek",
-      "phoneme":    "ʈʂ",
-      "language":   "uz" | "ru" | "en"   # explanation language
-    }
-
-Response:
-    {
-      "explanation": "...",   # 2-3 sentences in `language`
-      "tip":         "...",   # 1 short articulatory move
-      "source":      "gemini" | "fallback",
-      "reason":      "..."?
-    }
-
-Self-contained per the Vercel canonical-handler requirement (see asr.py).
+    { transcript, target, pinyin, l1, phoneme, language, expected?, heard? }
+ -> { "explanation": "...", "tip": "...", "source": "openai" | "gemini" | "fallback" }
 """
 from __future__ import annotations
 
@@ -46,7 +25,7 @@ OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini").strip()
 OPENAI_ENDPOINT = "https://api.openai.com/v1/chat/completions"
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash").strip()
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.6-flash").strip()
 GEMINI_ENDPOINT = (
     f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
 )
@@ -63,7 +42,7 @@ L1_LABELS = {
 }
 
 
-MAX_FIELD_CHARS = {"transcript": 300, "target": 300, "pinyin": 1000, "phoneme": 16}
+MAX_FIELD_CHARS = {"transcript": 300, "target": 300, "pinyin": 1000, "phoneme": 16, "expected": 12, "heard": 12}
 
 # --- shared guard: keep byte-identical in every api/*.py (tests/test_api.py checks) ---
 # Duplicated on purpose: Vercel functions here stay self-contained (see asr.py).
@@ -139,105 +118,36 @@ def _send_cors(h: BaseHTTPRequestHandler) -> None:
 
 
 def _build_prompt(payload: dict[str, Any]) -> str:
-    transcript = (payload.get("transcript") or "").strip()
-    target = (payload.get("target") or "").strip()
-    pinyin = (payload.get("pinyin") or "").strip()
-    l1 = (payload.get("l1") or "russian").strip()
-    phoneme = (payload.get("phoneme") or "").strip()
-    language = (payload.get("language") or "en").strip()
+    def field(name: str) -> str:
+        return (payload.get(name) or "").strip()
 
-    l1_human = L1_LABELS.get(l1, l1)
-    lang_human = LANGUAGE_LABELS.get(language, "English")
-
-    # Where does the offending phoneme live inside the target sentence?
-    # Surfacing the syllable lets Gemini quote it back ("in 中文 zhōng
-    # the retroflex /ʈʂ/…") rather than producing the same generic
-    # paragraph for every attempt. We also explicitly contrast what
-    # the learner produced vs what was expected — the previous prompt
-    # only included the IPA phoneme, which is why the user reported
-    # "the same sentence every time, only the letter changes".
-    learner_actual = transcript if transcript else "(no transcript captured)"
-    mismatch_hint = ""
-    if transcript and target:
-        # Find the first character where they diverge — punctuation
-        # stripped both sides so commas don't shift the index.
-        def _norm(s: str) -> str:
-            return "".join(c for c in s if c not in " \t　、。，！？.,!?")
-        e_norm = _norm(target)
-        d_norm = _norm(transcript)
-        for i, (a, b) in enumerate(zip(e_norm, d_norm)):
-            if a != b:
-                window_start = max(0, i - 1)
-                window_end = min(len(e_norm), i + 2)
-                mismatch_hint = (
-                    f"\nThe divergence appears around character #{i + 1}: "
-                    f"target context \"{e_norm[window_start:window_end]}\" "
-                    f"vs produced \"{d_norm[window_start:window_end]}\"."
-                )
-                break
-
+    expected, heard = field("expected"), field("heard")
+    difference = (
+        f"Syllable to fix: {expected}. The recogniser heard {heard} instead.\n"
+        if expected and heard
+        else ""
+    )
     return (
-        "You are a Mandarin pronunciation tutor giving a personalised, "
-        "specific diagnosis. The learner is not a beginner — they need "
-        "concrete articulatory cues, not generic encouragement.\n\n"
-        f"Target Mandarin sentence: {target}\n"
-        f"Pinyin: {pinyin}\n"
-        f"What the learner actually produced: {learner_actual}\n"
-        f"The IPA phoneme that slipped: /{phoneme}/\n"
-        f"Learner's L1: {l1_human}"
-        f"{mismatch_hint}\n\n"
-        "Write the explanation in "
-        f"{lang_human}. Constraints:\n"
-        "  - Quote a specific syllable from THIS target sentence "
-        "   (use the pinyin or hanzi, not a generic example).\n"
-        "  - Name the L1 sound the learner likely substituted, in IPA "
-        "   AND in plain words. Reference an everyday word in their L1 "
-        "   that uses that sound.\n"
-        "  - Describe the articulatory shift needed: tongue position, "
-        "   lip rounding, voicing or tone — pick the one that actually "
-        "   matters for /" + phoneme + "/.\n"
-        "  - 3 sentences max. No generic phrases like \"focus on tongue "
-        "   position\" — be specific to this phoneme and this sentence.\n"
-        "  - Never invent academic citations.\n\n"
-        "Also produce a separate one-line `tip` — a kinaesthetic cue "
-        "the learner can try in the next ten seconds (e.g. \"whistle "
-        "first, then say the syllable without releasing the lip "
-        "shape\").\n"
-        "Reply strictly as JSON: {\"explanation\": \"...\", \"tip\": \"...\"}"
+        f"Target sentence: {field('target')} ({field('pinyin')})\n"
+        f"Recogniser transcript: {field('transcript')}\n"
+        f"{difference}"
+        f"Sound that differs: {field('phoneme')}\n"
+        f"Learner's first language: {L1_LABELS[payload['l1']]}\n\n"
+        f"Write in {LANGUAGE_LABELS[payload['language']]}, in plain words a "
+        "learner without linguistics training understands:\n"
+        "- explanation: at most 2 short sentences. Name the syllable in pinyin, "
+        "say what differs, then what tongue, lips or pitch must do.\n"
+        "- tip: one physical exercise to try right now, one sentence.\n"
+        "Talk only about the sound listed above. If it is a tone, talk about "
+        "pitch, not the tongue. Do not quote words or sounds from the learner's "
+        "language unless you are certain they exist. No IPA, no citations, no praise.\n"
+        'Reply as JSON: {"explanation": "...", "tip": "..."}'
     )
 
 
-def _fallback(payload: dict[str, Any], reason: str) -> dict[str, Any]:
-    language = (payload.get("language") or "en").strip()
-    phoneme = (payload.get("phoneme") or "").strip()
-    canned = {
-        "uz": {
-            "explanation": (
-                f"Ona tilingizda /{phoneme}/ tovushiga to'g'ridan-to'g'ri "
-                "mos keladigan fonema yo'q, shuning uchun talaffuz qachondir "
-                "yaqin variantga siljiydi. Lablar va tilingiz holatini boshqacha qiling."
-            ),
-            "tip": "Lablarni dumaloq qiling, tilni oldinga chiqaring va tovushni cho'zib turing.",
-        },
-        "ru": {
-            "explanation": (
-                f"В вашем родном языке нет прямого соответствия фонеме /{phoneme}/, "
-                "поэтому артикуляция съезжает в ближайший знакомый звук. "
-                "Сосредоточьтесь на положении языка и губ."
-            ),
-            "tip": "Округлите губы, выдвиньте язык вперёд и удерживайте звук.",
-        },
-        "en": {
-            "explanation": (
-                f"Your L1 has no direct match for /{phoneme}/, so the articulation "
-                "slides into the nearest familiar sound. Reset the tongue position "
-                "and lip rounding before the next attempt."
-            ),
-            "tip": "Round the lips firmly, push the tongue forward, and hold the sound.",
-        },
-    }
-    body = canned.get(language, canned["en"])
-    return {**body, "source": "fallback", "reason": reason}
+def _fallback(reason: str) -> dict[str, Any]:
+    """The browser holds the offline cues, so there is no text to send."""
+    return {"explanation": "", "tip": "", "source": "fallback", "reason": reason}
 
 
 def _call_openai(payload: dict[str, Any]) -> dict[str, Any]:
@@ -248,7 +158,7 @@ def _call_openai(payload: dict[str, Any]) -> dict[str, Any]:
     instruction give ~99% schema compliance without needing
     Gemini's responseSchema validator."""
     if not OPENAI_API_KEY:
-        return _fallback(payload, "no_openai_key")
+        return _fallback("no_openai_key")
 
     body = {
         "model": OPENAI_MODEL,
@@ -263,11 +173,7 @@ def _call_openai(payload: dict[str, Any]) -> dict[str, Any]:
             },
             {"role": "user", "content": _build_prompt(payload)},
         ],
-        # 0.7 is the same temperature we landed on for Gemini after
-        # measuring JSON-validity vs variation. With OpenAI's stricter
-        # response_format we could push higher, but 0.7 already gives
-        # enough wording variety across attempts.
-        "temperature": 0.7,
+        "temperature": 0.3,
         "top_p": 0.92,
         # 500 tokens leaves headroom for RU/UZ outputs which are
         # 1.5× longer than English by token count.
@@ -288,19 +194,19 @@ def _call_openai(payload: dict[str, Any]) -> dict[str, Any]:
             timeout=15,
         )
         if res.status_code != 200:
-            return _fallback(payload, f"openai_{res.status_code}")
+            return _fallback(f"openai_{res.status_code}")
         data = res.json()
         choices = data.get("choices") or []
         if not choices:
-            return _fallback(payload, "no_choices")
+            return _fallback("no_choices")
         text = (choices[0].get("message") or {}).get("content", "").strip()
         if not text:
-            return _fallback(payload, "empty_text")
+            return _fallback("empty_text")
         parsed = json.loads(text)
         explanation = (parsed.get("explanation") or "").strip()
         tip = (parsed.get("tip") or "").strip()
         if not explanation or not tip:
-            return _fallback(payload, "missing_fields")
+            return _fallback("missing_fields")
         return {
             "explanation": explanation,
             "tip": tip,
@@ -308,28 +214,23 @@ def _call_openai(payload: dict[str, Any]) -> dict[str, Any]:
             "reason": None,
         }
     except requests.exceptions.Timeout:
-        return _fallback(payload, "openai_timeout")
+        return _fallback("openai_timeout")
     except json.JSONDecodeError:
-        return _fallback(payload, "openai_bad_json")
+        return _fallback("openai_bad_json")
     except Exception as exc:  # noqa: BLE001
-        return _fallback(payload, f"openai_exception:{exc.__class__.__name__}")
+        return _fallback(f"openai_exception:{exc.__class__.__name__}")
 
 
 def _call_gemini(payload: dict[str, Any]) -> dict[str, Any]:
     if not GEMINI_API_KEY:
-        return _fallback(payload, "no_gemini_key")
+        return _fallback("no_gemini_key")
 
     body = {
         "contents": [
             {"role": "user", "parts": [{"text": _build_prompt(payload)}]}
         ],
         "generationConfig": {
-            # 0.85 was producing varied output but also occasional
-            # bad_json failures (Gemini's structured-output discipline
-            # weakens at higher temps). 0.7 keeps useful variation —
-            # different word choices and examples per attempt — while
-            # holding JSON validity above ~98 % in our testing.
-            "temperature": 0.7,
+            "temperature": 0.3,
             "topP": 0.92,
             # Bumping again because at 380 the longer Russian/Uzbek
             # outputs were still occasionally truncated mid-tip. 500
@@ -351,29 +252,29 @@ def _call_gemini(payload: dict[str, Any]) -> dict[str, Any]:
     try:
         res = requests.post(
             GEMINI_ENDPOINT,
-            params={"key": GEMINI_API_KEY},
-            headers={"Content-Type": "application/json"},
+            # In a header, not the URL: URLs end up in logs.
+            headers={"Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY},
             data=json.dumps(body),
             timeout=12,
         )
         if res.status_code != 200:
-            return _fallback(payload, f"gemini_{res.status_code}")
+            return _fallback(f"gemini_{res.status_code}")
         data = res.json()
         candidates = data.get("candidates") or []
         if not candidates:
-            return _fallback(payload, "no_candidates")
+            return _fallback("no_candidates")
         parts = candidates[0].get("content", {}).get("parts", [])
         text = ""
         for part in parts:
             text += part.get("text", "")
         text = text.strip()
         if not text:
-            return _fallback(payload, "empty_text")
+            return _fallback("empty_text")
         parsed = json.loads(text)
         explanation = (parsed.get("explanation") or "").strip()
         tip = (parsed.get("tip") or "").strip()
         if not explanation or not tip:
-            return _fallback(payload, "missing_fields")
+            return _fallback("missing_fields")
         return {
             "explanation": explanation,
             "tip": tip,
@@ -381,11 +282,11 @@ def _call_gemini(payload: dict[str, Any]) -> dict[str, Any]:
             "reason": None,
         }
     except requests.exceptions.Timeout:
-        return _fallback(payload, "timeout")
+        return _fallback("timeout")
     except json.JSONDecodeError:
-        return _fallback(payload, "bad_json")
+        return _fallback("bad_json")
     except Exception as exc:  # noqa: BLE001
-        return _fallback(payload, f"exception:{exc.__class__.__name__}")
+        return _fallback(f"exception:{exc.__class__.__name__}")
 
 
 class handler(BaseHTTPRequestHandler):  # noqa: N801 — Vercel requires this name
@@ -424,7 +325,7 @@ class handler(BaseHTTPRequestHandler):  # noqa: N801 — Vercel requires this na
 
         # Primary: OpenAI GPT-4o-mini (~3-5s, USA, no training).
         # Backup: Gemini Flash if OpenAI is unreachable or unset.
-        # Final fallback: per-language canned text. Each step only
+        # Final fallback: the offline cues in web/src/lib/tutorFallback.ts. Each step only
         # fires when the previous one returns source == "fallback".
         result = _call_openai(payload)
         if result.get("source") == "fallback" and GEMINI_API_KEY:

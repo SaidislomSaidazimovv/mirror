@@ -3,7 +3,7 @@ import { useSession, type TutorLanguage } from "@/store/session";
 import { Sparkles, Loader2 } from "lucide-react";
 
 /**
- * AI Tutor panel — Gemini 2.0 Flash native-language explanation under
+ * AI Tutor panel — native-language explanation under
  * the clinical DiagnosisCard.
  *
  * The DiagnosisCard carries the deterministic clinical readout
@@ -43,7 +43,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
   // the OpenAI primary failed and the silent backup took over.
   const providerLabel =
     tutor?.source === "gemini"
-      ? "Gemini 2.0 Flash"
+      ? "Gemini Flash"
       : tutor?.source === "fallback"
         ? "Offline library"
         : "GPT-4o-mini";

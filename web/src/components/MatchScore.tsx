@@ -107,7 +107,7 @@ export function MatchScore({ value, className }: Props) {
           crossed90 ? "text-success" : "text-fg/40"
         )}
       >
-        Match
+        Movement match
       </div>
     </div>
   );

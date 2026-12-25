@@ -69,6 +69,7 @@ export function ReferenceStage({
   const l1 = useSession((s) => s.l1);
   const script = REFERENCE_SCRIPTS[l1];
   const cloning = useSession((s) => s.cloning);
+  const [consent, setConsent] = useState(false);
 
   // Time the cloning step so the user sees real elapsed seconds — a
   // numeric counter alongside the spinner makes a 12-second silence
@@ -151,7 +152,7 @@ export function ReferenceStage({
             Read this in your own language.
           </div>
           <div className="font-data text-micro text-fg/40 uppercase tracking-[0.22em] mt-3">
-            We extract your timbre — never your Mandarin attempt.
+            Only this recording is used to clone your voice.
           </div>
         </motion.div>
 
@@ -181,7 +182,7 @@ export function ReferenceStage({
             className="clinical-card p-6 mb-8"
           >
             <div className="flex items-center justify-between mb-3 font-data text-micro uppercase tracking-[0.22em] text-fg/40">
-              <span>Live · 16 kHz mono</span>
+              <span>Live input</span>
               <span className="text-signal">REC · {formatSeconds(elapsed)}</span>
             </div>
             <Waveform
@@ -216,15 +217,28 @@ export function ReferenceStage({
                 </div>
               </div>
               <div className="font-data text-micro text-fg/40 leading-relaxed max-w-md text-center">
-                We're extracting the timbre of your voice without the
-                accent. Sit tight — this only happens once per session.
+                This happens once per session.
               </div>
             </div>
           ) : !recording ? (
             <>
+              <label className="flex items-start gap-3 max-w-md text-sm text-fg/70 leading-relaxed cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  className="mt-1 h-4 w-4 accent-fg shrink-0"
+                />
+                <span>
+                  This is my own voice. I agree that the recording is sent to ElevenLabs
+                  to make an AI copy of it, used only for this session. Mirror asks
+                  ElevenLabs to delete the copy when I close the page.
+                </span>
+              </label>
               <motion.button
                 onClick={onStart}
-                className="relative grid place-items-center w-24 h-24 rounded-full bg-fg text-bg shadow-2 transition-shadow duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-4 focus-visible:ring-offset-bg"
+                disabled={!consent}
+                className="relative grid place-items-center w-24 h-24 rounded-full bg-fg text-bg shadow-2 transition-shadow duration-200 ease-out disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-4 focus-visible:ring-offset-bg"
                 style={{
                   backgroundImage:
                     "radial-gradient(circle at 50% 35%, rgba(255,255,255,0.08) 0%, transparent 60%)",
@@ -244,7 +258,7 @@ export function ReferenceStage({
                 <Mic className="h-7 w-7" strokeWidth={1.5} />
               </motion.button>
               <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40">
-                Tap to record — auto-stops at {maxSeconds}s
+                {consent ? `Tap to record — auto-stops at ${maxSeconds}s` : "Tick the box to record"}
               </div>
               <MicError message={micError} />
             </>
@@ -272,11 +286,11 @@ export function ReferenceStage({
               onClick={onSkipWithDemoVoice}
               className="font-data text-sm text-fg/60 hover:text-fg underline underline-offset-4 decoration-line transition-colors"
             >
-              Skip with demo voice (faster)
+              Skip and use a stock voice
             </button>
             <div className="font-data text-micro text-fg/40 mt-2 leading-relaxed max-w-md mx-auto">
-              Golden Voice will play the bundled demo speaker instead of
-              your own timbre. You can re-capture any time.
+              The model sentence will be read by someone else. You can
+              record your own voice any time.
             </div>
           </motion.div>
         )}

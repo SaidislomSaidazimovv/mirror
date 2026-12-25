@@ -1,20 +1,16 @@
-"""POST /api/asr — HuggingFace Whisper Large V3 proxy for Mandarin ASR.
+"""POST /api/asr — Mandarin speech recognition for browsers without their own.
 
-The frontend prefers the browser's Web Speech API (Chrome/Edge/Safari)
-because it returns in ~500ms with no cold start. This endpoint is the
-fallback for Firefox or when the browser engine errors out — it
-forwards the user's recorded audio to `openai/whisper-large-v3` and
-returns the Mandarin transcript.
+The frontend prefers the browser's Web Speech API and only sends audio here
+when that is missing or returns nothing. OpenAI transcription runs first,
+HuggingFace Whisper second; either key alone is enough.
 
-Response shape (matches what the browser ASR returns so the client can
-swap providers transparently):
+    { "transcript": "...", "source": "openai" | "huggingface" | "fallback", "reason"?: "..." }
 
-    { "transcript": "...", "source": "huggingface" | "fallback", "reason"?: "..." }
+The target sentence is never sent along: a hint would make the recogniser
+"hear" the right answer.
 
-Self-contained on purpose — Vercel's serverless-function detection
-keys off the top-level ``class handler(BaseHTTPRequestHandler):``
-declaration; a file that builds its handler indirectly (via a
-factory) or pulls one in from a sibling module is silently rejected.
+Self-contained on purpose — Vercel only accepts files with a top-level
+``class handler(BaseHTTPRequestHandler):`` declaration.
 """
 from __future__ import annotations
 
@@ -28,6 +24,10 @@ from urllib.parse import urlsplit
 
 import requests
 
+
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
+OPENAI_ASR_MODEL = os.environ.get("OPENAI_ASR_MODEL", "gpt-transcribe").strip()
+OPENAI_ASR_ENDPOINT = "https://api.openai.com/v1/audio/transcriptions"
 
 HF_TOKEN = os.environ.get("HF_TOKEN", "").strip()
 # As of 2024-12, the legacy api-inference.huggingface.co host returns a
@@ -175,6 +175,39 @@ def _parse_multipart(body: bytes, content_type: str) -> dict[str, Any]:
     return result
 
 
+def _call_openai(audio_bytes: bytes, content_type: str) -> dict[str, Any]:
+    if not OPENAI_API_KEY:
+        return {"transcript": "", "source": "fallback", "reason": "no_openai_key"}
+    mime = (content_type or "audio/webm").split(";")[0]
+    ext = {"audio/mp4": "mp4", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/wav": "wav"}.get(mime, "webm")
+    # gpt-transcribe takes a list of languages; older models take one.
+    language = "languages[]" if OPENAI_ASR_MODEL == "gpt-transcribe" else "language"
+    try:
+        for fields in ({"model": OPENAI_ASR_MODEL, language: "zh"}, {"model": OPENAI_ASR_MODEL}):
+            res = requests.post(
+                OPENAI_ASR_ENDPOINT,
+                headers={"Authorization": f"Bearer {OPENAI_API_KEY}"},
+                files={"file": (f"audio.{ext}", audio_bytes, mime)},
+                data=fields,
+                timeout=20,
+            )
+            if res.status_code != 400:
+                break
+            # The hint is optional, so a rejected request is retried without it.
+            print(f"asr: openai 400 {res.text[:200]}", file=sys.stderr)
+        if res.status_code != 200:
+            print(f"asr: openai {res.status_code} {res.text[:200]}", file=sys.stderr)
+            return {"transcript": "", "source": "fallback", "reason": f"openai_{res.status_code}"}
+        transcript = str(res.json().get("text") or "").strip()
+        return {
+            "transcript": transcript,
+            "source": "openai",
+            "reason": None if transcript else "empty_transcript",
+        }
+    except Exception as exc:  # noqa: BLE001
+        return {"transcript": "", "source": "fallback", "reason": f"openai_{exc.__class__.__name__}"}
+
+
 def _call_whisper(audio_bytes: bytes, content_type: str) -> dict[str, Any]:
     """Forward audio to HuggingFace Whisper Large V3. Returns the same
     shape as the public endpoint regardless of success/failure."""
@@ -190,7 +223,7 @@ def _call_whisper(audio_bytes: bytes, content_type: str) -> dict[str, Any]:
                 "x-wait-for-model": "true",  # tolerate cold start
             },
             data=audio_bytes,
-            timeout=55,
+            timeout=30,
         )
         if res.status_code == 503:
             return {"transcript": "", "source": "fallback", "reason": "model_cold_start"}
@@ -251,10 +284,14 @@ class handler(BaseHTTPRequestHandler):  # noqa: N801 — Vercel requires this na
             self._respond(400, {"error": "audio is empty"})
             return
 
-        payload = _call_whisper(
-            audio["data"],
-            audio.get("content_type") or "audio/webm",
-        )
+        content_type = audio.get("content_type") or "audio/webm"
+        payload = _call_openai(audio["data"], content_type)
+        # An empty answer from a working engine is a result, not a failure.
+        if payload["source"] == "fallback" and HF_TOKEN:
+            first_reason = payload["reason"]
+            payload = _call_whisper(audio["data"], content_type)
+            if payload["source"] == "fallback":
+                payload["reason"] = f"{first_reason}, {payload['reason']}"
         self._respond(200, payload)
 
     def _respond(self, status: int, body: dict[str, Any]) -> None:

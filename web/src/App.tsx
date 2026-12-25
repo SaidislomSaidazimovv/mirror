@@ -12,18 +12,16 @@ import { ResolvedStage } from "@/components/stages/ResolvedStage";
 import { ReferenceStage } from "@/components/stages/ReferenceStage";
 import { useRecorder } from "@/hooks/useRecorder";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
-import { useSession, type TutorLanguage } from "@/store/session";
+import { useSession, type AsrProvider, type TutorLanguage } from "@/store/session";
 import { api } from "@/lib/api";
+import { comparePronunciation, mismatchPhoneme } from "@/lib/pronunciation";
 import { getDemoSentence } from "@/lib/demoData";
 import { DEMO_USER } from "@/data/demoUser";
 import { sleep } from "@/lib/utils";
 import { getInstantTutor } from "@/lib/tutorFallback";
 import {
-  charCoveragePct,
-  findFirstMismatch,
   isSpeechRecognitionSupported,
   startRecognition,
-  stripPunctuation,
   type RecognitionSession,
 } from "@/lib/speechRecognition";
 import type { Recording } from "@/lib/audio";
@@ -210,6 +208,8 @@ export default function App() {
           l1: session.l1,
           phoneme,
           language,
+          expected: session.mismatch?.expected.pinyin,
+          heard: session.mismatch?.heard?.pinyin,
         });
         if (stale()) return;
         if (res.source === "openai" || res.source === "gemini") {
@@ -224,13 +224,13 @@ export default function App() {
           // JSON). Paint the offline phoneme × L1 × language library
           // entry so the panel never stays empty — labelled
           // "Offline fallback" via source: "fallback".
-          session.setTutor(getInstantTutor(phoneme, language, session.l1));
+          session.setTutor(getInstantTutor(phoneme, language));
         }
       } catch {
         if (stale()) return;
         // Network failure or AbortController timeout. Same emergency
         // path as a fallback-source response — paint the library.
-        session.setTutor(getInstantTutor(phoneme, language, session.l1));
+        session.setTutor(getInstantTutor(phoneme, language));
       }
     },
     []
@@ -238,11 +238,11 @@ export default function App() {
 
   const onTutorLanguageChange = useCallback(
     (lang: TutorLanguage) => {
-      const phoneme = session.triggeredPhoneme;
+      const phoneme = session.mismatch && mismatchPhoneme(session.mismatch);
       if (!phoneme) return;
       void requestTutorExplanation(phoneme, session.lastTranscript, lang);
     },
-    [session.triggeredPhoneme, session.lastTranscript, requestTutorExplanation]
+    [session.mismatch, session.lastTranscript, requestTutorExplanation]
   );
 
   const runAnalysisAndDiagnosis = useCallback(
@@ -261,7 +261,7 @@ export default function App() {
       // ----------- C.3 dual-provider ASR -----------
       // 1. Browser Web Speech API is primary (sub-second, started in
       //    parallel by onStartRecording).
-      // 2. HuggingFace Whisper Large V3 is the fallback when the
+      // 2. Server speech recognition is the fallback when the
       //    browser engine is unavailable or returns nothing useful.
       // We never lie when both produce empty: route to NO SPEECH.
       const recognition = recognitionRef.current;
@@ -272,7 +272,7 @@ export default function App() {
       recognitionRef.current = null;
 
       let transcript = browserAsr.transcript;
-      let provider: "browser" | "huggingface" | "none" = "none";
+      let provider: AsrProvider = "none";
       let reason: string | null = null;
 
       const browserUsable = browserAsr.supported && transcript.length > 0;
@@ -299,15 +299,15 @@ export default function App() {
           const hf = await api.asr(target.blob);
           if (hf.transcript) {
             transcript = hf.transcript;
-            provider = "huggingface";
+            provider = hf.source === "openai" ? "openai" : "huggingface";
             reason = hf.source;
           } else {
             // HF also returned empty — combine both reasons so the
             // debug surface shows the full path that was tried.
-            reason = `${browserFailReason} · hf · ${hf.source}${hf.reason ? ` · ${hf.reason}` : ""}`;
+            reason = `${browserFailReason} · server · ${hf.source}${hf.reason ? ` · ${hf.reason}` : ""}`;
           }
         } catch (err) {
-          reason = `${browserFailReason} · hf · network · ${err instanceof Error ? err.message : "unknown"}`;
+          reason = `${browserFailReason} · server · network · ${err instanceof Error ? err.message : "unknown"}`;
         }
       }
 
@@ -324,76 +324,21 @@ export default function App() {
       session.setLastTranscript(transcript);
       session.setAsrProvider(provider);
       session.setAsrReason(reason);
-      // Most browsers return a real confidence 0..1. Whisper never does and
-      // some engines report 0 for "unknown", so those default to 0.7.
-      // The SPEAK row of the RESOLVED report keys off this number so
-      // a high-confidence capture reads as ~90%, a hesitant one ~50%,
-      // silence as 0%.
       session.setAsrConfidence(
-        provider === "browser" && browserAsr.confidence > 0
-          ? browserAsr.confidence
-          : provider === "none"
-            ? 0
-            : 0.7
-      );
-      // RESOLVED report needs the SPEAK coverage % — what fraction of the
-      // target hanzi the user actually produced. 0 on no-speech.
-      // Pass the browser ASR's confidence (when available) so that a
-      // low-confidence "perfect" transcript doesn't read as 100%. The
-      // Mandarin SR engine has a strong language model that returns
-      // the most likely sentence even from mumbled audio; the
-      // confidence score is the most honest signal we have that
-      // counter-balances it.
-      session.setCharCoveragePct(
-        charCoveragePct(
-          sentence.hanzi,
-          transcript,
-          provider === "browser" && browserAsr.confidence > 0 ? browserAsr.confidence : 1
-        )
+        provider === "browser" && browserAsr.confidence > 0 ? browserAsr.confidence : null
       );
 
-      const mismatchCharIdx = findFirstMismatch(sentence.hanzi, transcript);
       const noSpeech = transcript.length === 0;
+      const { mismatch, matchPct } = comparePronunciation(sentence.hanzi, transcript);
+      session.setCharCoveragePct(matchPct);
+      session.setMismatch(noSpeech ? null : mismatch);
 
-      // Only a real mismatch names a phoneme. A transcript that matches the
-      // target gets the "no mismatch" card instead of a scripted error.
-      let triggerPhoneme: string | null = null;
-      let triggerIdx: number | null = null;
-      if (mismatchCharIdx >= 0) {
-        const expectedChars = stripPunctuation(sentence.hanzi);
-        const heardChars = stripPunctuation(transcript);
-        session.setMismatch({
-          expected: expectedChars[mismatchCharIdx] ?? "",
-          syllable: sentence.syllables[mismatchCharIdx] ?? "",
-          heard: heardChars[mismatchCharIdx] ?? "",
-        });
-        // Custom sentences carry LLM-made indices that can point past the
-        // phoneme list; then we name the character but no phoneme.
-        const idx = sentence.charPhonemeIdx[mismatchCharIdx];
-        if (sentence.expectedPhonemes[idx]) {
-          triggerIdx = idx;
-          triggerPhoneme = sentence.expectedPhonemes[idx];
-        }
-      } else {
-        session.setMismatch(null);
-      }
+      // Starts before the pause below so the panel is often ready in time.
+      const phoneme = mismatch && !noSpeech ? mismatchPhoneme(mismatch) : null;
+      if (phoneme) void requestTutorExplanation(phoneme, transcript, session.tutorLanguage);
 
-      const hits = sentence.expectedPhonemes.map((p, i) => ({
-        phoneme: p,
-        errorScore: i === triggerIdx ? 1 : 0,
-      }));
-      session.setMddResult(hits, triggerPhoneme, triggerIdx);
-
-      // Fire the Gemini tutor request BEFORE the 1.8s analyzing pause
-      // so it runs in parallel with the visual pacing. By the time
-      // DiagnosisStage renders, the AITutorPanel often already has its
-      // explanation ready instead of showing a spinner.
-      if (!noSpeech && triggerPhoneme) {
-        void requestTutorExplanation(triggerPhoneme, transcript, session.tutorLanguage);
-      }
-
-      // Pace the analyzing animation regardless of how fast ASR resolved.
-      await sleep(1800);
+      // Long enough to see which syllable was flagged.
+      await sleep(700);
       if (abandoned()) return;
       session.bumpAttempts();
 

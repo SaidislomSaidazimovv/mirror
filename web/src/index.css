@@ -74,8 +74,8 @@
 
   /* Typography — per v02 §5.3 PP Neue Montreal is the protagonist,
      Switzer is the Fontshare-licensed fallback. Inter is forbidden. */
-  --font-display: "PP Neue Montreal", "Switzer", system-ui, sans-serif;
-  --font-sans:    "PP Neue Montreal", "Switzer", system-ui, sans-serif;
+  --font-display: "Switzer", system-ui, sans-serif;
+  --font-sans:    "Switzer", system-ui, sans-serif;
   --font-mono:    "JetBrains Mono", "Söhne Mono", ui-monospace, monospace;
   --font-cjk:     "Noto Sans SC", "PingFang SC", ui-sans-serif;
 
@@ -171,22 +171,6 @@
   100% { width: 100%; }
 }
 
-/* v02 §5.3 — PP Neue Montreal is Pangram-Pangram commercial; we can't
-   redistribute the WOFF2 in the public repo. The @font-face below
-   points at /fonts/PP-Neue-Montreal-Variable.woff2, which is NOT
-   committed. When a licensed copy is dropped into web/public/fonts/
-   the browser starts using it automatically and Switzer (the spec's
-   explicit fallback per §5.3) steps aside. Until then, the @font-face
-   silently fails and Switzer wins by virtue of being next in the
-   font-family stack — which is the correct fallback chain. */
-@font-face {
-  font-family: "PP Neue Montreal";
-  src:
-    url("/fonts/PP-Neue-Montreal-Variable.woff2") format("woff2-variations"),
-    url("/fonts/PP-Neue-Montreal.woff2") format("woff2");
-  font-weight: 400 800;
-  font-display: swap;
-}
 
 /* v02 §6.5 — the L1-PATTERN-DETECTED red dot pulse. The only thing
    moving once the diagnosis card has landed. */
@@ -252,9 +236,7 @@
 
 @layer utilities {
   .font-stamp {
-    /* v02 §5.3 display protagonist — Switzer is the Fontshare-licensed
-       fallback for PP Neue Montreal. */
-    font-family: "PP Neue Montreal", "Switzer", system-ui, sans-serif;
+    font-family: "Switzer", system-ui, sans-serif;
     font-weight: 700;
     letter-spacing: -0.025em;
     text-transform: uppercase;

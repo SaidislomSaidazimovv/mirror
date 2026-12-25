@@ -7,6 +7,7 @@ import { SyntheticAvatar } from "@/components/SyntheticAvatar";
 import { useSession } from "@/store/session";
 import { useActiveSentence } from "@/lib/activeSentence";
 import { useLipTracker } from "@/hooks/useLipTracker";
+import { buildVisemeTrack, jawOpenAt, trackDuration } from "@/lib/pinyinToVisemes";
 import { cn } from "@/lib/utils";
 
 // Avatar3DViseme pulls in three.js (~200KB gzipped). Lazy-load so the
@@ -38,8 +39,7 @@ interface Props {
  *   2. Lazily load the MediaPipe Tasks-Vision face landmarker (WebGL).
  *   3. Per frame: detect 468 face landmarks, extract the lip outline,
  *      and draw it on a canvas overlaid on the video element.
- *   4. Compute a real alignment score from mouth openness relative to
- *      a per-sentence target — no more fake 3-second timer.
+ *   4. Score how closely the mouth follows the avatar's movement.
  *
  * If the model fails to load (offline, no WebGL), the stage degrades
  * to a static SVG target and a "model unavailable" badge — the loop
@@ -64,12 +64,14 @@ export function MirrorStage({ onDone, onSkip }: Props) {
   // back, but that path is just for runtime crashes.
   const has3D = useMemo(() => supportsWebGL2(), []);
 
-  const tracker = useLipTracker({ targetOpenness: 0.04, tolerance: 0.035 });
+  // The score follows the same track the 3D avatar plays, so it cannot be
+  // earned by holding one pose. The 2D drawing has its own timing: no score.
+  const track = useMemo(() => buildVisemeTrack(sentence?.hanzi ?? ""), [sentence?.hanzi]);
+  const tracker = useLipTracker({
+    targetAt: (t) => (has3D ? jawOpenAt(track, t) : 0),
+    windowSec: Math.max(3, trackDuration(track)),
+  });
 
-  // We render the raw alignment straight from the MediaPipe tracker —
-  // no multiplier, no time-based ramp. Users actually have to match
-  // the target openness to see the score climb; partial matches stay
-  // in the 40-70% range, which is the truthful reading.
   const displayedAlignment = Math.round(tracker.alignment);
 
   // onDone is wired straight to the user's button click — no auto-
@@ -237,32 +239,19 @@ export function MirrorStage({ onDone, onSkip }: Props) {
   // 3. When alignment crosses the threshold, mark matched.
   useEffect(() => {
     if (status !== "ready") return;
-    if (displayedAlignment >= 80) setStatus("matched");
+    if (displayedAlignment >= 75) setStatus("matched");
   }, [displayedAlignment, status]);
 
-  // 3b. Record the peak alignment for the RESOLVED report — but
-  // require the score to HOLD above a threshold for several frames
-  // before counting it. Without this, a single spurious frame
-  // (random MediaPipe blip, the user adjusting their seat, a sneeze)
-  // could lock in a "peak match" the user never actually produced.
-  // We use a small ring buffer of the last 8 raw scores (~270 ms at
-  // 30 fps) and only update the peak when the *minimum* of that
-  // window beats the current best — meaning the user genuinely
-  // sustained the match for a quarter-second.
-  const sustainedBufferRef = useRef<number[]>([]);
+  // 3b. The best score so far goes into the RESOLVED report. Each score
+  // already covers a whole pass of the sentence, so one lucky frame cannot
+  // set it.
   useEffect(() => {
-    const buf = sustainedBufferRef.current;
-    buf.push(tracker.alignment);
-    if (buf.length > 8) buf.shift();
-    if (buf.length < 8) return;
-    const sustained = Math.round(Math.min(...buf));
-    if (peakSoFar === null || sustained > peakSoFar) {
-      setPeakMirrorAlignmentPct(sustained);
+    if (tracker.frame && has3D && tracker.alignment > (peakSoFar ?? -1)) {
+      setPeakMirrorAlignmentPct(tracker.alignment);
     }
-    // peakSoFar is updated by this same effect; intentionally read-only
-    // dependency so we only refire when alignment moves.
+    // peakSoFar is updated by this same effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tracker.alignment]);
+  }, [tracker.alignment, !!tracker.frame]);
 
   // MIRROR stage: no auto-advance. User watches the synthetic avatar
   // mouth the sentence, mimics it on the right, and clicks "Lock in
@@ -276,7 +265,7 @@ export function MirrorStage({ onDone, onSkip }: Props) {
   const crossed95Ref = useRef(false);
   useEffect(() => {
     if (crossed95Ref.current) return;
-    if (displayedAlignment >= 95) {
+    if (displayedAlignment >= 90) {
       crossed95Ref.current = true;
       setLockBeat(true);
       const t = window.setTimeout(() => setLockBeat(false), 180);
@@ -302,7 +291,13 @@ export function MirrorStage({ onDone, onSkip }: Props) {
             value is the raw alignment from the tracker; there is no
             multiplier behind it. */}
         <div className="flex justify-center mb-10">
-          <MatchScore value={displayedAlignment} />
+          {has3D ? (
+            <MatchScore value={displayedAlignment} />
+          ) : (
+            <p className="text-sm text-fg/60">
+              This device cannot show the 3D model, so there is no movement score.
+            </p>
+          )}
         </div>
 
         {/* v02 §6.7 split layout — left = synthetic Mandarin avatar,
@@ -339,7 +334,7 @@ export function MirrorStage({ onDone, onSkip }: Props) {
               )}
             </div>
             <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-              {has3D ? "Your Avatar · 3D viseme" : "Your Avatar"}
+              {has3D ? "Model mouth · follow it" : "Model mouth"}
             </div>
           </div>
 
@@ -437,10 +432,10 @@ export function MirrorStage({ onDone, onSkip }: Props) {
             </div>
             <div className="hidden md:block">
               <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40">
-                Landmarks
+                Camera
               </div>
               <div className="font-stamp text-lg leading-tight mt-1">
-                {tracker.ready ? "468 tracked" : tracker.error ? "Tracker offline" : "Initializing…"}
+                {tracker.frame ? "Face found" : tracker.ready ? "No face yet" : tracker.error ? "Tracker offline" : "Initializing…"}
               </div>
             </div>
             <div className="hidden md:block">

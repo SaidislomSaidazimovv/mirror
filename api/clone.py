@@ -278,6 +278,10 @@ class handler(BaseHTTPRequestHandler):  # noqa: N801
         if len(audio["data"]) < MIN_AUDIO_BYTES:
             self._respond(400, {"error": "audio is empty"})
             return
+        # A voice is biometric data: refuse to copy one nobody agreed to.
+        if fields.get("consent") != "yes":
+            self._respond(400, {"error": "consent is required"})
+            return
         label = label_raw if isinstance(label_raw, str) else ""
         label = re.sub(r"[^A-Za-z0-9_-]", "", label)[:40] or "mirror-reference"
 

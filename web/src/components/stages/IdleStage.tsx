@@ -221,11 +221,11 @@ function ReferenceCard({ ok, hasClone, usingDemoVoice, cloneFailed, onStart }: R
   const heading = !hasClone || cloneFailed ? "Capture native timbre first." : "Voice ready.";
 
   const body = !hasClone
-    ? "Read a short paragraph in your own language so Golden Voice can clone your timbre without leaking your Mandarin accent."
+    ? "Read a short paragraph in your own language so the model sentence can be spoken in a clone of your voice."
     : cloneFailed
-      ? "Voice cloning didn't complete — Golden Voice is using the bundled demo clip for now. Try re-capturing; check your mic and network if it fails again."
+      ? "Voice cloning didn't complete, so there is no model voice yet. Record again, or continue with the stock voice."
       : usingDemoVoice
-        ? "You skipped reference capture — Golden Voice will play the bundled demo voice. Record a fresh reference any time to hear yourself instead."
+        ? "You skipped reference capture — the model sentence will be read by a stock voice. Record a reference any time to hear yourself instead."
         : ok
           ? "Your voice is cloned. Each Golden Voice playback will speak the sentence in your own timbre."
           : "Your voice is ready. Each Golden Voice playback will speak the sentence in your own timbre.";
@@ -251,14 +251,14 @@ function BeliefCard() {
       <div className="flex items-center justify-between mb-3">
         <span className="font-data text-[10px] uppercase tracking-[0.2em] text-fg/40">How it works</span>
         <span className="text-fg/30 inline-flex items-center gap-1">
-          <AlertCircle className="h-3 w-3" /> <span className="font-data text-[10px] uppercase tracking-[0.18em]">10-sec loop</span>
+          <AlertCircle className="h-3 w-3" /> <span className="font-data text-[10px] uppercase tracking-[0.18em]">4 steps</span>
         </span>
       </div>
       <ol className="space-y-2 text-sm font-data text-fg/60 leading-relaxed">
         <li className="flex gap-3"><span className="text-fg/30 w-5">01</span><span><span className="text-fg">Speak.</span> Read the Mandarin sentence into the mic.</span></li>
-        <li className="flex gap-3"><span className="text-fg/30 w-5">02</span><span><span className="text-fg">Diagnose.</span> L1-specific phoneme error card.</span></li>
-        <li className="flex gap-3"><span className="text-fg/30 w-5">03</span><span><span className="text-fg">Golden voice.</span> Your own voice — corrected.</span></li>
-        <li className="flex gap-3"><span className="text-fg/30 w-5">04</span><span><span className="text-fg">Mirror.</span> Match the target lip shape.</span></li>
+        <li className="flex gap-3"><span className="text-fg/30 w-5">02</span><span><span className="text-fg">Diagnose.</span> See which syllable was heard differently.</span></li>
+        <li className="flex gap-3"><span className="text-fg/30 w-5">03</span><span><span className="text-fg">Golden voice.</span> The sentence in your cloned voice, with both pitch lines.</span></li>
+        <li className="flex gap-3"><span className="text-fg/30 w-5">04</span><span><span className="text-fg">Mirror.</span> Follow the model mouth on camera.</span></li>
       </ol>
     </div>
   );

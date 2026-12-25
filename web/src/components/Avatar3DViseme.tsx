@@ -5,7 +5,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { Group, Mesh, Object3D } from "three";
-import { buildVisemeTrack, sampleVisemeTrack, type VisemeFrame } from "@/lib/pinyinToVisemes";
+import { buildVisemeTrack, sampleVisemeTrack, trackDuration as loopDuration, type VisemeFrame } from "@/lib/pinyinToVisemes";
 import { ARKIT_VISEME_WEIGHTS, applyMixedWeights } from "@/lib/arkitVisemeMap";
 
 /**
@@ -40,7 +40,7 @@ export default function Avatar3DViseme({ hanzi, speaking = true, className }: Pr
     return buildVisemeTrack(hanzi);
   }, [hanzi]);
 
-  const trackDuration = track.length > 0 ? track[track.length - 1].t + 0.5 : 1;
+  const trackDuration = loopDuration(track);
 
   if (webglFailed) {
     return (
