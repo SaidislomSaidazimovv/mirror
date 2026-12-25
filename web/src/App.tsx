@@ -18,7 +18,7 @@ import { comparePronunciation, mismatchPhoneme } from "@/lib/pronunciation";
 import { getDemoSentence } from "@/lib/demoData";
 import { DEMO_USER } from "@/data/demoUser";
 import { sleep } from "@/lib/utils";
-import { getInstantTutor } from "@/lib/tutorFallback";
+import { getInstantTutor, isTone } from "@/lib/tutorFallback";
 import {
   isSpeechRecognitionSupported,
   startRecognition,
@@ -198,6 +198,10 @@ export default function App() {
       // and then swapping it to a different one a few seconds later.
       // The library now fires only as a true emergency fallback if
       // BOTH live providers fail.
+      if (isTone(phoneme)) {
+        session.setTutor(getInstantTutor(phoneme, language));
+        return;
+      }
       session.setTutor(null);
       session.setTutorLoading(true);
       try {
