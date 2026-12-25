@@ -11,7 +11,7 @@
  * WebGL backend.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import { movementMatch, type MouthSample } from "@/lib/movementMatch";
 
@@ -53,6 +53,8 @@ export interface LipTrackerResult {
   frame: LipFrame | null;
   /** 0..100: how closely the mouth follows the avatar. */
   alignment: number;
+  /** Mouth opening over the scoring window, updated in place. */
+  samples: RefObject<MouthSample[]>;
   attach: (video: HTMLVideoElement) => void;
   detach: () => void;
 }
@@ -205,5 +207,5 @@ export function useLipTracker(opts: LipTrackerOptions): LipTrackerResult {
 
   useEffect(() => () => detach(), [detach]);
 
-  return { ready, error, frame, alignment, attach, detach };
+  return { ready, error, frame, alignment, samples: samplesRef, attach, detach };
 }

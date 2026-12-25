@@ -46,7 +46,8 @@ MIN_AUDIO_BYTES = 1_000
 # --- shared guard: keep byte-identical in every api/*.py (tests/test_api.py checks) ---
 # Duplicated on purpose: Vercel functions here stay self-contained (see asr.py).
 ALLOWED_ORIGINS = [
-    o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()
+    o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",")
+    if o.strip() not in ("", "*")  # "*" would switch this check off
 ]
 _RATE_WINDOW_SEC = 60
 _rate_hits: dict[str, list[float]] = {}
@@ -58,7 +59,7 @@ def _origin_allowed(h: BaseHTTPRequestHandler) -> bool:
     origin = h.headers.get("Origin") or ""
     if not origin:
         return False
-    if "*" in ALLOWED_ORIGINS or origin in ALLOWED_ORIGINS:
+    if origin in ALLOWED_ORIGINS:
         return True
     parsed = urlsplit(origin)
     host = h.headers.get("X-Forwarded-Host") or h.headers.get("Host") or ""

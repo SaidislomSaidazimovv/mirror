@@ -2,7 +2,8 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { DEMO_SENTENCES } from "@/lib/demoData";
 import { useSession } from "@/store/session";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { ToneStaff } from "@/components/ToneStaff";
+import { sentenceCells } from "@/lib/tones";
 
 /**
  * Sentence the user is about to read. Two sources can fill this slot:
@@ -36,6 +37,7 @@ export function SentencePrompt({ allowSwitch = true }: { allowSwitch?: boolean }
 
   // Hide the prev/next chevrons whenever a custom sentence is active —
   // they would just jump to a built-in and discard the user's input.
+  const sandhi = sentenceCells(sentence.hanzi).find((c) => c.syllable?.tone === 3 && c.shape === "rise");
   const showChevrons = allowSwitch && !isCustom;
 
   return (
@@ -47,7 +49,7 @@ export function SentencePrompt({ allowSwitch = true }: { allowSwitch?: boolean }
             <button
               type="button"
               onClick={() => setSentenceId(defaultSentence.id)}
-              className="font-data text-micro uppercase tracking-[0.22em] text-fg/40 hover:text-fg inline-flex items-center gap-1.5 transition-colors"
+              className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 hover:text-fg inline-flex items-center gap-1.5 transition-colors"
             >
               <X className="h-3 w-3" />
               Switch to defaults
@@ -61,56 +63,35 @@ export function SentencePrompt({ allowSwitch = true }: { allowSwitch?: boolean }
         )}
       </div>
 
-      <div className="flex items-center justify-center gap-6">
+      <div className="flex items-center justify-center gap-1 sm:gap-6">
         {showChevrons && (
           <button
             onClick={prev}
-            className="text-fg/30 hover:text-fg/80 transition-colors p-2 md:p-1"
+            className="text-fg/60 hover:text-fg/80 transition-colors p-2 md:p-1"
             aria-label="Previous sentence"
           >
             <ChevronLeft className="h-6 w-6" />
           </button>
         )}
 
-        <div>
-          {/* v02 §6.2 nominally targets text-mega (128px), but inside
-              the prev/next-chevron layout 128px causes longer rows
-              to wrap. Cap at text-7xl (72px) and let `whitespace-nowrap`
-              keep short sentences on a single line. Custom sentences
-              can be longer, so we drop the nowrap and let them wrap. */}
-          <div
-            className={cn(
-              "font-cjk tracking-tighter wrap-break-word",
-              // `whitespace-nowrap` is the desktop guard that keeps
-              // the three default 5-6 character sentences on a
-              // single line beside the chevrons. On mobile the
-              // chevrons stack tightly and the viewport is too
-              // narrow for nowrap — let the line break naturally.
-              isCustom ? "" : "sm:whitespace-nowrap",
-              allowSwitch
-                ? "text-4xl sm:text-5xl md:text-6xl lg:text-7xl"
-                : "text-3xl sm:text-4xl md:text-5xl"
-            )}
-          >
-            {sentence.hanzi}
-          </div>
-          {/* v02 §5.3 text-body-lg (20px) — the pinyin subtitle.
-              Scales down on mobile so it doesn't dwarf the hanzi
-              when the hanzi itself has been reduced. */}
-          <div className="font-data text-fg/60 mt-4 sm:mt-5 text-base sm:text-body-lg tracking-wide wrap-break-word">
-            {sentence.pinyin}
-          </div>
+        <div className="flex-1 min-w-0">
+          <ToneStaff key={sentence.hanzi} hanzi={sentence.hanzi} size={allowSwitch ? "hero" : "compact"} />
           {!isCustom && (
-            <div className="font-data text-fg/30 text-micro mt-2 uppercase tracking-[0.2em]">
+            <div className="font-data text-fg/60 text-micro mt-5 uppercase tracking-[0.2em]">
               {defaultSentence.translation}
             </div>
+          )}
+          {allowSwitch && sandhi && (
+            <p className="text-sm text-fg/60 mt-2">
+              {sandhi.char} rises here because another third tone follows it.
+            </p>
           )}
         </div>
 
         {showChevrons && (
           <button
             onClick={next}
-            className="text-fg/30 hover:text-fg/80 transition-colors p-2 md:p-1"
+            className="text-fg/60 hover:text-fg/80 transition-colors p-2 md:p-1"
             aria-label="Next sentence"
           >
             <ChevronRight className="h-6 w-6" />

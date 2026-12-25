@@ -1,13 +1,19 @@
 /** What the recogniser heard against the target, as one large card. */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { motion, type Variants } from "motion/react";
 import { cn, timestamp } from "@/lib/utils";
 import { describeMismatch, type Mismatch, type MismatchKind } from "@/lib/pronunciation";
 import { ease } from "@/motion/presets";
+import { PracticeSquare } from "@/components/Brush";
+import { ToneLine } from "@/components/ToneStaff";
+import { VoiceInk, useContour } from "@/components/VoiceInk";
+import { toneShape } from "@/lib/tones";
 
 interface Props {
   /** Where the transcript left the target; null = everything matched. */
   mismatch: Mismatch | null;
+  /** The attempt itself, drawn under the verdict. */
+  attemptUrl?: string;
   /** When true, the card is in screen-takeover hero mode. */
   hero?: boolean;
 }
@@ -69,8 +75,10 @@ const LABEL: Record<MismatchKind, string> = {
   missing: "Syllable not heard",
 };
 
-export function DiagnosisCard({ mismatch, hero = true }: Props) {
+export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
   const [stampedAt] = useState<string>(() => timestamp());
+  const voice = useContour(attemptUrl);
+  const strokes = useMemo(() => [{ points: voice ?? [] }], [voice]);
   const difference = mismatch && describeMismatch(mismatch);
   const at = mismatch ? `${mismatch.expected.char} (${mismatch.expected.pinyin})` : "";
   const copy = !mismatch
@@ -101,14 +109,14 @@ export function DiagnosisCard({ mismatch, hero = true }: Props) {
         // --shadow-4 (the dramatic depth), 64px padding, max-width 720px.
         // Padding scales down on mobile so the 80px display headline has
         // room to breathe instead of slamming into the card edges.
-        "relative w-full max-w-180 mx-auto bg-white rounded-xl shadow-4",
-        hero ? "p-6 sm:p-10 md:p-12 lg:p-16" : "p-5 sm:p-8"
+        "relative w-full max-w-260 mx-auto bg-white rounded-xl shadow-4",
+        hero ? "p-6 sm:p-10 md:p-12" : "p-5 sm:p-8"
       )}
     >
       {/* Top instrument header — corner registration marks + meta line. */}
       <motion.div
         variants={itemVariantsAt(DELAYS.header)}
-        className="flex items-center justify-between border-b border-line/60 pb-3 mb-8 font-data text-micro tracking-[0.2em] uppercase text-fg/40"
+        className="flex items-center justify-between border-b border-line/60 pb-3 mb-8 font-data text-micro tracking-[0.2em] uppercase text-fg/60"
       >
         <div className="flex items-center gap-4">
           <CornerMark />
@@ -119,6 +127,8 @@ export function DiagnosisCard({ mismatch, hero = true }: Props) {
         </div>
       </motion.div>
 
+      <div className={cn(mismatch && "grid md:grid-cols-[minmax(0,1fr)_17rem] gap-8 lg:gap-14 items-start")}>
+      <div className="min-w-0">
       {/* v02 §6.5 — pulsing red dot + L1 PATTERN DETECTED label. The
           red dot pulse is the only thing moving once the card lands. */}
       <motion.div
@@ -135,7 +145,7 @@ export function DiagnosisCard({ mismatch, hero = true }: Props) {
         <span
           className={cn(
             "font-mono text-micro uppercase tracking-[0.22em]",
-            mismatch ? "text-signal" : "text-success"
+            mismatch ? "text-signal-600" : "text-success"
           )}
         >
           {copy.label}
@@ -153,9 +163,9 @@ export function DiagnosisCard({ mismatch, hero = true }: Props) {
         variants={itemVariantsAt(DELAYS.headline)}
         className={cn(
           "font-stamp tracking-tightest wrap-break-word",
-          mismatch ? "text-signal" : "text-success",
+          mismatch ? "text-signal-600" : "text-success",
           hero
-            ? "text-4xl sm:text-5xl md:text-6xl lg:text-display"
+            ? "text-4xl sm:text-5xl md:text-6xl lg:text-[72px]"
             : "text-3xl md:text-4xl"
         )}
       >
@@ -193,12 +203,39 @@ export function DiagnosisCard({ mismatch, hero = true }: Props) {
           className="mt-8 bg-muted rounded-md p-6 flex flex-wrap items-center gap-4 text-2xl"
         >
           <span className="text-fg">{difference.from}</span>
-          <span className="text-fg/40" aria-hidden>
+          <span className="text-fg/60" aria-hidden>
             →
           </span>
           <span className="text-signal">{difference.to}</span>
           <span className="ml-auto text-sm text-fg/60">target → heard</span>
         </motion.div>
+      )}
+
+      </div>
+      {mismatch && (
+        <motion.div variants={itemVariantsAt(DELAYS.detail)} className="w-full max-w-68 mx-auto">
+          <PracticeSquare char={mismatch.expected.char} />
+          {mismatch.kind === "tone" && mismatch.heard && (
+            <div className="mt-4 grid grid-cols-2 text-center">
+              <div>
+                <ToneLine shape={toneShape(mismatch.expected.tone)} width={6} delay={0.8} className="h-16" />
+                <div className="mt-2 text-sm text-fg/70">Target</div>
+              </div>
+              <div className="text-signal-600">
+                <ToneLine shape={toneShape(mismatch.heard.tone)} width={6} delay={1.2} className="h-16" />
+                <div className="mt-2 text-sm">Heard</div>
+              </div>
+            </div>
+          )}
+        </motion.div>
+      )}
+      </div>
+
+      {strokes[0].points.length > 0 && (
+        <motion.figure variants={itemVariantsAt(DELAYS.phoneme)} className="mt-8">
+          <VoiceInk strokes={strokes} label="Your recording: height is pitch, thickness is loudness" className="h-32 sm:h-40" />
+          <figcaption className="mt-2 text-sm text-fg/60">Your recording, measured from the sound itself</figcaption>
+        </motion.figure>
       )}
 
       {/* Hairline rule — animates in left-to-right beneath the body. */}
@@ -213,7 +250,7 @@ export function DiagnosisCard({ mismatch, hero = true }: Props) {
       {/* Bottom instrument footer — frame closure. */}
       <motion.div
         variants={itemVariantsAt(DELAYS.footer)}
-        className="mt-2 flex items-center justify-between border-t border-line/60 pt-3 font-data text-micro tracking-[0.2em] uppercase text-fg/30"
+        className="mt-2 flex items-center justify-between border-t border-line/60 pt-3 font-data text-micro tracking-[0.2em] uppercase text-fg/60"
       >
         <div className="flex items-center gap-2">
           <CornerMark inverted />
@@ -235,7 +272,7 @@ function CornerMark({ mirrored = false, inverted = false }: { mirrored?: boolean
       height="10"
       viewBox="0 0 10 10"
       className={cn(
-        "shrink-0 text-fg/40",
+        "shrink-0 text-fg/60",
         mirrored && "scale-x-[-1]",
         inverted && "scale-y-[-1]"
       )}

@@ -1,3 +1,4 @@
+import { sentenceCells } from "../src/lib/tones";
 import { expect, test } from "@playwright/test";
 import { movementMatch } from "../src/lib/movementMatch";
 import { buildVisemeTrack, jawOpenAt } from "../src/lib/pinyinToVisemes";
@@ -61,4 +62,21 @@ test("movement score rewards following, not posing", () => {
   expect(movementMatch(samples((t) => 0.1 * target(t - 0.3)), target)).toBeGreaterThan(95);
   expect(movementMatch(samples(() => 0.08), target)).toBe(0);
   expect(movementMatch(samples((t) => 0.05 + 0.04 * Math.sin(t * 25)), target)).toBeLessThan(50);
+});
+
+test("tone shapes follow the sentence, not the dictionary", () => {
+  const shapes = (s: string) => sentenceCells(s).map((c) => c.shape);
+  // 我 rises before the third tone of 喜; 欢 is neutral after it.
+  expect(shapes(HERO)).toEqual(["rise", "low", "light4", "rise", "high", "rise"]);
+  // A comma keeps its place and does not shift the tones after it.
+  expect(shapes("你好，我叫")).toEqual(["rise", "rise", null, "low", "fall"]);
+});
+
+test("a breathy patch does not break the pitch line", () => {
+  let seed = 1;
+  const noise = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+  const x = tone(180, 240).map((v, i) => (i > 3500 && i < 6000 ? v * 0.5 + noise() * 0.25 : v));
+  const p = pitchContour(x);
+  const gap = Math.max(...p.slice(1).map((q, i) => q.x - p[i].x));
+  expect(gap).toBeLessThan(0.05);
 });

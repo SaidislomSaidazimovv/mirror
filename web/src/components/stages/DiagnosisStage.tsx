@@ -24,13 +24,14 @@ interface Props {
  */
 export function DiagnosisStage({ onTutorLanguageChange, onContinue }: Props) {
   const mismatch = useSession((s) => s.mismatch);
+  const attempt = useSession((s) => s.targetRecording);
   const sentence = useActiveSentence();
 
   if (!sentence) return null;
 
   return (
-    <div className="container py-8 sm:py-12 md:py-14 grid place-items-center">
-      <DiagnosisCard mismatch={mismatch} hero />
+    <div className="container py-8 sm:py-12 md:py-14 grid place-items-center grid-cols-[minmax(0,1fr)]">
+      <DiagnosisCard mismatch={mismatch} attemptUrl={attempt?.url} hero />
 
       {mismatch && mismatchPhoneme(mismatch) && (
         <AITutorPanel onLanguageChange={onTutorLanguageChange} />
@@ -40,7 +41,7 @@ export function DiagnosisStage({ onTutorLanguageChange, onContinue }: Props) {
         <Button variant="gold" size="lg" onClick={onContinue}>
           Hear the model voice <ArrowRight className="h-4 w-4" />
         </Button>
-        <div className="font-data text-[10px] uppercase tracking-[0.22em] text-fg/40">
+        <div className="font-data text-[11px] uppercase tracking-[0.22em] text-fg/60">
           Press <kbd className="px-1.5 py-0.5 border border-line text-fg/60 font-data">ENTER</kbd> to continue
         </div>
       </div>

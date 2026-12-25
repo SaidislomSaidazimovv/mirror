@@ -23,7 +23,7 @@ export function Header() {
       <div className="container flex items-center justify-between h-14 gap-2 sm:gap-4 md:gap-6">
         <div className="flex items-center gap-3 md:gap-4 shrink-0 min-w-0">
           <Wordmark />
-          <span className="font-data text-[10px] text-fg/40 tracking-[0.22em] uppercase hidden lg:inline">
+          <span className="font-data text-[11px] text-fg/60 tracking-[0.22em] uppercase hidden lg:inline">
             v01 · Tashkent → World
           </span>
         </div>
@@ -50,7 +50,7 @@ export function Header() {
           </Badge>
           {/* Loops counter is a clinical accent — hide it on narrow
               phones so the badge has breathing room. */}
-          <span className="font-data text-[10px] text-fg/40 tracking-[0.18em] uppercase hidden sm:inline">
+          <span className="font-data text-[11px] text-fg/60 tracking-[0.18em] uppercase hidden sm:inline">
             Loops · {attempts.toString().padStart(2, "0")}
           </span>
         </div>

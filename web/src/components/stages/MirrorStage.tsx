@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, CheckCircle2, ArrowRight, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { OpeningTrace } from "@/components/OpeningTrace";
 import { MatchScore } from "@/components/MatchScore";
 import { SyntheticAvatar } from "@/components/SyntheticAvatar";
 import { useSession } from "@/store/session";
@@ -67,10 +68,9 @@ export function MirrorStage({ onDone, onSkip }: Props) {
   // The score follows the same track the 3D avatar plays, so it cannot be
   // earned by holding one pose. The 2D drawing has its own timing: no score.
   const track = useMemo(() => buildVisemeTrack(sentence?.hanzi ?? ""), [sentence?.hanzi]);
-  const tracker = useLipTracker({
-    targetAt: (t) => (has3D ? jawOpenAt(track, t) : 0),
-    windowSec: Math.max(3, trackDuration(track)),
-  });
+  const targetAt = (t: number) => (has3D ? jawOpenAt(track, t) : 0);
+  const windowSec = Math.max(3, trackDuration(track));
+  const tracker = useLipTracker({ targetAt, windowSec });
 
   const displayedAlignment = Math.round(tracker.alignment);
 
@@ -290,9 +290,12 @@ export function MirrorStage({ onDone, onSkip }: Props) {
             turns success-green at ≥90 with a soft glow. The displayed
             value is the raw alignment from the tracker; there is no
             multiplier behind it. */}
-        <div className="flex justify-center mb-10">
+        <div className={cn("mb-6", has3D ? "grid sm:grid-cols-[auto_minmax(0,1fr)] gap-x-10 gap-y-4 items-center" : "flex justify-center")}>
           {has3D ? (
-            <MatchScore value={displayedAlignment} />
+            <>
+              <MatchScore value={displayedAlignment} />
+              <OpeningTrace samples={tracker.samples} targetAt={targetAt} windowSec={windowSec} />
+            </>
           ) : (
             <p className="text-sm text-fg/60">
               This device cannot show the 3D model, so there is no movement score.
@@ -348,7 +351,7 @@ export function MirrorStage({ onDone, onSkip }: Props) {
               )}
             >
               {status === "loading" && (
-                <div className="absolute inset-0 grid place-items-center font-data text-micro uppercase tracking-[0.22em] text-fg/40 z-10">
+                <div className="absolute inset-0 grid place-items-center font-data text-micro uppercase tracking-[0.22em] text-fg/60 z-10">
                   <span className="flex items-center gap-2">
                     <Camera className="h-4 w-4" /> Requesting webcam…
                   </span>
@@ -424,14 +427,14 @@ export function MirrorStage({ onDone, onSkip }: Props) {
         <div className="grid md:grid-cols-[1fr_auto] gap-6 items-center">
           <div className="clinical-card p-4 flex items-center gap-6">
             <div className="flex-1">
-              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40">
+              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
                 Sentence
               </div>
               <div className="font-cjk text-xl mt-1">{sentence?.hanzi}</div>
               <div className="font-data text-xs text-fg/50 mt-0.5">{sentence?.pinyin}</div>
             </div>
             <div className="hidden md:block">
-              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40">
+              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
                 Camera
               </div>
               <div className="font-stamp text-lg leading-tight mt-1">
@@ -439,7 +442,7 @@ export function MirrorStage({ onDone, onSkip }: Props) {
               </div>
             </div>
             <div className="hidden md:block">
-              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40">
+              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
                 Openness
               </div>
               <div className="font-mono text-lg tabular-nums mt-1">

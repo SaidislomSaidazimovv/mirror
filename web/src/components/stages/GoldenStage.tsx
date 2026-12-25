@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useSession } from "@/store/session";
 import { useActiveSentence } from "@/lib/activeSentence";
+import { ToneStaff } from "@/components/ToneStaff";
 import { PitchCompare } from "@/components/PitchCompare";
 import { cn } from "@/lib/utils";
 
@@ -302,13 +303,13 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
 
   return (
     <div className="container py-8 sm:py-12 md:py-14 grid place-items-center grid-cols-[minmax(0,1fr)]">
-      <div className="w-full max-w-3xl">
+      <div className="w-full max-w-4xl">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-10">
           <Badge variant="gold">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-gold animate-pulse" />
             {ownVoice ? "GOLDEN VOICE · YOUR CLONED VOICE" : "MODEL VOICE · STOCK SPEAKER"}
           </Badge>
-          <span className="font-data text-[10px] uppercase tracking-[0.22em] text-fg/40">
+          <span className="font-data text-[11px] uppercase tracking-[0.22em] text-fg/60">
             {providerLabel}
           </span>
         </div>
@@ -323,23 +324,26 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
             <br />
             IN MANDARIN.
           </h1>
-          <div className="font-cjk text-4xl sm:text-5xl md:text-6xl text-gold leading-none mt-6 sm:mt-8 wrap-break-word">
-            {sentence?.hanzi}
+          <div className="mt-8">
+            <ToneStaff
+              hanzi={sentence?.hanzi ?? ""}
+              size="compact"
+              progress={done && !playing ? 1 : durationSec ? currentSec / durationSec : 0}
+            />
           </div>
-          <div className="font-data text-fg/60 mt-3 text-sm sm:text-base">{sentence?.pinyin}</div>
         </div>
 
         {/* Spectrum bar visualisation — cleaner than the earlier RMS
             history; reads as "this is speech" instead of a flat sine
             placeholder when the audio is between syllables. */}
         <div
-          className="clinical-card p-4 sm:p-8"
+          className="clinical-card p-4 sm:px-8 sm:py-6"
           style={{
             boxShadow:
               "0 0 0 1px rgba(200,147,46,0.18), 0 12px 32px rgba(200,147,46,0.18), 0 1px 2px rgba(10,10,10,0.04)",
           }}
         >
-          <div className="flex items-center justify-between mb-5 font-data text-micro uppercase tracking-[0.22em] text-fg/40">
+          <div className="flex items-center justify-between mb-5 font-data text-micro uppercase tracking-[0.22em] text-fg/60">
             <span>Voice ID · {clone?.voiceId?.slice(0, 12) ?? "demo-fallback"}</span>
             <span
               className={
@@ -384,10 +388,10 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
                and gap step down on smaller viewports (2px bars, 2px
                gap → ~254px). The overflow-hidden wrapper is a safety
                net for arbitrary viewport widths. */
-            <div className="flex items-center justify-center gap-0.5 sm:gap-0.75 h-30 overflow-hidden">
+            <div className="flex items-center justify-center gap-0.5 sm:gap-0.75 h-16 overflow-hidden">
               {bars.map((amp, i) => {
                 const minH = 4;
-                const maxH = 100;
+                const maxH = 64;
                 const h = Math.max(minH, minH + amp * (maxH - minH));
                 return (
                   <div
@@ -407,8 +411,8 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
               through the clip so the user can see how far through they
               are at any speed. */}
           {durationSec !== null && (
-            <div className="mt-6">
-              <div className="flex justify-between font-mono text-[10px] tabular-nums text-fg/50 mb-1.5">
+            <div className="mt-4">
+              <div className="flex justify-between font-mono text-[11px] tabular-nums text-fg/50 mb-1.5">
                 <span>{currentSec.toFixed(1)}s</span>
                 <span>{durationSec.toFixed(1)}s</span>
               </div>
@@ -472,13 +476,21 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
           )}
         </div>
 
+        {attempt?.url && golden?.url && (
+          <PitchCompare
+            attemptUrl={attempt.url}
+            modelUrl={golden.url}
+            playhead={playing && durationSec ? currentSec / durationSec : null}
+          />
+        )}
+
         {/* Playback speed selector — 0.1× through 2×. Slow rates help
             isolate Mandarin consonant clusters; fast rates let the user
             confirm match quickly. Browser handles re-timing natively. */}
         <div className="mt-5 clinical-card p-3">
           <div className="flex items-center gap-3">
             <Gauge className="h-3.5 w-3.5 text-fg/50 shrink-0 ml-1" strokeWidth={1.5} />
-            <span className="font-data text-micro uppercase tracking-[0.22em] text-fg/40 mr-2 hidden md:inline">
+            <span className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mr-2 hidden md:inline">
               Speed
             </span>
             <div className="flex items-center gap-1 flex-1 flex-wrap justify-center md:justify-start">
@@ -522,9 +534,6 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
           </span>
         </div>
 
-        {attempt?.url && golden?.url && (
-          <PitchCompare attemptUrl={attempt.url} modelUrl={golden.url} />
-        )}
 
         {/* The earlier "Using demo voice" transparent-fallback banner
             was removed — there is no longer a demo MP3 to silently

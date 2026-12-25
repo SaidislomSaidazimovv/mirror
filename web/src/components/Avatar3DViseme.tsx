@@ -45,7 +45,7 @@ export default function Avatar3DViseme({ hanzi, speaking = true, className }: Pr
   if (webglFailed) {
     return (
       <div className={className ?? "w-full h-full grid place-items-center"}>
-        <div className="text-center font-data text-micro uppercase tracking-[0.22em] text-fg/40">
+        <div className="text-center font-data text-micro uppercase tracking-[0.22em] text-fg/60">
           3D avatar unavailable
         </div>
       </div>

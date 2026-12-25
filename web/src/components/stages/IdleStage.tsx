@@ -9,6 +9,7 @@ import { SentencePrompt } from "@/components/SentencePrompt";
 import { CustomSentenceModal } from "@/components/CustomSentenceModal";
 import { SentenceLibraryDropdown } from "@/components/SentenceLibraryDropdown";
 import { useSession } from "@/store/session";
+import { BrushRing } from "@/components/Brush";
 import { ease } from "@/motion/presets";
 import type { DemoSentence } from "@/lib/demoData";
 
@@ -53,9 +54,9 @@ export function IdleStage({ onStartRecording, onStartReference, micError }: Prop
   };
 
   return (
-    <div className="container py-8 sm:py-12 md:py-14 grid place-items-center">
-      <div className="w-full max-w-3xl">
-        <div className="flex justify-end mb-4">
+    <div className="container py-6 sm:py-8 grid place-items-center grid-cols-[minmax(0,1fr)]">
+      <div className="w-full">
+        <div className="flex justify-end mb-4 sm:-mb-7">
           <SentenceLibraryDropdown
             onSelect={handleCustomSelect}
             onNew={() => setCustomModalOpen(true)}
@@ -63,25 +64,9 @@ export function IdleStage({ onStartRecording, onStartReference, micError }: Prop
         </div>
         <SentencePrompt />
 
-        <div className="mt-10 sm:mt-14 md:mt-16 flex flex-col items-center gap-6">
-          <div className="relative">
-            {/* v02 §5.6 mesh motif — corner accents framing the mic. */}
-            <div
-              className="absolute -top-6 -left-6 w-10 h-10 mesh-corner pointer-events-none"
-              aria-hidden
-            />
-            <div
-              className="absolute -top-6 -right-6 w-10 h-10 mesh-corner pointer-events-none"
-              aria-hidden
-            />
-            <div
-              className="absolute -bottom-6 -left-6 w-10 h-10 mesh-corner pointer-events-none"
-              aria-hidden
-            />
-            <div
-              className="absolute -bottom-6 -right-6 w-10 h-10 mesh-corner pointer-events-none"
-              aria-hidden
-            />
+        <div className="mt-9 sm:mt-10 flex flex-col items-center gap-4">
+          <div className="relative m-7 md:m-8">
+            <BrushRing ready={micEnabled} className="absolute -inset-7 md:-inset-8" />
             {/* v02 §6.2 mic spec:
                  - 120px diameter circle
                  - bg --fg-primary (near black)
@@ -137,11 +122,11 @@ export function IdleStage({ onStartRecording, onStartReference, micError }: Prop
 
           <div className="text-center max-w-xs sm:max-w-none">
             {micEnabled ? (
-              <div className="font-data text-[11px] uppercase tracking-[0.22em] text-fg/40 leading-relaxed">
+              <div className="font-data text-[11px] uppercase tracking-[0.22em] text-fg/60 leading-relaxed">
                 {/* Full clause on tablets+; mobile drops the
                     "hold to record" middle clause so the line keeps
                     the keyboard hint legible at 288px width. */}
-                Press <kbd className="px-1.5 py-0.5 border border-line text-fg/60 font-data text-[10px]">SPACE</kbd> to speak
+                Press <kbd className="px-1.5 py-0.5 border border-line text-fg/60 font-data text-[11px]">SPACE</kbd> to speak
                 <span className="hidden sm:inline"> · hold to record</span>
                 <span> · auto-stops at 8s</span>
               </div>
@@ -167,7 +152,7 @@ export function IdleStage({ onStartRecording, onStartReference, micError }: Prop
           )}
         </div>
 
-        <div className="mt-14">
+        <div className="mt-14 max-w-4xl mx-auto">
           <div className="hairline mb-6" />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <ReferenceCard
@@ -233,7 +218,7 @@ function ReferenceCard({ ok, hasClone, usingDemoVoice, cloneFailed, onStart }: R
   return (
     <div className="clinical-card clinical-card-interactive p-5">
       <div className="flex items-center justify-between mb-3">
-        <span className="font-data text-[10px] uppercase tracking-[0.2em] text-fg/40">Step 0 · Reference</span>
+        <span className="font-data text-[11px] uppercase tracking-[0.2em] text-fg/60">Step 0 · Reference</span>
         <Badge variant={badgeVariant}>{badgeLabel}</Badge>
       </div>
       <div className="font-stamp text-2xl leading-tight mb-2">{heading}</div>
@@ -249,16 +234,16 @@ function BeliefCard() {
   return (
     <div className="clinical-card clinical-card-interactive p-5">
       <div className="flex items-center justify-between mb-3">
-        <span className="font-data text-[10px] uppercase tracking-[0.2em] text-fg/40">How it works</span>
-        <span className="text-fg/30 inline-flex items-center gap-1">
-          <AlertCircle className="h-3 w-3" /> <span className="font-data text-[10px] uppercase tracking-[0.18em]">4 steps</span>
+        <span className="font-data text-[11px] uppercase tracking-[0.2em] text-fg/60">How it works</span>
+        <span className="text-fg/60 inline-flex items-center gap-1">
+          <AlertCircle className="h-3 w-3" /> <span className="font-data text-[11px] uppercase tracking-[0.18em]">4 steps</span>
         </span>
       </div>
       <ol className="space-y-2 text-sm font-data text-fg/60 leading-relaxed">
-        <li className="flex gap-3"><span className="text-fg/30 w-5">01</span><span><span className="text-fg">Speak.</span> Read the Mandarin sentence into the mic.</span></li>
-        <li className="flex gap-3"><span className="text-fg/30 w-5">02</span><span><span className="text-fg">Diagnose.</span> See which syllable was heard differently.</span></li>
-        <li className="flex gap-3"><span className="text-fg/30 w-5">03</span><span><span className="text-fg">Golden voice.</span> The sentence in your cloned voice, with both pitch lines.</span></li>
-        <li className="flex gap-3"><span className="text-fg/30 w-5">04</span><span><span className="text-fg">Mirror.</span> Follow the model mouth on camera.</span></li>
+        <li className="flex gap-3"><span className="text-fg/60 w-5">01</span><span><span className="text-fg">Speak.</span> Read the Mandarin sentence into the mic.</span></li>
+        <li className="flex gap-3"><span className="text-fg/60 w-5">02</span><span><span className="text-fg">Diagnose.</span> See which syllable was heard differently.</span></li>
+        <li className="flex gap-3"><span className="text-fg/60 w-5">03</span><span><span className="text-fg">Golden voice.</span> The sentence in your cloned voice, with both pitch lines.</span></li>
+        <li className="flex gap-3"><span className="text-fg/60 w-5">04</span><span><span className="text-fg">Mirror.</span> Follow the model mouth on camera.</span></li>
       </ol>
     </div>
   );

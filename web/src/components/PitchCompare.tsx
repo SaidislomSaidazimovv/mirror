@@ -1,24 +1,7 @@
-import { useEffect, useState, type PointerEvent } from "react";
-import { contourFromUrl, type PitchPoint } from "@/lib/pitch";
-
-const W = 600;
-const H = 160;
-const RANGE = 12; // semitones above and below the speaker's median
-const YOU = "#3B5BA5";
-const MODEL = "#A8791F";
-
-const px = (p: PitchPoint) => p.x * W;
-const py = (p: PitchPoint) => H / 2 - (Math.max(-RANGE, Math.min(RANGE, p.st)) / RANGE) * (H / 2 - 8);
-
-/** Breaks the line wherever the voice stops, instead of bridging the gap. */
-function path(points: PitchPoint[]): string {
-  return points
-    .map((p, i) => {
-      const gap = i === 0 || p.x - points[i - 1].x > 0.04;
-      return `${gap ? "M" : "L"}${px(p).toFixed(1)} ${py(p).toFixed(1)}`;
-    })
-    .join(" ");
-}
+import { useMemo, useState, type PointerEvent } from "react";
+import { VoiceInk, useContour } from "@/components/VoiceInk";
+import { GOLD, INK } from "@/lib/ink";
+import type { PitchPoint } from "@/lib/pitch";
 
 function nearest(points: PitchPoint[], x: number): string {
   const p = points.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
@@ -26,28 +9,32 @@ function nearest(points: PitchPoint[], x: number): string {
   return `${p.st >= 0 ? "+" : "−"}${Math.abs(p.st).toFixed(1)} st`;
 }
 
-/** The learner's pitch line over the model's. No score: the two recordings
+/** The learner's stroke over the model's. No score: the two recordings
  *  are stretched to the same length, not aligned syllable by syllable. */
-export function PitchCompare({ attemptUrl, modelUrl }: { attemptUrl: string; modelUrl: string }) {
-  const [lines, setLines] = useState<{ you: PitchPoint[]; model: PitchPoint[] } | null>(null);
-  const [failed, setFailed] = useState(false);
+export function PitchCompare({
+  attemptUrl,
+  modelUrl,
+  playhead = null,
+}: {
+  attemptUrl: string;
+  modelUrl: string;
+  /** While the model voice plays, its stroke is painted up to here. */
+  playhead?: number | null;
+}) {
+  const you = useContour(attemptUrl);
+  const model = useContour(modelUrl);
   const [hover, setHover] = useState<number | null>(null);
+  const strokes = useMemo(
+    () => [
+      { points: model ?? [], color: GOLD, weight: 1.3, until: playhead ?? 1 },
+      { points: you ?? [], weight: 0.6 },
+    ],
+    [you, model, playhead]
+  );
 
-  useEffect(() => {
-    let live = true;
-    setLines(null);
-    setFailed(false);
-    Promise.all([contourFromUrl(attemptUrl), contourFromUrl(modelUrl)])
-      .then(([you, model]) => live && setLines({ you, model }))
-      .catch(() => live && setFailed(true));
-    return () => {
-      live = false;
-    };
-  }, [attemptUrl, modelUrl]);
-
-  if (!lines && !failed) return null;
-  const usable = lines && lines.you.length > 0 && lines.model.length > 0;
-  const onMove = (e: PointerEvent<SVGSVGElement>) => {
+  if (!you || !model) return null;
+  const usable = you.length > 0 && model.length > 0;
+  const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     setHover(Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)));
   };
@@ -57,13 +44,13 @@ export function PitchCompare({ attemptUrl, modelUrl }: { attemptUrl: string; mod
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h2 className="font-stamp text-lg">Your tones against the model</h2>
         <div className="flex gap-4 text-sm text-fg/70">
-          {([["You", YOU], ["Model", MODEL]] as const).map(([name, color]) => (
+          {([["You", INK], ["Model", GOLD]] as const).map(([name, color]) => (
             <span key={name} className="flex items-center gap-2">
-              <span className="w-4 h-0.5" style={{ background: color }} aria-hidden />
+              <span className="w-5 h-1.5 rounded-full" style={{ background: color }} aria-hidden />
               {name}
               {hover !== null && usable && (
                 <span className="font-mono tabular-nums">
-                  {nearest(name === "You" ? lines.you : lines.model, hover)}
+                  {nearest(name === "You" ? you : model, hover)}
                 </span>
               )}
             </span>
@@ -72,35 +59,15 @@ export function PitchCompare({ attemptUrl, modelUrl }: { attemptUrl: string; mod
       </div>
       {usable ? (
         <>
-          <svg
-            viewBox={`0 0 ${W} ${H}`}
-            preserveAspectRatio="none"
-            className="w-full h-40 touch-pan-y"
-            role="img"
-            aria-label="Pitch over time for your attempt and the model voice"
-            onPointerMove={onMove}
-            onPointerLeave={() => setHover(null)}
-          >
-            <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="currentColor" strokeOpacity="0.12" />
+          <div className="relative touch-pan-y" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+            <VoiceInk strokes={strokes} label="Pitch over time for your attempt and the model voice" className="h-56" />
             {hover !== null && (
-              <line x1={hover * W} x2={hover * W} y1="0" y2={H} stroke="currentColor" strokeOpacity="0.3" />
+              <span className="absolute inset-y-0 w-px bg-fg/40" style={{ left: `${hover * 100}%` }} aria-hidden />
             )}
-            {([[lines.model, MODEL], [lines.you, YOU]] as const).map(([points, color]) => (
-              <path
-                key={color}
-                d={path(points)}
-                fill="none"
-                stroke={color}
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
-          </svg>
+          </div>
           <p className="mt-3 text-sm text-fg/60">
-            Measured from both recordings, each relative to its own average pitch. Compare the
-            shapes: where one line rises and the other falls, that tone needs work.
+            Height is pitch, thickness is loudness, both measured from the recordings. Where the
+            gold stroke rises and yours falls, that tone needs work.
           </p>
         </>
       ) : (

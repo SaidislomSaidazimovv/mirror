@@ -88,7 +88,7 @@ export function MatchScore({ value, className }: Props) {
         }
         transition={{ duration: 0.18, ease: ease.out }}
         className={cn(
-          "font-mono text-hero tabular-nums transition-colors duration-300 ease-out",
+          "font-mono text-display tabular-nums transition-colors duration-300 ease-out",
           crossed90 ? "text-success" : "text-fg"
         )}
         style={
@@ -104,7 +104,7 @@ export function MatchScore({ value, className }: Props) {
       <div
         className={cn(
           "font-data text-micro uppercase tracking-[0.22em] mt-2 transition-colors duration-300 ease-out",
-          crossed90 ? "text-success" : "text-fg/40"
+          crossed90 ? "text-success" : "text-fg/60"
         )}
       >
         Movement match

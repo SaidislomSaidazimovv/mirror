@@ -77,6 +77,7 @@
   --font-display: "Switzer", system-ui, sans-serif;
   --font-sans:    "Switzer", system-ui, sans-serif;
   --font-mono:    "JetBrains Mono", "Söhne Mono", ui-monospace, monospace;
+  --font-brush:   "Ma Shan Zheng", "Kaiti SC", "STKaiti", "KaiTi", "Noto Sans SC", serif;
   --font-cjk:     "Noto Sans SC", "PingFang SC", ui-sans-serif;
 
   /* Custom tracking tokens per v02 §5.3:
@@ -152,6 +153,7 @@
      and exposed as utilities automatically by name. */
   --animate-slam-in: slam-in 280ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-scan-line: scan-line 1.6s linear infinite;
+  --animate-sweep: sweep 1.5s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
   --animate-hairline: hairline 400ms ease-out forwards;
 }
 
@@ -164,6 +166,11 @@
 @keyframes scan-line {
   0%   { transform: translateY(-100%); }
   100% { transform: translateY(100%); }
+}
+
+@keyframes sweep {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(0); }
 }
 
 @keyframes hairline {
@@ -312,6 +319,15 @@
     box-shadow:
       0 4px 12px rgba(10, 10, 10, 0.06),
       0 1px 3px rgba(10, 10, 10, 0.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

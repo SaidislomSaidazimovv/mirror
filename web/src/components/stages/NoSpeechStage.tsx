@@ -41,7 +41,7 @@ export function NoSpeechStage({ onRetry }: Props) {
         </p>
 
         {reason && (
-          <div className="mt-6 inline-block font-data text-[10px] uppercase tracking-[0.18em] text-fg/40 border border-line px-3 py-2">
+          <div className="mt-6 inline-block font-data text-[11px] uppercase tracking-[0.18em] text-fg/60 border border-line px-3 py-2">
             engine · {reason}
           </div>
         )}
@@ -55,7 +55,7 @@ export function NoSpeechStage({ onRetry }: Props) {
           </Button>
         </div>
 
-        <div className="mt-12 grid grid-cols-3 gap-3 font-data text-[10px] uppercase tracking-[0.18em] text-fg/40">
+        <div className="mt-12 grid grid-cols-3 gap-3 font-data text-[11px] uppercase tracking-[0.18em] text-fg/60">
           <Tip label="Volume" value="conversational" />
           <Tip label="Distance" value="~30 cm" />
           <Tip label="Language" value="Mandarin only" />
@@ -68,7 +68,7 @@ export function NoSpeechStage({ onRetry }: Props) {
 function Tip({ label, value }: { label: string; value: string }) {
   return (
     <div className="border border-line p-3">
-      <div className="text-fg/40">{label}</div>
+      <div className="text-fg/60">{label}</div>
       <div className="text-fg/80 mt-1 normal-case tracking-normal">{value}</div>
     </div>
   );

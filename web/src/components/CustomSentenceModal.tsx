@@ -159,7 +159,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
                 type="button"
                 onClick={() => !loading && onClose()}
                 disabled={loading}
-                className="text-fg/40 hover:text-fg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                className="text-fg/60 hover:text-fg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 aria-label="Close"
               >
                 <X className="h-5 w-5" />
@@ -173,7 +173,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
                     label run ~280px, more than a 272px-content modal
                     can hold. */}
                 <div className="flex items-center gap-1 mb-3 border border-line bg-bg p-0.5 flex-wrap w-full sm:w-fit">
-                  <span className="font-data text-[10px] uppercase tracking-[0.18em] text-fg/40 px-3">
+                  <span className="font-data text-[11px] uppercase tracking-[0.18em] text-fg/60 px-3">
                     From
                   </span>
                   {SOURCE_OPTIONS.map((opt) => (
@@ -211,7 +211,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
                   className="w-full border border-line bg-bg rounded-md p-3 text-body font-sans text-fg focus:outline-none focus:border-fg/60 transition-colors resize-none disabled:opacity-50 disabled:cursor-not-allowed"
                 />
 
-                <div className="flex items-center justify-between font-data text-micro uppercase tracking-[0.22em] text-fg/40 mt-1">
+                <div className="flex items-center justify-between font-data text-micro uppercase tracking-[0.22em] text-fg/60 mt-1">
                   <span>{text.length}/{MAX_LENGTH}</span>
                   <span>
                     {sourceL1.charAt(0).toUpperCase() + sourceL1.slice(1)} →
@@ -257,7 +257,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
                 </div>
 
                 {loading && (
-                  <p className="font-data text-micro uppercase tracking-[0.22em] text-fg/40 mt-3 text-center">
+                  <p className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mt-3 text-center">
                     GPT-4o-mini · 4-10s typical
                   </p>
                 )}
@@ -266,7 +266,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
 
             {preview && (
               <>
-                <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40 mb-2">
+                <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mb-2">
                   Your sentence
                 </div>
                 <div className="text-fg/60 font-sans text-base mb-5 italic">
@@ -274,7 +274,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
                 </div>
 
                 <div className="border-t border-line pt-5">
-                  <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40 mb-2">
+                  <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mb-2">
                     Mandarin
                   </div>
                   <div className="font-cjk text-3xl sm:text-4xl md:text-5xl text-fg leading-tight wrap-break-word">

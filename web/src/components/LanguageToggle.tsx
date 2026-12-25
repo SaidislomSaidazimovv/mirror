@@ -15,7 +15,7 @@ export function LanguageToggle() {
 
   return (
     <div className="inline-flex items-center border border-line bg-bg p-0.5">
-      <span className="font-data text-[10px] uppercase tracking-[0.18em] text-fg/40 px-3">
+      <span className="font-data text-[11px] uppercase tracking-[0.18em] text-fg/60 px-3">
         Your L1
       </span>
       {(Object.keys(L1_LABELS) as Array<keyof typeof L1_LABELS>).map((code) => {

@@ -71,9 +71,9 @@ export function StepIndicator({ dimmed = false }: Props) {
             <div
               className={cn(
                 "flex items-center gap-1.5 transition-colors duration-200 ease-out",
-                isCurrent && "text-fg",
+                isCurrent && "text-fg font-bold",
                 isPast && "text-fg/60",
-                isFuture && "text-fg/30"
+                isFuture && "text-fg/60"
               )}
             >
               <span className="tabular-nums">{step.num}</span>

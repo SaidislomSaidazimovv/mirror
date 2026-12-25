@@ -138,7 +138,7 @@ export function ReferenceStage({
               STEP 0 · REFERENCE CAPTURE · {l1.toUpperCase()}
             </span>
           </Badge>
-          <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40">
+          <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
             ≤ {maxSeconds}s
           </div>
         </motion.div>
@@ -151,7 +151,7 @@ export function ReferenceStage({
           <div className="font-stamp text-2xl text-fg/60 tracking-tight">
             Read this in your own language.
           </div>
-          <div className="font-data text-micro text-fg/40 uppercase tracking-[0.22em] mt-3">
+          <div className="font-data text-micro text-fg/60 uppercase tracking-[0.22em] mt-3">
             Only this recording is used to clone your voice.
           </div>
         </motion.div>
@@ -166,7 +166,7 @@ export function ReferenceStage({
             "p-5 sm:p-8 md:p-12"
           )}
         >
-          <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40 mb-4">
+          <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mb-4">
             Reference script · {l1}
           </div>
           {/* v02 §5.3 text-body-lg (20px / 1.5) — PP Neue Montreal /
@@ -181,7 +181,7 @@ export function ReferenceStage({
             transition={{ duration: 0.3, ease: ease.out }}
             className="clinical-card p-6 mb-8"
           >
-            <div className="flex items-center justify-between mb-3 font-data text-micro uppercase tracking-[0.22em] text-fg/40">
+            <div className="flex items-center justify-between mb-3 font-data text-micro uppercase tracking-[0.22em] text-fg/60">
               <span>Live input</span>
               <span className="text-signal">REC · {formatSeconds(elapsed)}</span>
             </div>
@@ -216,7 +216,7 @@ export function ReferenceStage({
                   ElevenLabs IVC · {cloneElapsed.toFixed(1)}s · usually 8-15s
                 </div>
               </div>
-              <div className="font-data text-micro text-fg/40 leading-relaxed max-w-md text-center">
+              <div className="font-data text-micro text-fg/60 leading-relaxed max-w-md text-center">
                 This happens once per session.
               </div>
             </div>
@@ -257,7 +257,7 @@ export function ReferenceStage({
               >
                 <Mic className="h-7 w-7" strokeWidth={1.5} />
               </motion.button>
-              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40">
+              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
                 {consent ? `Tap to record — auto-stops at ${maxSeconds}s` : "Tick the box to record"}
               </div>
               <MicError message={micError} />
@@ -278,7 +278,7 @@ export function ReferenceStage({
             variants={itemVariants}
             className="mt-14 pt-6 border-t border-line/60 text-center"
           >
-            <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/40 mb-2">
+            <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mb-2">
               Short on time?
             </div>
             <button
@@ -288,7 +288,7 @@ export function ReferenceStage({
             >
               Skip and use a stock voice
             </button>
-            <div className="font-data text-micro text-fg/40 mt-2 leading-relaxed max-w-md mx-auto">
+            <div className="font-data text-micro text-fg/60 mt-2 leading-relaxed max-w-md mx-auto">
               The model sentence will be read by someone else. You can
               record your own voice any time.
             </div>

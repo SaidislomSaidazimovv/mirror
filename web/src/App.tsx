@@ -560,7 +560,7 @@ export default function App() {
         ) : session.stage === "recording" ? (
           <StageView stageKey="recording" variant="scan">
             <RecordingStage
-              liveSamples={mainRec.liveSamples}
+              liveVoice={mainRec.liveVoice}
               elapsed={mainRec.elapsed}
               maxSeconds={MAIN_MAX_SECONDS}
               onStop={onStopRecording}
@@ -619,12 +619,12 @@ function ErrorView({ message, onReset }: { message: string; onReset: () => void 
 function Footer() {
   return (
     <footer className="border-t border-line/60">
-      <div className="container flex flex-col md:flex-row md:items-center md:justify-between gap-1 md:gap-6 py-3 font-data text-micro uppercase tracking-[0.22em] text-fg/30">
+      <div className="container flex flex-col md:flex-row md:items-center md:justify-between gap-1 md:gap-6 py-3 font-data text-micro uppercase tracking-[0.22em] text-fg/60">
         <span>Mirror · v1</span>
         {/* The product's whole identity is this line; we surface it in
             the footer at micro size so it lives in the build without
             crowding the hero stages. */}
-        <span className="md:text-center italic normal-case tracking-tight text-fg/40">
+        <span className="md:text-center italic normal-case tracking-tight text-fg/60">
           The first voice system where you compete against your own
           fluent self.
         </span>

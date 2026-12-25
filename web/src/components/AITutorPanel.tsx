@@ -61,7 +61,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 mb-4">
           <div className="flex items-center gap-2">
             <Sparkles className="h-3.5 w-3.5 text-fg/60 shrink-0" strokeWidth={1.5} />
-            <span className="font-data text-micro uppercase tracking-[0.22em] text-fg/40">
+            <span className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
               AI Tutor · {providerLabel}
             </span>
           </div>
@@ -80,7 +80,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
                   "font-data text-micro uppercase tracking-[0.2em] h-9 md:h-7 px-3 md:px-2.5 border transition-colors duration-150 ease-out",
                   language === opt.code
                     ? "border-fg text-fg"
-                    : "border-line text-fg/40 hover:text-fg/70 hover:border-fg/30"
+                    : "border-line text-fg/60 hover:text-fg/70 hover:border-fg/30"
                 )}
               >
                 {opt.label}
@@ -94,7 +94,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
           // the typical wait is 2-5s, which is short enough that a
           // labelled spinner reads as deliberate analysis rather
           // than a frozen panel.
-          <div className="flex items-center gap-3 text-fg/40 font-data text-sm py-2">
+          <div className="flex items-center gap-3 text-fg/60 font-data text-sm py-2">
             <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
             <span className="uppercase tracking-[0.18em] text-meta">
               Analyzing with GPT-4o-mini…
@@ -113,7 +113,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
               <p className="font-sans text-sm text-fg/70 leading-relaxed">{tutor.tip}</p>
             </div>
 
-            <div className="mt-5 flex items-center justify-between font-data text-micro uppercase tracking-[0.2em] text-fg/30">
+            <div className="mt-5 flex items-center justify-between font-data text-micro uppercase tracking-[0.2em] text-fg/60">
               <span>
                 {tutor.source === "openai"
                   ? "OpenAI · Live"
@@ -125,7 +125,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
             </div>
           </>
         ) : (
-          <div className="font-data text-sm text-fg/40 py-2">
+          <div className="font-data text-sm text-fg/60 py-2">
             No explanation available yet.
           </div>
         )}

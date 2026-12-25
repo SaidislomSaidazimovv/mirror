@@ -25,7 +25,9 @@ OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini").strip()
 OPENAI_ENDPOINT = "https://api.openai.com/v1/chat/completions"
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.6-flash").strip()
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "").strip()
+if not GEMINI_MODEL or GEMINI_MODEL.startswith("gemini-2.0"):  # 2.0 was shut down
+    GEMINI_MODEL = "gemini-3.6-flash"
 GEMINI_ENDPOINT = (
     f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
 )
@@ -47,7 +49,8 @@ MAX_FIELD_CHARS = {"transcript": 300, "target": 300, "pinyin": 1000, "phoneme": 
 # --- shared guard: keep byte-identical in every api/*.py (tests/test_api.py checks) ---
 # Duplicated on purpose: Vercel functions here stay self-contained (see asr.py).
 ALLOWED_ORIGINS = [
-    o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()
+    o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",")
+    if o.strip() not in ("", "*")  # "*" would switch this check off
 ]
 _RATE_WINDOW_SEC = 60
 _rate_hits: dict[str, list[float]] = {}
@@ -59,7 +62,7 @@ def _origin_allowed(h: BaseHTTPRequestHandler) -> bool:
     origin = h.headers.get("Origin") or ""
     if not origin:
         return False
-    if "*" in ALLOWED_ORIGINS or origin in ALLOWED_ORIGINS:
+    if origin in ALLOWED_ORIGINS:
         return True
     parsed = urlsplit(origin)
     host = h.headers.get("X-Forwarded-Host") or h.headers.get("Host") or ""
