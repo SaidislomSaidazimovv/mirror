@@ -278,6 +278,7 @@ test("a cloned voice is used and released with its token", async ({ page }) => {
   await expect.poll(() => calls.find((c) => c.path === "synth")?.body).toMatchObject({
     voiceId: "LiveVoice0000000",
     voiceToken: "TOKEN",
+    text: HERO,
   });
   await page.keyboard.press("Control+Shift+D");
   await expect.poll(() => calls.find((c) => c.path === "clone_delete")?.body).toMatchObject({

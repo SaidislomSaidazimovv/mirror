@@ -374,7 +374,9 @@ export default function App() {
       return;
     }
     try {
-      const res = await api.synthesize(voiceId, sentence.pinyin, session.clone?.voiceToken);
+      // Characters, not pinyin: given pinyin, the voice reads the letters and
+      // speech recognition does not recognise the result as Mandarin.
+      const res = await api.synthesize(voiceId, sentence.hanzi, session.clone?.voiceToken);
       if (attemptRef.current !== attempt) return;
       const audio = base64ToBlobUrl(res.audioBase64, "audio/mpeg");
       session.setGolden({ url: audio, source: res.source });
