@@ -258,7 +258,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
 
                 {loading && (
                   <p className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mt-3 text-center">
-                    GPT-4o-mini · 4-10s typical
+                    OpenAI · 4-10s typical
                   </p>
                 )}
               </>

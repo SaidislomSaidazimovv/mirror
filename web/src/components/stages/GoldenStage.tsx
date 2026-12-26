@@ -265,7 +265,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
 
   const providerLabel =
     golden?.source === "elevenlabs"
-      ? "ElevenLabs Flash v2.5"
+      ? "ElevenLabs"
       : golden?.source === "prerendered"
       ? "Pre-rendered fallback"
       : "Awaiting clip";
@@ -375,7 +375,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
                   {ownVoice ? "Synthesizing your voice…" : "Synthesizing the model voice…"}
                 </div>
                 <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/50 mt-1.5 tabular-nums">
-                  ElevenLabs Flash v2.5 · {synthElapsed.toFixed(1)}s
+                  ElevenLabs · {synthElapsed.toFixed(1)}s
                 </div>
               </div>
             </div>

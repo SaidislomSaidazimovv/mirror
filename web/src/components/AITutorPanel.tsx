@@ -37,7 +37,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
   };
 
   // Header label tracks the actual provider that produced the
-  // current explanation. Defaults to GPT-4o-mini — the primary path
+  // current explanation. Defaults to OpenAI — the primary path
   // in /api/explain.py — so the header doesn't lie during loading or
   // before the first response. Switches to Gemini's label only when
   // the OpenAI primary failed and the silent backup took over.
@@ -46,7 +46,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
       ? "Gemini Flash"
       : tutor?.source === "fallback"
         ? "Offline library"
-        : "GPT-4o-mini";
+        : "OpenAI";
 
   return (
     <div className="w-full max-w-2xl mx-auto mt-10">
@@ -56,7 +56,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
 
       <div className="clinical-card p-5 sm:p-6">
         {/* Header stacks on the narrowest viewports — the
-            "AI Tutor · GPT-4o-mini" label + 3 language pills don't
+            "AI Tutor · OpenAI" label + 3 language pills don't
             share a row at 288-320px container widths. */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 mb-4">
           <div className="flex items-center gap-2">
@@ -97,7 +97,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
           <div className="flex items-center gap-3 text-fg/60 font-data text-sm py-2">
             <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
             <span className="uppercase tracking-[0.18em] text-meta">
-              Analyzing with GPT-4o-mini…
+              Analyzing with OpenAI…
             </span>
           </div>
         ) : tutor ? (
