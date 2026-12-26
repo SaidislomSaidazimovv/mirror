@@ -61,7 +61,7 @@ export interface Dictionary {
     soundedLike: ByTone;
     listen: (char: string) => string;
     summary: (ok: number, of: number) => string;
-    unavailable: Record<"no_timing" | "mismatch" | "quiet" | "no_model", string>;
+    unavailable: Record<"mismatch" | "quiet" | "offline", string>;
   };
   tutor: Record<"guide" | "ai" | "library" | "languages" | "working" | "tryThis" | "live" | "offline" | "written" | "none" | "lang", string>;
   golden: Record<

@@ -66,10 +66,9 @@ export function ToneReportCard() {
                   type="button"
                   onClick={() =>
                     attempt &&
-                    golden &&
                     void playSlices([
                       { url: attempt.url, span: r.you },
-                      { url: golden.url, span: r.model },
+                      ...(golden && r.model ? [{ url: golden.url, span: r.model }] : []),
                     ]).catch(() => undefined)
                   }
                   aria-label={t.listen(r.syllable.char)}

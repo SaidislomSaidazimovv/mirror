@@ -1,18 +1,16 @@
-import model from "@/data/toneModel";
-import { align } from "@/lib/align";
-import { decodeMono, pitchTrack, type PitchPoint, type PitchTrack } from "@/lib/pitch";
+import { clarity, hear, VOICE } from "@/lib/hearing";
+import { lineUp, type Span } from "@/lib/lineUp";
+import { sounds, tones, type Nets } from "@/lib/nets";
+import type { PitchPoint } from "@/lib/pitch";
 import { toSyllables, type Syllable } from "@/lib/pronunciation";
-import { toneFeatures, type Span } from "@/lib/toneFeatures";
+import { unitsOf } from "@/lib/units";
 
 /**
- * Scores the tone of every syllable from pitch alone. The model voice comes
- * with the time of each character; the learner's recording is lined up with
- * it, cut into syllables, and each one goes through a small classifier.
- *
- * The classifier (data/toneModel.ts, built by tools/train-tones) learned from
- * native speakers in THCHS-30. For ten speakers it had never heard, a correct
- * tone was called wrong 3% of the time and a wrong one was called good 9% of
- * the time. In between it says it cannot tell.
+ * Scores the tone of every syllable from the sound itself. One small network
+ * finds where each syllable is, a second one hears its melody. Both learned
+ * from native speakers under noise, echo, distance and shouting; see
+ * tools/train-tones for how well they do on people they never heard. Where
+ * the sound does not settle it, the answer is "unsure".
  */
 export type Verdict = "good" | "unsure" | "off";
 
@@ -20,107 +18,74 @@ export interface ToneResult {
   syllable: Syllable;
   /** Null for neutral tones, which have no melody of their own to judge. */
   verdict: Verdict | null;
-  /** The tone it sounded most like, 0-4; null when it could not be measured. */
+  /** The tone it sounded most like, 0-4; null when it was not heard. */
   heard: number | null;
   /** Where the syllable lies in each recording, in seconds. */
   you: Span;
-  model: Span;
+  model: Span | null;
 }
 
-export type NoTones = "no_timing" | "mismatch" | "quiet" | "no_model";
+/** Offline: the networks themselves could not be fetched. */
+export type NoTones = "mismatch" | "quiet" | "offline";
 
 export interface ToneReport {
   results: ToneResult[];
-  /** Learner time for a model time, both in seconds. */
-  toYou: (modelSec: number) => number;
-  /** Length of both recordings, in seconds. */
-  seconds: { you: number; model: number };
+  /** The model recording's length and matching moments as [model, you] in
+   *  seconds; null when there is no model recording. */
+  model: { seconds: number; edges: Span[] } | null;
 }
-
-/** [character, start, end] as the voice service returns them. */
-export type CharTime = [string, number, number];
 
 const GOOD = 0.35;
-/** Below this the tone is called wrong. When the model voice does not show the
- *  tone clearly itself, the learner is only faulted for something far off. */
-const OFF = 0.08;
-const OFF_UNCLEAR = 0.02;
-const MODEL_CLEAR = 0.5;
-/** Same sentence, different speakers: under 5.6 in 99% of THCHS-30 pairs. */
-const MAX_COST = 5.7;
+/** Below this the tone is called wrong. */
+const OFF = 0.1;
+/** Seconds. A sentence that was not said to its end still gets all its
+ *  syllables lined up, the missing ones squeezed to the least there is. */
+const SQUEEZED = 0.065;
 
-/** Chance of each tone 0-4. */
-export function toneOdds(x: number[]): number[] {
-  const z = x.map((v, i) => (v - model.mean[i]) / model.scale[i]);
-  const layer = (w: number[][], bias: number[], input: number[]) =>
-    w.map((row, i) => row.reduce((s, v, k) => s + v * input[k], bias[i]));
-  const hidden = layer(model.hidden, model.hiddenBias, z).map((v) => Math.max(0, v));
-  const out = layer(model.out, model.outBias, hidden);
-  const top = Math.max(...out);
-  const e = out.map((v) => Math.exp(v - top));
-  const sum = e.reduce((a, b) => a + b, 0);
-  return e.map((v) => v / sum);
-}
-
-/** The voice service gives pauses to the character next to them. */
-function withoutSilence([start, end]: Span, { amp }: PitchTrack): Span {
-  const loud = (sec: number) => (amp[Math.round(sec * 100 - 2)] ?? 0) > 0.05;
-  let [a, b] = [start, end];
-  while (b - a > 0.08 && !loud(a)) a += 0.01;
-  while (b - a > 0.08 && !loud(b)) b -= 0.01;
-  return [a, b];
+/** Syllables of a known sentence in a recording. */
+export function locate(nets: Nets, sound: Float32Array, units: number[][]) {
+  const { mel, melody } = hear(sound);
+  if (mel.rows < units.length * 6 || clarity(melody) < VOICE) return null;
+  const spans = lineUp(sounds(nets, mel), units);
+  return spans && { spans, melody };
 }
 
 export function scoreTones(
+  nets: Nets,
   hanzi: string,
-  chars: CharTime[] | null | undefined,
-  modelSound: Float32Array,
   yourSound: Float32Array,
+  modelSound: Float32Array | null,
   /** False where the recogniser heard nothing: its slice is a neighbour's. */
   present: boolean[] = []
 ): ToneReport | NoTones {
   const syllables = toSyllables(hanzi);
-  let spans = (chars ?? [])
-    .filter(([c]) => /\p{Script=Han}/u.test(c))
-    .map(([, start, end]): Span => [start, end]);
-  if (spans.length === 0 || spans.length !== syllables.length || spans.some(([a, b]) => !(b > a))) return "no_timing";
+  const units = syllables.map(unitsOf);
+  if (!units.length || !units.every((u) => u !== null)) return "mismatch";
 
-  const yourTrack = pitchTrack(yourSound);
-  if (yourTrack.st.length === 0) return "quiet";
-  const line = align(modelSound, yourSound);
-  if (!line) return "quiet";
-  if (line.cost > MAX_COST) return "mismatch";
-
-  const modelTrack = pitchTrack(modelSound);
-  spans = spans.map((span) => withoutSilence(span, modelTrack));
-  const yourSpans = spans.map(([a, b]): Span => [line.map(a), line.map(b)]);
-  const tones = syllables.map((s) => s.spoken);
-  const results = syllables.map((syllable, i): ToneResult => {
-    const x = present[i] === false ? null : toneFeatures(yourTrack, yourSpans, i, tones);
-    const odds = x && toneOdds(x);
-    const own = toneFeatures(modelTrack, spans, i, tones);
-    const clear = own !== null && toneOdds(own)[tones[i]] > MODEL_CLEAR;
-    const p = odds?.[tones[i]] ?? 0;
-    return {
-      syllable,
-      heard: odds && odds.indexOf(Math.max(...odds)),
-      verdict: tones[i] === 0 ? null : !odds ? "unsure" : p >= GOOD ? "good" : p < (clear ? OFF : OFF_UNCLEAR) ? "off" : "unsure",
-      you: yourSpans[i],
-      model: spans[i],
-    };
-  });
-  return { results, toYou: line.map, seconds: { you: yourSound.length / 16_000, model: modelSound.length / 16_000 } };
-}
-
-export async function measureTones(
-  hanzi: string,
-  chars: CharTime[] | null | undefined,
-  modelUrl: string,
-  yourUrl: string,
-  present: boolean[]
-): Promise<ToneReport | NoTones> {
-  const [a, b] = await Promise.all([decodeMono(modelUrl), decodeMono(yourUrl)]);
-  return scoreTones(hanzi, chars, a, b, present);
+  const you = locate(nets, yourSound, units);
+  if (!you) return "quiet";
+  const model = modelSound && locate(nets, modelSound, units);
+  const odds = tones(nets, you.melody, you.spans);
+  let said = you.spans.length;
+  while (said && you.spans[said - 1][1] - you.spans[said - 1][0] < SQUEEZED) said--;
+  if (said && you.spans[said - 1][1] > yourSound.length / 16_000 - 0.03) said--; // cut in the middle
+  return {
+    results: syllables.map((syllable, i) => {
+      const p = odds[i][syllable.spoken];
+      const missing = present[i] === false || i >= said;
+      return {
+        syllable,
+        heard: missing ? null : odds[i].indexOf(Math.max(...odds[i])),
+        verdict: syllable.spoken === 0 ? null : missing ? "unsure" : p >= GOOD ? "good" : p < OFF ? "off" : "unsure",
+        you: you.spans[i],
+        model: model ? model.spans[i] : null,
+      };
+    }),
+    model: model && {
+      seconds: modelSound.length / 16_000,
+      edges: model.spans.flatMap(([a, b], i): Span[] => [[a, you.spans[i][0]], [b, you.spans[i][1]]]),
+    },
+  };
 }
 
 /** Judged syllables and how many of them were good. "Unsure" counts in neither. */
@@ -130,26 +95,23 @@ export function tally(results: ToneResult[]): { ok: number; of: number } {
 }
 
 /** The model's line on the full length of its clip. */
-export const onClip = (points: PitchPoint[], { seconds }: ToneReport): PitchPoint[] =>
-  points.map((p) => ({ ...p, x: p.t / seconds.model }));
+export const onClip = (points: PitchPoint[], { model }: ToneReport): PitchPoint[] =>
+  model ? points.map((p) => ({ ...p, x: p.t / model.seconds })) : points;
 
 /** One syllable cut out of a recording's line, 0..1 from its start to its end. */
-export const cutSyllable = (points: PitchPoint[], [from, to]: Span): PitchPoint[] =>
-  points.map((p) => ({ ...p, x: (p.t - from) / (to - from) })).filter((p) => p.x >= 0 && p.x <= 1);
+export const cutSyllable = (points: PitchPoint[], span: Span | null): PitchPoint[] =>
+  span ? points.map((p) => ({ ...p, x: (p.t - span[0]) / (span[1] - span[0]) })).filter((p) => p.x >= 0 && p.x <= 1) : [];
 
-/** The learner's line laid over the model's, syllable on syllable. */
-export function warpToModel(points: PitchPoint[], { toYou, seconds }: ToneReport): PitchPoint[] {
-  const STEP = 0.01;
-  const table = Array.from({ length: Math.ceil(seconds.model / STEP) + 1 }, (_, i) => toYou(i * STEP));
+/** The learner's line laid over the model's, syllable on syllable. What was
+ *  said before or after the sentence has no place there. */
+export function warpToModel(points: PitchPoint[], { model }: ToneReport): PitchPoint[] {
+  if (!model) return points;
+  const { edges, seconds } = model;
   let k = 0;
-  const out: PitchPoint[] = [];
-  for (const p of points) {
-    const at = p.t;
-    // What was said before or after the sentence has no place under it.
-    if (at < table[0] || at > table[table.length - 1]) continue;
-    while (k < table.length - 2 && table[k + 1] < at) k++;
-    const width = table[k + 1] - table[k];
-    out.push({ ...p, x: Math.min(1, ((k + (width > 0 ? (at - table[k]) / width : 0)) * STEP) / seconds.model) });
-  }
-  return out;
+  return points.flatMap((p) => {
+    while (k < edges.length - 2 && p.t > edges[k + 1][1]) k++;
+    const [[m0, y0], [m1, y1]] = [edges[k], edges[k + 1]];
+    if (p.t < y0 || p.t > y1) return [];
+    return [{ ...p, x: (y1 > y0 ? m0 + ((m1 - m0) * (p.t - y0)) / (y1 - y0) : m0) / seconds }];
+  });
 }

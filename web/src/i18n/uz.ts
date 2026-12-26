@@ -164,10 +164,9 @@ export const uz: Dictionary = {
     summary: (ok, of) => `${of} tondan ${ok} tasi to'g'ri chiqdi`,
     note: "Har bo'g'inning ohangi alohida o'lchangan. «Noaniq» xato degani emas, o'lchov ishonchli xulosa bera olmadi. Eshitish uchun iyeroglifni bosing.",
     unavailable: {
-      no_timing: "Namuna ovozda bo'g'inlar vaqti kelmadi, shuning uchun bu safar tonlarni alohida o'lchab bo'lmaydi.",
       mismatch: "Yozuvingiz gapdan ancha farq qiladi, bo'g'inlarni moslab bo'lmadi. Gapni boshidan oxirigacha bir marta o'qing.",
       quiet: "Yozuv juda past yoki juda qisqa, tonlarni o'lchab bo'lmadi.",
-      no_model: "Solishtirish uchun namuna ovoz yo'q, tonlar alohida o'lchanmadi.",
+      offline: "Ton tekshiruvi yuklanmadi. Internetni tekshirib, gapni yana o'qing.",
     },
   },
   tutor: {

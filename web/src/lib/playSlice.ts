@@ -1,4 +1,4 @@
-import type { Span } from "@/lib/toneFeatures";
+import type { Span } from "@/lib/lineUp";
 
 const decoded = new Map<string, Promise<AudioBuffer>>();
 let ctx: AudioContext | null = null;

@@ -1,3 +1,5 @@
+import { clarity, hear, HOP, MELODY, STEPS, VOICE } from "@/lib/hearing";
+
 /**
  * Pitch contour of a recording, measured from the audio itself. This is the
  * only place Mirror looks at tone directly: speech recognition guesses the
@@ -22,10 +24,13 @@ export interface VoiceSample {
 }
 
 const RATE = 16_000;
-const HOP = 160; // 10 ms
 const WINDOW = 640; // 40 ms
 const MIN_HZ = 75;
 const MAX_HZ = 500;
+/** Cost of starting or stopping the voice. */
+const SWITCH = 0.2;
+/** Steps (of half a semitone) a voice may move in 10 ms. */
+const REACH = 5;
 
 /** Takes the edge off everything above about 1 kHz. In an "i" those overtones
  *  are strong, and in a gliding voice they drift out of step between two
@@ -75,60 +80,69 @@ const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length
 
 /** One reading every 10 ms from the start of the recording. */
 export interface PitchTrack {
-  /** Semitones from the speaker's own median; null where there is no voice. */
+  /** Semitones from the speaker's median; null while no voice is heard. */
   st: (number | null)[];
   /** 0..1 against the loudest frame. */
   amp: number[];
 }
 
+/** The strongest unbroken line up the pitch ladder of lib/hearing.ts. Looking
+ *  at the whole recording at once finds a voice in noise where frame by frame
+ *  there is too little of it. */
 export function pitchTrack(samples: Float32Array): PitchTrack {
   const none: PitchTrack = { st: [], amp: [] };
-  const span = WINDOW + Math.ceil(RATE / MIN_HZ) + 2;
-  const frames: { hz: number; rms: number }[] = [];
-  const voice = soften(samples);
-  for (let s = 0; s + span < samples.length; s += HOP) {
-    let energy = 0;
-    for (let i = 0; i < WINDOW; i++) energy += samples[s + i] ** 2;
-    frames.push({ hz: 0, rms: Math.sqrt(energy / WINDOW) });
-  }
-  const peak = frames.reduce((m, f) => Math.max(m, f.rms), 0);
-  if (peak < 0.003) return none;
-  frames.forEach((f, i) => {
-    if (f.rms > peak * 0.08) f.hz = frameHz(voice, i * HOP);
-  });
+  const { melody } = hear(samples);
+  const n = melody.rows;
+  const rows = Array.from({ length: n }, (_, t) => melody.v.subarray(t * MELODY + 1, (t + 1) * MELODY));
+  const clear = clarity(melody);
+  if (clear < VOICE) return none;
 
-  // Breathy and creaky frames fail the strict test. Take them on a looser one
-  // only when they continue a line that the strict test already found.
-  const extend = (from: number, to: number, step: number) => {
-    for (let i = from; i !== to; i += step) {
-      const prev = frames[i - step]?.hz;
-      if (frames[i].hz || !prev || frames[i].rms <= peak * 0.08) continue;
-      const hz = frameHz(voice, i * HOP, 0.4);
-      if (hz && Math.abs(12 * Math.log2(hz / prev)) < 1.5) frames[i].hz = hz;
+  // Being on step s earns its strength less the entry fee; moving a step costs
+  // a little, starting or stopping the voice more. Step STEPS means silence.
+  const fee = Math.max(VOICE, clear * 0.4);
+  let best = new Float64Array(STEPS + 1);
+  const from = rows.map((row) => {
+    const next = new Float64Array(STEPS + 1);
+    const back = new Int16Array(STEPS + 1).fill(STEPS);
+    next[STEPS] = best[STEPS];
+    for (let s = 0; s < STEPS; s++) {
+      if (best[s] - SWITCH > next[STEPS]) {
+        next[STEPS] = best[s] - SWITCH;
+        back[STEPS] = s;
+      }
+      next[s] = best[STEPS] - SWITCH;
+      for (let k = Math.max(0, s - REACH); k <= Math.min(STEPS - 1, s + REACH); k++) {
+        const v = best[k] - 0.03 * Math.abs(k - s);
+        if (v > next[s]) {
+          next[s] = v;
+          back[s] = k;
+        }
+      }
+      next[s] += row[s] - fee;
     }
-  };
-  extend(1, frames.length, 1);
-  extend(frames.length - 2, -1, -1);
-
-  // Drop isolated frames and octave jumps: they are tracking errors.
-  const voiced = frames.map((f) => f.hz).filter((hz) => hz > 0);
+    best = next;
+    return back;
+  });
+  const step = new Array<number | null>(n).fill(null);
+  for (let t = n - 1, s = best.indexOf(Math.max(...best)); t >= 0; t--) {
+    if (s < STEPS) {
+      // Between two steps the peak leans towards the stronger neighbour.
+      const [a, b, c] = [rows[t][s - 1] ?? 0, rows[t][s], rows[t][s + 1] ?? 0];
+      const bend = a - 2 * b + c;
+      step[t] = s + (bend < 0 ? Math.max(-0.5, Math.min(0.5, (a - c) / (2 * bend))) : 0);
+    }
+    s = from[t][s];
+  }
+  const voiced = step.filter((v) => v !== null);
   if (voiced.length < 15) return none;
   const mid = median(voiced);
-  const st = frames.map((f, i) => {
-    const near = frames.slice(Math.max(0, i - 2), i + 3).map((n) => n.hz).filter((hz) => hz > 0);
-    if (!f.hz || near.length < 3) return null;
-    const value = 12 * Math.log2(median(near) / mid);
-    return Math.abs(value) > 14 ? null : value;
+
+  const rms = rows.map((_, t) => {
+    const part = samples.subarray(Math.max(0, t * HOP - WINDOW / 2), t * HOP + WINDOW / 2);
+    return Math.sqrt(part.reduce((e, v) => e + v * v, 0) / WINDOW);
   });
-  // A voice cannot leap 5 semitones in 10 ms: what is left as a stub of under
-  // 50 ms on its own is the tracker slipping an octave, not the speaker.
-  for (let i = 0; i < st.length; ) {
-    let end = i + 1;
-    while (end < st.length && st[i] !== null && st[end] !== null && Math.abs(st[end]! - st[end - 1]!) <= 5) end++;
-    if (st[i] !== null && end - i < 5) st.fill(null, i, end);
-    i = end;
-  }
-  return { st, amp: frames.map((f) => Math.min(1, f.rms / peak)) };
+  const peak = rms.reduce((a, b) => Math.max(a, b), 1e-9);
+  return { st: step.map((v) => (v === null ? null : (v - mid) / 2)), amp: rms.map((v) => v / peak) };
 }
 
 export function pitchContour(samples: Float32Array): PitchPoint[] {
@@ -136,7 +150,7 @@ export function pitchContour(samples: Float32Array): PitchPoint[] {
   const first = st.findIndex((v) => v !== null);
   const last = st.length - 1 - [...st].reverse().findIndex((v) => v !== null);
   if (first < 0 || last <= first) return [];
-  return st.flatMap((v, i) => (v === null ? [] : [{ t: i / 100 + 0.025, x: (i - first) / (last - first), st: v, amp: amp[i] }]));
+  return st.flatMap((v, i) => (v === null ? [] : [{ t: i / 100, x: (i - first) / (last - first), st: v, amp: amp[i] }]));
 }
 
 /** Consecutive points, split where the voice stops or the pitch leaps. */

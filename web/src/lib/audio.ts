@@ -100,6 +100,9 @@ export async function startPipeline(): Promise<AudioPipeline> {
 export async function stopPipeline(pipeline: AudioPipeline): Promise<Recording> {
   const { stream, context, recorder } = pipeline;
 
+  // People let go on the last syllable; its end is still on the way.
+  if (recorder.state === "recording") await new Promise((r) => setTimeout(r, 250));
+
   // 1. Gather chunks from the recorder, then resolve once it has stopped.
   const chunks: Blob[] = [];
   const dataPromise = new Promise<void>((resolve) => {
@@ -201,6 +204,10 @@ export async function toWav(blob: Blob): Promise<Blob> {
   view.setUint16(34, 16, true);
   text(36, "data");
   view.setUint32(40, samples.length * 2, true);
-  samples.forEach((v, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 0x7fff, true));
+  // A quiet or distant voice is raised to full level, so that it is not lost
+  // in 16 bits. Near silence stays silent.
+  const peak = samples.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  const gain = peak > 0.002 ? 0.9 / peak : 1;
+  samples.forEach((v, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v * gain)) * 0x7fff, true));
   return new Blob([view], { type: "audio/wav" });
 }
