@@ -10,6 +10,7 @@ import { useActiveSentence } from "@/lib/activeSentence";
 import { useLipTracker } from "@/hooks/useLipTracker";
 import { buildVisemeTrack, jawOpenAt, trackDuration } from "@/lib/pinyinToVisemes";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n";
 
 // Avatar3DViseme pulls in three.js (~200KB gzipped). Lazy-load so the
 // other stages don't pay the bundle cost. If the chunk fails to load
@@ -56,6 +57,7 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
+  const t = useT();
   const [status, setStatus] = useState<"loading" | "ready" | "denied" | "matched">("loading");
   // v02 §6.7 lock beat — single 180ms flash when match crosses 95%.
   const [lockBeat, setLockBeat] = useState(false);
@@ -278,13 +280,13 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
   return (
     <div className="container py-6 sm:py-8">
       <div className="max-w-5xl mx-auto">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between gap-3 mb-4">
           <Badge variant="gold">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-gold animate-pulse" />
-            LIP MIRROR · FACE LANDMARKER
+            {t.mirror.badge}
           </Badge>
           <Button variant="ghost" size="sm" onClick={onSkip}>
-            <X className="h-4 w-4" /> {standalone ? "Close camera" : "Skip mirror"}
+            <X className="h-4 w-4" /> {standalone ? t.mirror.close : t.mirror.skip}
           </Button>
         </div>
 
@@ -322,7 +324,7 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
               )}
             </div>
             <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-              {has3D ? "Model mouth · follow it" : "Model mouth"}
+              {has3D ? t.mirror.modelFollow : t.mirror.model}
             </div>
           </div>
 
@@ -338,7 +340,7 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
               {status === "loading" && (
                 <div className="absolute inset-0 grid place-items-center font-data text-micro uppercase tracking-[0.22em] text-fg/60 z-10">
                   <span className="flex items-center gap-2">
-                    <Camera className="h-4 w-4" /> Requesting webcam…
+                    <Camera className="h-4 w-4" /> {t.mirror.requesting}
                   </span>
                 </div>
               )}
@@ -353,10 +355,10 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
                     <Loader2 className="h-4 w-4 text-fg animate-spin" strokeWidth={1.5} />
                     <div>
                       <div className="font-stamp text-sm leading-tight">
-                        Loading face tracker
+                        {t.mirror.loading}
                       </div>
                       <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/50 mt-0.5">
-                        MediaPipe · 468 landmarks
+                        {t.mirror.landmarks}
                       </div>
                     </div>
                   </div>
@@ -365,12 +367,12 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
               {status === "denied" && (
                 <div className="absolute inset-0 grid place-items-center p-6 text-center z-10">
                   <div>
-                    <div className="font-stamp text-xl mb-2">Webcam denied</div>
+                    <div className="font-stamp text-xl mb-2">{t.mirror.denied}</div>
                     <p className="font-data text-xs text-fg/50 mb-4 uppercase tracking-[0.18em]">
-                      Mirror step needs camera access.
+                      {t.mirror.deniedBody}
                     </p>
                     <Button variant="outline" size="sm" onClick={onSkip}>
-                      Continue without mirror
+                      {t.mirror.without}
                     </Button>
                   </div>
                 </div>
@@ -391,7 +393,7 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
               {tracker.error && (
                 <div className="absolute top-3 left-3 right-3 z-20">
                   <Badge variant="signal">
-                    <X className="h-3 w-3" /> Tracker offline: {tracker.error}
+                    <X className="h-3 w-3" /> {t.mirror.offline}
                   </Badge>
                 </div>
               )}
@@ -403,7 +405,7 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
               </div>
             </div>
             <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-              Your face · live camera
+              {t.mirror.you}
             </div>
           </div>
         </div>
@@ -420,7 +422,7 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
             </>
           ) : (
             <p className="text-sm text-fg/60">
-              This device cannot show the 3D model, so there is no movement score.
+              {t.mirror.no3d}
             </p>
           )}
         </div>
@@ -430,22 +432,22 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
           <div className="clinical-card p-4 flex items-center gap-6">
             <div className="flex-1">
               <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-                Sentence
+                {t.mirror.sentence}
               </div>
               <div className="font-cjk text-xl mt-1">{sentence?.hanzi}</div>
               <div className="font-data text-xs text-fg/50 mt-0.5">{sentence?.pinyin}</div>
             </div>
             <div className="hidden md:block">
               <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-                Camera
+                {t.mirror.camera}
               </div>
               <div className="font-stamp text-lg leading-tight mt-1">
-                {tracker.frame ? "Face found" : tracker.ready ? "No face yet" : tracker.error ? "Tracker offline" : "Initializing…"}
+                {tracker.frame ? t.mirror.found : tracker.ready ? t.mirror.notFound : tracker.error ? t.mirror.offline : t.mirror.initializing}
               </div>
             </div>
             <div className="hidden md:block">
               <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-                Openness
+                {t.mirror.openness}
               </div>
               <div className="font-mono text-lg tabular-nums mt-1">
                 {tracker.frame ? tracker.frame.openness.toFixed(3) : "—"}
@@ -461,11 +463,11 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
             {status === "matched" ? (
               <>
                 <CheckCircle2 className="h-4 w-4" />
-                Matched · continue
+                {t.mirror.matched}
               </>
             ) : (
               <>
-                Lock in match <ArrowRight className="h-4 w-4" />
+                {t.mirror.lock} <ArrowRight className="h-4 w-4" />
               </>
             )}
           </Button>

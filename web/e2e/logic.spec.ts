@@ -1,10 +1,16 @@
+import { DEMO_SENTENCES } from "../src/lib/demoData";
+import { nextSentence, weakestTone } from "../src/lib/progress";
+import { cutSyllable, onClip, scoreTones, warpToModel, type CharTime } from "../src/lib/toneScore";
+import { SENTENCES } from "../src/data/sentences";
+import { DICTIONARIES } from "../src/i18n";
+import { RIGHT, say } from "./voice";
 import { getInstantTutor } from "../src/lib/tutorFallback";
 import { sentenceCells } from "../src/lib/tones";
 import { expect, test } from "@playwright/test";
 import { movementMatch } from "../src/lib/movementMatch";
 import { buildVisemeTrack, jawOpenAt } from "../src/lib/pinyinToVisemes";
 import { pitchContour } from "../src/lib/pitch";
-import { comparePronunciation, mismatchPhoneme } from "../src/lib/pronunciation";
+import { comparePronunciation, mismatchPhoneme, toSyllables } from "../src/lib/pronunciation";
 
 const HERO = "我喜欢学中文";
 
@@ -93,5 +99,96 @@ test("every tone has its own written advice in every language", () => {
     const said = tones.map((t) => getInstantTutor(t, language));
     expect(new Set(said.map((s) => s.explanation)).size).toBe(tones.length);
     expect(said.every((s) => s.source === "guide")).toBe(true);
+  }
+});
+
+test("a wrong tone is found, a right one is left alone", () => {
+  const text = "天来我去";
+  const model = say(RIGHT);
+  const chars = [...text].map((c, i): CharTime => [c, ...model.spans[i]]);
+  const judge = (pitches: [number, number][], seconds?: number) => {
+    const r = scoreTones(text, chars, model.sound, say(pitches, seconds).sound);
+    return typeof r === "string" ? r : r.results.map((x) => `${x.verdict}${x.heard}`);
+  };
+  expect(judge(RIGHT)).toEqual(["good1", "good2", "good3", "good4"]);
+  // A lower voice speaking more slowly says the same tones.
+  expect(judge(RIGHT.map(([a, b]) => [a * 0.6, b * 0.6]), 0.4)).toEqual(["good1", "good2", "good3", "good4"]);
+  expect(judge([RIGHT[0], RIGHT[1], RIGHT[2], [150, 235]])).toEqual(["good1", "good2", "good3", "off2"]);
+  expect(judge([RIGHT[0], RIGHT[1], [245, 245], RIGHT[3]])).toEqual(["good1", "good2", "off1", "good4"]);
+
+  // The line drawn for a judged syllable is the sound that was judged.
+  const slow = say(RIGHT, 0.4);
+  const report = scoreTones(text, chars, model.sound, slow.sound);
+  if (typeof report === "string") throw new Error(report);
+  const line = pitchContour(slow.sound);
+  report.results.forEach((r, i) => {
+    expect(Math.abs(r.you[0] - slow.spans[i][0])).toBeLessThan(0.06);
+    expect(cutSyllable(line, r.you).length).toBeGreaterThan(20);
+  });
+  const over = warpToModel(line, report);
+  const ink = onClip(pitchContour(model.sound), report);
+  expect(Math.abs(over[0].x - ink[0].x)).toBeLessThan(0.05);
+  expect(Math.abs(over[over.length - 1].x - ink[ink.length - 1].x)).toBeLessThan(0.05);
+
+  // The service may count the silence around the sentence as part of a character.
+  const wide = chars.map(([c, a, b], i): CharTime => [c, i ? a : 0, i < 3 ? b : b + 0.25]);
+  const padded = scoreTones(text, wide, model.sound, model.sound);
+  expect(typeof padded !== "string" && padded.results.map((r) => r.verdict)).toEqual(["good", "good", "good", "good"]);
+
+  const none = new Float32Array(16_000);
+  expect(scoreTones(text, chars, model.sound, none)).toBe("quiet");
+  expect(scoreTones(text, null, model.sound, model.sound)).toBe("no_timing");
+  expect(scoreTones(text, chars.slice(1), model.sound, model.sound)).toBe("no_timing");
+  // A syllable the recogniser did not hear is not judged by its neighbour.
+  const missing = scoreTones(text, chars, model.sound, model.sound, [true, true, true, false]);
+  expect(typeof missing !== "string" && missing.results[3].verdict).toBe("unsure");
+});
+
+test("every built-in sentence can be shown and scored", () => {
+  expect(new Set(SENTENCES.map((s) => s[2])).size).toBe(48);
+  for (const s of DEMO_SENTENCES) {
+    const syllables = toSyllables(s.hanzi);
+    expect(syllables.length, s.hanzi).toBe([...s.hanzi].filter((c) => /\p{Script=Han}/u.test(c)).length);
+    expect(syllables.every((x) => x.pinyin && x.tone >= 0 && x.tone <= 4), s.hanzi).toBe(true);
+    expect(syllables.length, s.hanzi).toBeLessThanOrEqual(12);
+  }
+});
+
+test("practice goes to the weak tone and does not repeat itself", () => {
+  const tones = { 1: [1, 1, 1, 1, 1], 2: [0, 0, 1, 0, 0], 3: [1, 1, 1, 1], 4: [0, 0] };
+  expect(weakestTone(tones)).toBe(2);
+  expect(weakestTone({ 1: [], 2: [0, 0, 0], 3: [1, 1, 1, 1, 1], 4: [] })).toBeNull(); // too little to say
+  const share = (hanzi: string) => {
+    const t = toSyllables(hanzi).map((s) => s.spoken);
+    return t.filter((x) => x === 2).length / t.length;
+  };
+  const here = DEMO_SENTENCES[0].id;
+  const first = nextSentence(DEMO_SENTENCES, { tones, sentences: {} }, here, 2);
+  const average = DEMO_SENTENCES.reduce((a, s) => a + share(s.hanzi), 0) / DEMO_SENTENCES.length;
+  expect(share(first.hanzi)).toBeGreaterThan(average * 1.5);
+  const second = nextSentence(DEMO_SENTENCES, { tones, sentences: { [first.hanzi]: { ok: 1, of: 2, at: 1 } } }, here, 2);
+  expect(second.id).not.toBe(first.id);
+  // Nothing known yet: simply the next one, and round to the start.
+  const empty = { tones: { 1: [], 2: [], 3: [], 4: [] }, sentences: {} };
+  expect(nextSentence(DEMO_SENTENCES, empty, here).id).toBe(DEMO_SENTENCES[1].id);
+  expect(nextSentence(DEMO_SENTENCES, empty, DEMO_SENTENCES[47].id).id).toBe(here);
+});
+
+test("no interface text is empty or left in English", () => {
+  const flat = (v: unknown, path = ""): [string, string][] =>
+    typeof v === "string"
+      ? [[path, v]]
+      : v && typeof v === "object"
+        ? Object.entries(v).flatMap(([k, x]) => flat(x, `${path}.${k}`))
+        : [];
+  const en = new Map(flat(DICTIONARIES.en));
+  const shared = /provider\.huggingface|tips\.1\.1/; // a product name and "~30 cm"
+  for (const language of ["uz", "ru"] as const) {
+    const words = flat(DICTIONARIES[language]);
+    expect(words.length).toBe(en.size);
+    for (const [path, text] of words) {
+      expect(text.trim(), path).not.toBe("");
+      if (!shared.test(path)) expect(text, `${language}${path}`).not.toBe(en.get(path));
+    }
   }
 });

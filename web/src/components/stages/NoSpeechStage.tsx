@@ -2,6 +2,7 @@ import { ArrowLeft, Mic, AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/store/session";
+import { useT } from "@/i18n";
 
 interface Props {
   onRetry: () => void;
@@ -19,6 +20,7 @@ interface Props {
  * platform issue.
  */
 export function NoSpeechStage({ onRetry }: Props) {
+  const t = useT();
   const reason = useSession((s) => s.asrReason);
 
   return (
@@ -29,36 +31,34 @@ export function NoSpeechStage({ onRetry }: Props) {
           <AlertTriangle className="h-8 w-8 text-signal" strokeWidth={1.5} />
         </div>
 
-        <Badge variant="signal" className="mb-4">NO SPEECH DETECTED</Badge>
+        <Badge variant="signal" className="mb-4">{t.noSpeech.badge}</Badge>
 
         <h1 className="font-stamp text-4xl md:text-5xl tracking-tight">
-          The mic heard nothing.
+          {t.noSpeech.title}
         </h1>
         <p className="text-fg/50 font-data text-sm mt-4 leading-relaxed">
-          We listen for Mandarin only — quiet, distant, or non-speech inputs
-          fall through. Move closer to the mic, speak the sentence at normal
-          conversational volume, and we'll diagnose what we hear.
+          {t.noSpeech.body}
         </p>
 
         {reason && (
           <div className="mt-6 inline-block font-data text-[11px] uppercase tracking-[0.18em] text-fg/60 border border-line px-3 py-2">
-            engine · {reason}
+            {t.noSpeech.engine} · {reason}
           </div>
         )}
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Button variant="outline" size="lg" onClick={onRetry}>
-            <ArrowLeft className="h-4 w-4" /> Back to idle
+            <ArrowLeft className="h-4 w-4" /> {t.noSpeech.back}
           </Button>
           <Button variant="signal" size="lg" onClick={onRetry}>
-            <Mic className="h-4 w-4" /> Try again
+            <Mic className="h-4 w-4" /> {t.noSpeech.retry}
           </Button>
         </div>
 
         <div className="mt-12 grid grid-cols-3 gap-3 font-data text-[11px] uppercase tracking-[0.18em] text-fg/60">
-          <Tip label="Volume" value="conversational" />
-          <Tip label="Distance" value="~30 cm" />
-          <Tip label="Language" value="Mandarin only" />
+          {t.noSpeech.tips.map(([label, value]) => (
+            <Tip key={label} label={label} value={value} />
+          ))}
         </div>
       </div>
     </div>

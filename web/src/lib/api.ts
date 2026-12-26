@@ -11,6 +11,7 @@
  */
 
 import { toWav } from "@/lib/audio";
+import type { CharTime } from "@/lib/toneScore";
 
 const BASE = import.meta.env.VITE_API_BASE_URL || "";
 
@@ -33,6 +34,8 @@ export interface SynthResponse {
   /** Base64-encoded audio/mpeg payload. */
   audioBase64: string;
   source: "elevenlabs" | "prerendered";
+  /** When each character is said, in seconds; null when the service gave none. */
+  chars?: CharTime[] | null;
 }
 
 export interface ExplainRequest {

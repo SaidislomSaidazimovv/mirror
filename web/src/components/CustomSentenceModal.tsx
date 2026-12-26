@@ -7,7 +7,9 @@ import { api } from "@/lib/api";
 import { hanziToPinyin } from "@/lib/pinyinUtils";
 import { saveLibraryEntry, type LibraryEntry } from "@/lib/sentenceLibrary";
 import type { DemoSentence } from "@/lib/demoData";
+import { useSession, type TutorLanguage } from "@/store/session";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n";
 
 /**
  * Modal dialog for the custom-sentence pipeline.
@@ -29,6 +31,8 @@ import { cn } from "@/lib/utils";
  * the rest of the app while it's still resolving.
  */
 
+const SOURCE: Record<TutorLanguage, SourceL1> = { uz: "uzbek", ru: "russian", en: "english" };
+
 type SourceL1 = "russian" | "uzbek" | "english";
 
 const SOURCE_OPTIONS: { value: SourceL1; label: string; placeholder: string }[] = [
@@ -47,7 +51,9 @@ interface Props {
 }
 
 export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
-  const [sourceL1, setSourceL1] = useState<SourceL1>("russian");
+  const t = useT();
+  const uiLanguage = useSession((s) => s.uiLanguage);
+  const [sourceL1, setSourceL1] = useState<SourceL1>(SOURCE[uiLanguage]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +67,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
   useEffect(() => {
     if (!open) return;
     setText("");
+    setSourceL1(SOURCE[uiLanguage]);
     setError(null);
     setPreview(null);
     setLoading(false);
@@ -68,6 +75,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
     // can settle in place before the cursor lands.
     const id = window.setTimeout(() => textareaRef.current?.focus(), 200);
     return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   // Escape closes the modal at any point (except mid-call — we don't
@@ -92,8 +100,8 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
       if (res.source !== "openai") {
         setError(
           res.error?.startsWith("openai_timeout")
-            ? "The translation took too long. Try a shorter sentence."
-            : "Translation unavailable right now. Please try again."
+            ? t.custom.tooLong
+            : t.custom.unavailable
         );
         return;
       }
@@ -112,7 +120,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
       };
       setPreview(entry);
     } catch {
-      setError("Network error. Check your connection and try again.");
+      setError(t.custom.network);
     } finally {
       setLoading(false);
     }
@@ -141,18 +149,20 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.custom.title}
             className="relative w-full max-w-xl bg-white rounded-xl shadow-4 p-5 sm:p-6 md:p-8 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between mb-5">
               <div>
-                <Badge variant="default">CUSTOM SENTENCE</Badge>
+                <Badge variant="default">{t.custom.badge}</Badge>
                 <div className="font-stamp text-2xl mt-3 leading-tight">
-                  Translate your own sentence.
+                  {t.custom.title}
                 </div>
                 <p className="font-data text-sm text-fg/50 mt-1">
-                  Type any sentence in your language — we'll translate it
-                  to Mandarin and run the full diagnosis loop on it.
+                  {t.custom.intro}
                 </p>
               </div>
               <button
@@ -160,7 +170,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
                 onClick={() => !loading && onClose()}
                 disabled={loading}
                 className="text-fg/60 hover:text-fg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                aria-label="Close"
+                aria-label={t.common.close}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -174,7 +184,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
                     can hold. */}
                 <div className="flex items-center gap-1 mb-3 border border-line bg-bg p-0.5 flex-wrap w-full sm:w-fit">
                   <span className="font-data text-[11px] uppercase tracking-[0.18em] text-fg/60 px-3">
-                    From
+                    {t.custom.from}
                   </span>
                   {SOURCE_OPTIONS.map((opt) => (
                     <button
@@ -214,8 +224,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
                 <div className="flex items-center justify-between font-data text-micro uppercase tracking-[0.22em] text-fg/60 mt-1">
                   <span>{text.length}/{MAX_LENGTH}</span>
                   <span>
-                    {sourceL1.charAt(0).toUpperCase() + sourceL1.slice(1)} →
-                    Mandarin
+                    {SOURCE_OPTIONS.find((o) => o.value === sourceL1)?.label} → {t.custom.mandarin}
                   </span>
                 </div>
 
@@ -235,7 +244,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
                     onClick={onClose}
                     disabled={loading}
                   >
-                    Cancel
+                    {t.common.cancel}
                   </Button>
                   <Button
                     variant="signal"
@@ -246,11 +255,11 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
                     {loading ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
-                        Translating…
+                        {t.custom.translating}
                       </>
                     ) : (
                       <>
-                        Translate <ArrowRight className="h-4 w-4" />
+                        {t.custom.translate} <ArrowRight className="h-4 w-4" />
                       </>
                     )}
                   </Button>
@@ -258,7 +267,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
 
                 {loading && (
                   <p className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mt-3 text-center">
-                    GPT-4o-mini · 4-10s typical
+                    {t.custom.wait}
                   </p>
                 )}
               </>
@@ -267,7 +276,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
             {preview && (
               <>
                 <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mb-2">
-                  Your sentence
+                  {t.sentence.yours}
                 </div>
                 <div className="text-fg/60 font-sans text-base mb-5 italic">
                   "{preview.translation}"
@@ -275,7 +284,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
 
                 <div className="border-t border-line pt-5">
                   <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mb-2">
-                    Mandarin
+                    {t.custom.mandarin}
                   </div>
                   <div className="font-cjk text-3xl sm:text-4xl md:text-5xl text-fg leading-tight wrap-break-word">
                     {preview.hanzi}
@@ -291,10 +300,10 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
                     size="sm"
                     onClick={() => setPreview(null)}
                   >
-                    Edit
+                    {t.custom.edit}
                   </Button>
                   <Button variant="signal" size="lg" onClick={handleAccept}>
-                    Use this sentence <ArrowRight className="h-4 w-4" />
+                    {t.custom.use} <ArrowRight className="h-4 w-4" />
                   </Button>
                 </div>
               </>

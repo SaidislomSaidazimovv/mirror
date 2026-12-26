@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { RIGHT, say, wav } from "./voice";
 
 const HERO = "我喜欢学中文";
 
@@ -9,6 +10,9 @@ interface Options {
   whisper?: string;
   micDelayMs?: number;
   micDenied?: boolean;
+  /** What the microphone picks up, as base64 WAV. */
+  spoken?: string;
+  synth?: Record<string, unknown>;
 }
 
 type Call = { path: string; body: Record<string, unknown> };
@@ -23,7 +27,18 @@ async function open(page: Page, o: Options): Promise<Call[]> {
     navigator.mediaDevices.getUserMedia = async (c) => {
       if (o.micDenied) throw new DOMException("denied", "NotAllowedError");
       if (o.micDelayMs) await new Promise((r) => setTimeout(r, o.micDelayMs));
-      const s = await real(c);
+      let s = await real(c);
+      if (o.spoken && c?.audio) {
+        const ctx = new AudioContext();
+        const out = ctx.createMediaStreamDestination();
+        const node = ctx.createBufferSource();
+        const bytes = await (await fetch(`data:audio/wav;base64,${o.spoken}`)).arrayBuffer();
+        node.buffer = await ctx.decodeAudioData(bytes);
+        node.connect(out);
+        node.start(ctx.currentTime + 0.3);
+        s.getTracks().forEach((t) => t.stop());
+        s = out.stream;
+      }
       if (c?.audio) streams.push(s);
       return s;
     };
@@ -56,7 +71,7 @@ async function open(page: Page, o: Options): Promise<Call[]> {
     const reply: Record<string, unknown> = {
       asr: { transcript: o.whisper ?? "", source: "huggingface" },
       clone: { voiceId: "LiveVoice0000000", voiceToken: "TOKEN", source: "elevenlabs" },
-      synth: { audioBase64: "", source: "prerendered" },
+      synth: o.synth ?? { audioBase64: "", source: "prerendered" },
       explain: { explanation: "Because.", tip: "Do this.", source: "openai" },
       translate: {
         hanzi: "今天天气很好",
@@ -95,11 +110,9 @@ async function goToReport(page: Page) {
 }
 
 async function pickCustomSentence(page: Page) {
-  await page.getByRole("button", { name: /custom|library|your own|sentence/i }).first().click();
+  await page.getByRole("button", { name: "Sentences" }).click();
+  await page.getByRole("button", { name: "Write your own" }).click();
   const box = page.locator("textarea");
-  if (!(await box.isVisible().catch(() => false))) {
-    await page.getByText(/new custom/i).first().click();
-  }
   await box.fill("Bugun havo yaxshi");
   await page.getByRole("button", { name: /translate/i }).last().click();
   const accept = page.getByText(/use this sentence/i);
@@ -126,7 +139,7 @@ test("a wrong tone is reported as a tone", async ({ page }) => {
   await expect(page.getByText("Tone mismatch")).toBeVisible();
   await expect(page.getByText("Expected 学 (xué), heard 雪 (xuě).")).toBeVisible();
   // Tone advice is written, not generated.
-  await expect(page.getByText("Ikkinchi ton o'rtadan yuqoriga ko'tariladi.")).toBeVisible();
+  await expect(page.getByText("Tone 2 climbs from the middle to the top.")).toBeVisible();
   expect(calls.some((c) => c.path === "explain")).toBe(false);
 });
 
@@ -259,7 +272,7 @@ test("the chosen tutor language is kept for the next attempt", async ({ page }) 
   await record(page);
   await expect(page.getByText("MISMATCH AT 学")).toBeVisible();
   const languages = calls.filter((c) => c.path === "explain").map((c) => c.body.language);
-  expect(languages).toEqual(["uz", "ru", "ru"]);
+  expect(languages).toEqual(["en", "ru", "ru"]);
 });
 
 test("a cloned voice is used and released with its token", async ({ page }) => {
@@ -283,6 +296,37 @@ test("a cloned voice is used and released with its token", async ({ page }) => {
     voiceToken: "TOKEN",
   });
 });
+
+for (const [width, language] of [[320, "uz"], [320, "ru"], [768, "ru"], [1024, "ru"], [1280, "uz"]] as const) {
+  test(`no horizontal scroll at ${width}px in ${language}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.addInitScript((uiLanguage) => {
+      const state = { uiLanguage, tutorLanguage: uiLanguage, l1: "uzbek", sentenceId: "我的飞机晚点了两个小时" };
+      localStorage.setItem("mirror-session", JSON.stringify({ state, version: 2 }));
+      const tones = { 1: [1], 2: [0, 0, 0, 0, 0], 3: [1], 4: [1] };
+      localStorage.setItem("mirror-progress", JSON.stringify({ state: { tones, sentences: {} }, version: 1 }));
+    }, language);
+    await open(page, { heard: "他的飞机晚点了两个小时" });
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(await overflow()).toBe(0);
+    await page.locator("main button.rounded-full").click();
+    expect(await overflow()).toBe(0);
+    await page.locator("main button.underline").click();
+    await page.keyboard.down("Space");
+    await page.waitForTimeout(900);
+    await page.keyboard.up("Space");
+    await expect(page.locator("h1")).toBeVisible();
+    expect(await overflow()).toBe(0);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("audio, h1").first()).toBeAttached();
+    await page.waitForTimeout(500);
+    expect(await overflow()).toBe(0);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(500);
+    expect(await overflow()).toBe(0);
+  });
+}
 
 for (const width of [320, 375, 768, 900, 1024]) {
   test(`no horizontal scroll at ${width}px`, async ({ page }) => {
@@ -320,4 +364,113 @@ test("without browser recognition the server gets a WAV of the recording", async
   expect(body.includes('filename="target.wav"')).toBe(true);
   expect(body.subarray(body.indexOf("RIFF")).length).toBeGreaterThan(8000);
   await expect(page.getByText("NO MISMATCH")).toBeVisible();
+});
+
+const FOUR = "天来我去";
+const model = say(RIGHT);
+const modelVoice = {
+  audioBase64: wav(model.sound),
+  source: "elevenlabs",
+  chars: [...FOUR].map((c, i) => [c, ...model.spans[i]]),
+};
+
+/** Puts 天来我去, one syllable per tone, in the learner's own list. */
+async function chooseFour(page: Page) {
+  await page.evaluate((hanzi) => {
+    const entry = { id: "custom-1", hanzi, pinyin: "tiān lái wǒ qù", translation: "Test.", syllables: ["tiān", "lái", "wǒ", "qù"], sourceL1: "english", createdAt: 1 };
+    localStorage.setItem("mirror-custom-sentences", JSON.stringify({ version: 1, entries: [entry] }));
+  }, FOUR);
+  await page.getByRole("button", { name: "Sentences" }).click();
+  await page.getByRole("dialog").getByText(FOUR).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+}
+
+async function recordFor(page: Page, ms: number) {
+  await mic(page).click({ force: true });
+  await page.waitForTimeout(ms);
+  await page.getByRole("button", { name: /stop/i }).first().click();
+}
+
+test("each tone is judged on its own, and practice follows from it", async ({ page }) => {
+  // The words are recognised, but the last syllable rises instead of falling.
+  const learner = say([[150, 150], [105, 150], [96, 78], [100, 154]], 0.4);
+  const calls = await open(page, { heard: FOUR, spoken: wav(learner.sound), synth: modelVoice });
+  await useDemoVoice(page);
+  await chooseFour(page);
+  await recordFor(page, 3000);
+  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+  const report = page.getByRole("region", { name: "Tone by tone" });
+  await expect(report.getByText("3 of 4 tones came out right")).toBeVisible();
+  await expect(report.getByRole("listitem").nth(3)).toContainText("sounded rising");
+  await expect(page.getByText("Tone 4 falls sharply from top to bottom.")).toBeVisible();
+  await report.getByRole("button").nth(3).click(); // plays without an error
+
+  await goToReport(page);
+  expect(await row(page, "came out right")).toContain("3/4");
+  expect(calls.filter((c) => c.path === "synth")).toHaveLength(1);
+
+  // A second attempt reuses the model voice, and the results stay.
+  await page.getByRole("button", { name: "Start over" }).click();
+  await expect(page.getByText("4 measured")).toBeVisible();
+  await recordFor(page, 3000);
+  await expect(report.getByText("3 of 4 tones came out right")).toBeVisible();
+  expect(calls.filter((c) => c.path === "synth")).toHaveLength(1);
+});
+
+test("without timing the tones are not guessed", async ({ page }) => {
+  await open(page, { heard: FOUR, spoken: wav(model.sound), synth: { ...modelVoice, chars: null } });
+  await useDemoVoice(page);
+  await chooseFour(page);
+  await recordFor(page, 2500);
+  await expect(page.getByText("came without timing")).toBeVisible();
+  await goToReport(page);
+  expect(await row(page, "came out right")).toContain("—");
+});
+
+test("the interface speaks Uzbek and Russian and remembers it", async ({ page }) => {
+  await open(page, { heard: "我喜欢雪中文" });
+  await useDemoVoice(page);
+  const language = page.getByRole("combobox");
+  await language.selectOption("uz");
+  await expect(page.getByText("Men xitoy tilini o'rganishni yaxshi ko'raman.")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "uz");
+  await page.getByLabel("Yozishni boshlash").click({ force: true });
+  await page.waitForTimeout(700);
+  await page.getByRole("button", { name: "To'xtatish" }).click();
+  await expect(page.getByText("Ton mos kelmadi")).toBeVisible();
+  await expect(page.getByText("Ikkinchi ton o'rtadan yuqoriga ko'tariladi.")).toBeVisible();
+  // The tutor follows a change made while it is on screen.
+  await language.selectOption("ru");
+  await expect(page.getByText("Второй тон поднимается от середины вверх.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Мне нравится учить китайский.")).toBeVisible();
+});
+
+test("a sentence is found by topic and the dialog owns the keyboard", async ({ page }) => {
+  await open(page, { heard: HERO });
+  await useDemoVoice(page);
+  await page.getByRole("button", { name: "Sentences" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.focus();
+  await page.keyboard.press("Space"); // must not start a recording behind it
+  await page.waitForTimeout(300);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Food", exact: true }).click();
+  await expect(dialog.getByText("我去火车站")).toHaveCount(0);
+  await dialog.getByText("我要一杯咖啡").click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("I want a cup of coffee.")).toBeVisible();
+  await page.getByRole("button", { name: "Sentences" }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+test("damaged saved results do not break the app", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("mirror-progress", JSON.stringify({ state: { tones: { 1: "x", 2: [1, 0, 7] }, sentences: { a: null } }, version: 1 }));
+    localStorage.setItem("mirror-session", JSON.stringify({ state: { l1: "russian", sentenceId: "gone", tutorLanguage: "uz" }, version: 2 }));
+  });
+  await open(page, { heard: HERO });
+  await expect(page.getByText("2 measured")).toBeVisible();
+  await expect(page.getByText("I like learning Chinese.")).toBeVisible();
 });

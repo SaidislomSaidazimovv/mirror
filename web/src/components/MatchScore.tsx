@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { ease } from "@/motion/presets";
+import { useT } from "@/i18n";
 
 /**
  * Mirror DevHandover v02 §6.7 match score visualization:
@@ -30,6 +31,7 @@ interface Props {
 const COUNT_DURATION_MS = 1600;
 
 export function MatchScore({ value, className }: Props) {
+  const t = useT();
   // Smooth counter that decelerates toward the live value.
   const [displayed, setDisplayed] = useState(0);
   const startedAtRef = useRef<number | null>(null);
@@ -107,7 +109,7 @@ export function MatchScore({ value, className }: Props) {
           crossed90 ? "text-success" : "text-fg/60"
         )}
       >
-        Movement match
+        {t.mirror.match}
       </div>
     </div>
   );

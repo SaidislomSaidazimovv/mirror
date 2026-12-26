@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { useSession, type Stage } from "@/store/session";
+import { useT } from "@/i18n";
 
 /**
  * Mirror DevHandover v02 §6.2 step indicator:
@@ -13,10 +14,10 @@ import { useSession, type Stage } from "@/store/session";
  * pre-step (step 0) and dims everything.
  */
 const STEPS = [
-  { key: "speak", num: "01", label: "SPEAK" },
-  { key: "diagnose", num: "02", label: "DIAGNOSE" },
-  { key: "golden", num: "03", label: "GOLDEN" },
-  { key: "mirror", num: "04", label: "MIRROR" },
+  { key: "speak", num: "01" },
+  { key: "diagnose", num: "02" },
+  { key: "golden", num: "03" },
+  { key: "mirror", num: "04" },
 ] as const;
 
 type StepKey = (typeof STEPS)[number]["key"];
@@ -50,6 +51,7 @@ interface Props {
 }
 
 export function StepIndicator({ dimmed = false }: Props) {
+  const t = useT();
   const stage = useSession((s) => s.stage);
   const current = stageToStep(stage);
   const currentIdx = STEPS.findIndex((s) => s.key === current);
@@ -60,7 +62,7 @@ export function StepIndicator({ dimmed = false }: Props) {
         "flex items-center gap-3 font-mono text-micro tracking-[0.18em]",
         dimmed && "opacity-40"
       )}
-      aria-label="Demo progress"
+      aria-label={t.steps.label}
     >
       {STEPS.map((step, i) => {
         const isCurrent = i === currentIdx;
@@ -77,7 +79,7 @@ export function StepIndicator({ dimmed = false }: Props) {
               )}
             >
               <span className="tabular-nums">{step.num}</span>
-              <span>{step.label}</span>
+              <span className="uppercase">{t.steps[step.key]}</span>
             </div>
             {i < STEPS.length - 1 && (
               <span

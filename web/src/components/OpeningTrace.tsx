@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { MouthSample } from "@/lib/movementMatch";
 import { GOLD, INK } from "@/lib/ink";
+import { useT } from "@/i18n";
 
 /** The last few seconds of both mouths, opening upwards, newest on the right.
  *  These are the two curves the movement score compares. */
@@ -13,6 +14,7 @@ export function OpeningTrace({
   targetAt: (t: number) => number;
   windowSec: number;
 }) {
+  const t = useT();
   const ref = useRef<HTMLCanvasElement>(null);
   const targetRef = useRef(targetAt);
   targetRef.current = targetAt;
@@ -64,13 +66,13 @@ export function OpeningTrace({
 
   return (
     <figure className="min-w-0">
-      <canvas ref={ref} className="block w-full h-24" role="img" aria-label="Mouth opening over time: model and you" />
+      <canvas ref={ref} className="block w-full h-24" role="img" aria-label={t.mirror.trace} />
       <figcaption className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-fg/70">
         <span className="flex items-center gap-2">
-          <span className="w-5 h-1.5 rounded-full bg-gold" aria-hidden /> Model mouth opening
+          <span className="w-5 h-1.5 rounded-full bg-gold" aria-hidden /> {t.mirror.modelOpening}
         </span>
         <span className="flex items-center gap-2">
-          <span className="w-5 h-1 rounded-full bg-fg" aria-hidden /> Yours
+          <span className="w-5 h-1 rounded-full bg-fg" aria-hidden /> {t.mirror.yours}
         </span>
       </figcaption>
     </figure>

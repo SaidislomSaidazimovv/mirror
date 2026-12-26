@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { ease } from "@/motion/presets";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n";
 
 const RING = Array.from({ length: 11 }, (_, i) => {
   const side = i - 5;
@@ -40,6 +41,7 @@ export function BrushRing({ ready, className }: { ready: boolean; className?: st
 
 /** The maker's mark: 镜, "mirror". It closes a loop; it does not grade it. */
 export function Seal({ className, delay = 0 }: { className?: string; delay?: number }) {
+  const t = useT();
   return (
     <motion.span
       initial={{ opacity: 0, scale: 1.7, rotate: 5 }}
@@ -48,7 +50,7 @@ export function Seal({ className, delay = 0 }: { className?: string; delay?: num
       className={cn("grid place-items-center bg-signal-600 text-bg font-brush select-none", className)}
       style={{ borderRadius: "10% 7% 12% 8%", boxShadow: "inset 0 0 0 2px #C72E33, inset 0 0 0 3.5px rgba(250,250,247,.75)" }}
       role="img"
-      aria-label="Mirror seal"
+      aria-label={t.resolved.seal}
     >
       镜
     </motion.span>

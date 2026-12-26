@@ -1,6 +1,7 @@
 import { L1_LABELS } from "@/lib/demoData";
 import { useSession } from "@/store/session";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n";
 
 /**
  * Two-state segmented control. The user's selection here drives the
@@ -10,13 +11,14 @@ import { cn } from "@/lib/utils";
  * inferred guess.
  */
 export function LanguageToggle() {
+  const t = useT();
   const l1 = useSession((s) => s.l1);
   const setL1 = useSession((s) => s.setL1);
 
   return (
     <div className="inline-flex items-center border border-line bg-bg p-0.5">
       <span className="font-data text-[11px] uppercase tracking-[0.18em] text-fg/60 px-3">
-        Your L1
+        {t.idle.yourL1}
       </span>
       {(Object.keys(L1_LABELS) as Array<keyof typeof L1_LABELS>).map((code) => {
         const active = l1 === code;
@@ -30,7 +32,7 @@ export function LanguageToggle() {
             )}
             aria-pressed={active}
           >
-            {L1_LABELS[code].nativeName}
+            {L1_LABELS[code]}
           </button>
         );
       })}
