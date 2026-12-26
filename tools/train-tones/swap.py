@@ -12,7 +12,10 @@ from augment import read, rms, speech_level
 from front import hear
 from judge import tones
 from line_up import line_up, sounds
-from resing import analyse, build, lines, paste, smooth
+from resing import analyse, build, draw, lines, middle, paste, smooth
+
+
+HOW = ("own", "other", "textbook", "own slow", "text slow")
 
 
 def one(job):
@@ -28,17 +31,22 @@ def one(job):
     pairs = [(k, m) for k in found for m in found if plain[m] and e["tones"][m] != e["tones"][k] and k != m]
     if not pairs:
         return out
-    for own in (True, False):
+    for how in HOW:
         k, m = pairs[r.integers(len(pairs))]
         g = f.copy()
-        if not own:
+        if how == "other":
             paste(g, found[k], found[m][2])
-        y = build(smooth(g, 2), env, air)
+        if how.startswith("text"):
+            if len(found[k][2]) < 16:
+                continue
+            draw(r, g, found[k], e["tones"][m], middle(f))
+        at = np.arange(int(len(g) * 1.5)) * 2 // 3 if how.endswith("slow") else np.arange(len(g))
+        y = build(smooth(g, 2)[at], env[at], air[at])
         for snr in (None, 10):
             z = y if snr is None else y + (n := r.standard_normal(len(y)).astype(np.float32)) * speech_level(y) / rms(n) * 10 ** (-snr / 20)
             h = hear(z)
             s, _ = line_up(sounds(ear, h[:, :40]), e["units"])
-            out.append((own, snr, tones(tone, h[:, 40:], s)[k], e["tones"][k], e["tones"][m]))
+            out.append((how, snr, tones(tone, h[:, 40:], s)[k], e["tones"][k], e["tones"][m]))
     return out
 
 
@@ -51,13 +59,13 @@ if __name__ == "__main__":
     pickle.dump(got, open(f"{work}/swapped.pkl", "wb"))
     for k in (1, 2, 3, 4):
         for m in (1, 2, 3, 4):
-            q = [g[2] for g in got if not g[0] and g[3:] == (k, m)]
+            q = [g[2] for g in got if g[0] == "other" and g[3:] == (k, m)]
             if q:
                 print(f"meant {k} sung {m}: {len(q)} heard {np.bincount(np.argmax(q, 1), minlength=5)} off {np.mean([p[k] < .1 for p in q]):.2f} good {np.mean([p[k] >= .35 for p in q]):.2f}")
-    for own in (True, False):
+    for how in HOW:
         for snr in (None, 10):
-            q = [g for g in got if g[0] == own and g[1] == snr]
+            q = [g for g in got if g[0] == how and g[1] == snr]
             p = np.array([g[2][g[3]] for g in q])
-            heard = np.mean([g[2].argmax() == g[3 if own else 4] for g in q])
-            print("rebuilt, own melody  " if own else "rebuilt, another tone", f"noise {snr}", len(q),
+            heard = np.mean([g[2].argmax() == g[3 if how.startswith("own") else 4] for g in q])
+            print(f"rebuilt, {how:9} noise {snr}", len(q),
                   f"good {(p >= .35).mean():.2f} off {(p < .1).mean():.2f} | heard as sung {heard:.2f}")

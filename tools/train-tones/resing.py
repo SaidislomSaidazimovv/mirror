@@ -39,6 +39,32 @@ def paste(f, line, donor):
     f[a:b] = np.where(f[a:b] > 0, put, 0)
 
 
+def textbook(r, tone, size):
+    """A tone as learners practise it, in semitones from the middle of the voice."""
+    x = np.linspace(0, 1, size)
+    if tone == 1:
+        points = [(0, r.uniform(3, 6)), (1, r.uniform(3, 6))]
+    elif tone == 2:
+        low = r.uniform(-4, 0)
+        points = [(0, low + r.uniform(0, 1.5)), (r.uniform(0.1, 0.45), low), (1, low + r.uniform(4, 9))]
+    elif tone == 3:
+        low, at = r.uniform(-9, -4), r.uniform(0.35, 0.7)
+        points = [(0, low + r.uniform(1, 5)), (at, low), (1, low + (r.uniform(2, 7) if r.random() < 0.4 else r.uniform(-0.5, 1)))]
+    else:
+        points = [(0, r.uniform(3, 7)), (r.uniform(0.05, 0.3), r.uniform(3, 7)), (1, r.uniform(-8, -3))]
+    return np.interp(x, *zip(*points)) * r.uniform(0.6, 1.2)
+
+
+def middle(f):
+    return np.median(f[f > 0])
+
+
+def draw(r, f, line, tone, mid):
+    """Any voiced frame in this syllable takes the pitch of a textbook tone."""
+    a, b, _ = line
+    f[a:b] = np.where(f[a:b] > 0, np.clip(mid * 2 ** (textbook(r, tone, b - a) / 12), 60, 520), 0)
+
+
 def smooth(f, half):
     """A voice slides from one melody into the next instead of jumping."""
     k = np.ones(2 * half + 1)
@@ -71,8 +97,12 @@ if __name__ == "__main__":
                 continue
             for v in range(3):
                 g, said = f.copy(), list(tones)
+                drawn = r.random() < 0.5
                 for k in found:
-                    if r.random() < 0.7:
+                    if drawn and r.random() < 0.85 and len(found[k][2]) >= 16:
+                        said[k] = int(r.integers(1, 5))
+                        draw(r, g, found[k], said[k], middle(f))
+                    elif r.random() < 0.7:
                         m = list(found)[r.integers(len(found))]
                         paste(g, found[k], found[m][2] * 2 ** r.normal(0, 1 / 12))
                         said[k] = tones[m]
