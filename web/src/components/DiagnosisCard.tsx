@@ -2,7 +2,8 @@
 import { useMemo, useState } from "react";
 import { motion, type Variants } from "motion/react";
 import { cn, timestamp } from "@/lib/utils";
-import { describeMismatch, type Mismatch, type MismatchKind } from "@/lib/pronunciation";
+import { useT } from "@/i18n";
+import { describeMismatch, type Mismatch } from "@/lib/pronunciation";
 import { ease } from "@/motion/presets";
 import { PracticeSquare } from "@/components/Brush";
 import { ToneLine } from "@/components/ToneStaff";
@@ -67,36 +68,27 @@ const DELAYS = {
   footer: 0.7,
 } as const;
 
-const LABEL: Record<MismatchKind, string> = {
-  tone: "Tone mismatch",
-  initial: "Consonant mismatch",
-  final: "Vowel mismatch",
-  syllable: "Different syllable",
-  missing: "Syllable not heard",
-};
-
 export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
+  const t = useT().diagnosis;
   const [stampedAt] = useState<string>(() => timestamp());
   const voice = useContour(attemptUrl);
   const strokes = useMemo(() => [{ points: voice ?? [] }], [voice]);
-  const difference = mismatch && describeMismatch(mismatch);
+  const difference = mismatch && describeMismatch(mismatch, t);
   const at = mismatch ? `${mismatch.expected.char} (${mismatch.expected.pinyin})` : "";
   const copy = !mismatch
     ? {
-        label: "Syllables matched",
-        headline: "NO MISMATCH",
-        subhead: "The recogniser heard every syllable.",
-        detail:
-          "Speech recognition guesses the likeliest sentence, so it can miss a weak tone. " +
-          "The next screen draws your measured pitch against the model.",
+        label: t.label.none,
+        headline: t.noMismatch,
+        subhead: t.everySyllable,
+        detail: t.caveat,
       }
     : {
-        label: LABEL[mismatch.kind],
-        headline: `MISMATCH AT ${mismatch.expected.char}`,
+        label: t.label[mismatch.kind],
+        headline: t.headline(mismatch.expected.char),
         subhead: mismatch.heard
-          ? `Expected ${at}, heard ${mismatch.heard.char} (${mismatch.heard.pinyin}).`
-          : `${at} was not heard.`,
-        detail: difference?.detail ?? "Say the whole sentence in one go and try again.",
+          ? t.expected(at, `${mismatch.heard.char} (${mismatch.heard.pinyin})`)
+          : t.notHeard(at),
+        detail: difference?.detail ?? t.whole,
       };
 
   return (
@@ -120,7 +112,7 @@ export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
       >
         <div className="flex items-center gap-4">
           <CornerMark />
-          <span>Syllable check</span>
+          <span>{t.header}</span>
         </div>
         <div className="flex items-center gap-4">
           <CornerMark mirrored />
@@ -162,7 +154,7 @@ export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
       <motion.h1
         variants={itemVariantsAt(DELAYS.headline)}
         className={cn(
-          "font-stamp tracking-tightest wrap-break-word",
+          "font-stamp uppercase tracking-tightest wrap-break-word",
           mismatch ? "text-signal-600" : "text-success",
           hero
             ? "text-4xl sm:text-5xl md:text-6xl lg:text-[72px]"
@@ -207,7 +199,7 @@ export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
             →
           </span>
           <span className="text-signal">{difference.to}</span>
-          <span className="ml-auto text-sm text-fg/60">target → heard</span>
+          <span className="ml-auto text-sm text-fg/60">{t.targetHeard}</span>
         </motion.div>
       )}
 
@@ -219,11 +211,11 @@ export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
             <div className="mt-4 grid grid-cols-2 text-center">
               <div>
                 <ToneLine shape={toneShape(mismatch.expected.spoken)} width={6} delay={0.8} className="h-16" />
-                <div className="mt-2 text-sm text-fg/70">Target</div>
+                <div className="mt-2 text-sm text-fg/70">{t.target}</div>
               </div>
               <div className="text-signal-600">
                 <ToneLine shape={toneShape(mismatch.heard.spoken)} width={6} delay={1.2} className="h-16" />
-                <div className="mt-2 text-sm">Heard</div>
+                <div className="mt-2 text-sm">{t.heard}</div>
               </div>
             </div>
           )}
@@ -233,8 +225,8 @@ export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
 
       {strokes[0].points.length > 0 && (
         <motion.figure variants={itemVariantsAt(DELAYS.phoneme)} className="mt-8">
-          <VoiceInk strokes={strokes} label="Your recording: height is pitch, thickness is loudness" className="h-32 sm:h-40" />
-          <figcaption className="mt-2 text-sm text-fg/60">Your recording, measured from the sound itself</figcaption>
+          <VoiceInk strokes={strokes} label={t.recording} className="h-32 sm:h-40" />
+          <figcaption className="mt-2 text-sm text-fg/60">{t.measured}</figcaption>
         </motion.figure>
       )}
 
@@ -254,10 +246,10 @@ export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
       >
         <div className="flex items-center gap-2">
           <CornerMark inverted />
-          <span>Recorded {stampedAt}</span>
+          <span>{t.recorded} {stampedAt}</span>
         </div>
         <div className="flex items-center gap-2">
-          <span>END OF READING</span>
+          <span>{t.end}</span>
           <CornerMark inverted mirrored />
         </div>
       </motion.div>

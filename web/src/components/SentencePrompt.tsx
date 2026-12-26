@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { DEMO_SENTENCES } from "@/lib/demoData";
+import { useT } from "@/i18n";
+import { meaningIn } from "@/lib/activeSentence";
+import { DEMO_SENTENCES, getDemoSentence } from "@/lib/demoData";
 import { useSession } from "@/store/session";
 import { Badge } from "@/components/ui/badge";
 import { ToneStaff } from "@/components/ToneStaff";
@@ -7,8 +9,8 @@ import { sentenceCells } from "@/lib/tones";
 
 /**
  * Sentence the user is about to read. Two sources can fill this slot:
- *   - one of the three built-in DEMO_SENTENCES (selected via the
- *     prev/next chevrons), or
+ *   - one of the built-in DEMO_SENTENCES (selected via the
+ *     prev/next chevrons or the library), or
  *   - a custom-translated sentence the user produced via the
  *     CustomSentenceModal (lives on session.customSentence).
  *
@@ -18,13 +20,14 @@ import { sentenceCells } from "@/lib/tones";
  * affordance that clears the custom sentence back to the demo trio.
  */
 export function SentencePrompt({ allowSwitch = true }: { allowSwitch?: boolean }) {
+  const t = useT();
+  const uiLanguage = useSession((s) => s.uiLanguage);
   const sentenceId = useSession((s) => s.sentenceId);
   const customSentence = useSession((s) => s.customSentence);
   const setSentenceId = useSession((s) => s.setSentenceId);
   const isCustom = customSentence !== null;
 
-  const defaultSentence =
-    DEMO_SENTENCES.find((s) => s.id === sentenceId) ?? DEMO_SENTENCES[0];
+  const defaultSentence = getDemoSentence(sentenceId);
   const sentence = customSentence ?? defaultSentence;
 
   const idx = DEMO_SENTENCES.findIndex((s) => s.id === defaultSentence.id);
@@ -45,20 +48,19 @@ export function SentencePrompt({ allowSwitch = true }: { allowSwitch?: boolean }
       <div className="flex items-center justify-center gap-2 mb-6">
         {isCustom ? (
           <>
-            <Badge variant="signal">Your sentence</Badge>
+            <Badge variant="signal">{t.sentence.yours}</Badge>
             <button
               type="button"
               onClick={() => setSentenceId(defaultSentence.id)}
               className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 hover:text-fg inline-flex items-center gap-1.5 transition-colors"
             >
               <X className="h-3 w-3" />
-              Switch to defaults
+              {t.sentence.toDefaults}
             </button>
           </>
         ) : (
           <Badge variant="default">
-            Target sentence · {(idx + 1).toString().padStart(2, "0")} / 0
-            {DEMO_SENTENCES.length}
+            {t.sentence.target} · {(idx + 1).toString().padStart(2, "0")} / {DEMO_SENTENCES.length}
           </Badge>
         )}
       </div>
@@ -68,7 +70,7 @@ export function SentencePrompt({ allowSwitch = true }: { allowSwitch?: boolean }
           <button
             onClick={prev}
             className="text-fg/60 hover:text-fg/80 transition-colors p-2 md:p-1"
-            aria-label="Previous sentence"
+            aria-label={t.sentence.previous}
           >
             <ChevronLeft className="h-6 w-6" />
           </button>
@@ -76,14 +78,10 @@ export function SentencePrompt({ allowSwitch = true }: { allowSwitch?: boolean }
 
         <div className="flex-1 min-w-0">
           <ToneStaff key={sentence.hanzi} hanzi={sentence.hanzi} size={allowSwitch ? "hero" : "compact"} />
-          {!isCustom && (
-            <div className="font-data text-fg/60 text-micro mt-5 uppercase tracking-[0.2em]">
-              {defaultSentence.translation}
-            </div>
-          )}
+          <div className="text-fg/70 text-base mt-5">{meaningIn(sentence, uiLanguage)}</div>
           {allowSwitch && sandhi && (
             <p className="text-sm text-fg/60 mt-2">
-              {sandhi.char} rises here because another third tone follows it.
+              {t.sentence.sandhi(sandhi.char)}
             </p>
           )}
         </div>
@@ -92,7 +90,7 @@ export function SentencePrompt({ allowSwitch = true }: { allowSwitch?: boolean }
           <button
             onClick={next}
             className="text-fg/60 hover:text-fg/80 transition-colors p-2 md:p-1"
-            aria-label="Next sentence"
+            aria-label={t.sentence.next}
           >
             <ChevronRight className="h-6 w-6" />
           </button>

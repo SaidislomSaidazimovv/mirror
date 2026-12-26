@@ -1,45 +1,52 @@
+import { SENTENCES, type Level, type Topic } from "@/data/sentences";
+import { toSyllables } from "@/lib/pronunciation";
+import type { TutorLanguage } from "@/store/session";
+
 export type L1 = "russian" | "uzbek";
 
 export interface DemoSentence {
   id: string;
   hanzi: string;
   pinyin: string;
+  /** The learner's own words for a custom sentence, English for a built-in one. */
   translation: string;
   /** One entry per hanzi, punctuation excluded. */
   syllables: string[];
 }
 
-export const L1_LABELS: Record<L1, { code: string; name: string; nativeName: string }> = {
-  russian: { code: "RU", name: "Russian", nativeName: "Русский" },
-  uzbek: { code: "UZ", name: "Uzbek", nativeName: "O'zbek" },
+export interface LibrarySentence extends DemoSentence {
+  topic: Topic;
+  level: Level;
+  meanings: Record<TutorLanguage, string>;
+}
+
+export const L1_LABELS: Record<L1, string> = { russian: "Русский", uzbek: "O'zbek" };
+
+/** These three are the only ones with a recorded mouth track in public/demo. */
+const TRACK_ID: Record<string, string> = {
+  我喜欢学中文: "wo_xi_huan_xue_zhong_wen",
+  "你好，我叫李明": "ni_hao_wo_jiao",
+  这是一个绿色的雨伞: "zhe_shi_yi_ge_yusan",
 };
 
-export const DEMO_SENTENCES: DemoSentence[] = [
-  {
-    id: "wo_xi_huan_xue_zhong_wen",
-    hanzi: "我喜欢学中文",
-    pinyin: "wǒ xǐhuan xué zhōngwén",
-    translation: "I like learning Chinese.",
-    syllables: ["wǒ", "xǐ", "huan", "xué", "zhōng", "wén"],
-  },
-  {
-    id: "ni_hao_wo_jiao",
-    hanzi: "你好，我叫李明",
-    pinyin: "nǐ hǎo, wǒ jiào lǐ míng",
-    translation: "Hello, my name is Li Ming.",
-    syllables: ["nǐ", "hǎo", "wǒ", "jiào", "lǐ", "míng"],
-  },
-  {
-    id: "zhe_shi_yi_ge_yusan",
-    hanzi: "这是一个绿色的雨伞",
-    pinyin: "zhè shì yí gè lǜsè de yǔsǎn",
-    translation: "This is a green umbrella.",
-    syllables: ["zhè", "shì", "yí", "gè", "lǜ", "sè", "de", "yǔ", "sǎn"],
-  },
-];
+export const DEFAULT_SENTENCE = TRACK_ID["我喜欢学中文"];
 
-export function getDemoSentence(id: string): DemoSentence | undefined {
-  return DEMO_SENTENCES.find((s) => s.id === id);
+export const DEMO_SENTENCES: LibrarySentence[] = SENTENCES.map(([topic, level, hanzi, uz, ru, en]) => {
+  const syllables = toSyllables(hanzi).map((s) => s.pinyin);
+  return {
+    id: TRACK_ID[hanzi] ?? hanzi,
+    hanzi,
+    syllables,
+    pinyin: syllables.join(" "),
+    translation: en,
+    topic,
+    level,
+    meanings: { uz, ru, en },
+  };
+});
+
+export function getDemoSentence(id: string): LibrarySentence {
+  return DEMO_SENTENCES.find((s) => s.id === id) ?? DEMO_SENTENCES.find((s) => s.id === DEFAULT_SENTENCE)!;
 }
 
 /** Read aloud in the learner's own language to seed the voice clone. */

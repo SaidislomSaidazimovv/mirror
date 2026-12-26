@@ -7,19 +7,19 @@ Mandarin pronunciation practice for Russian and Uzbek speakers. Say a sentence, 
 ## How it works
 
 1. **Speak.** Read a sentence into the mic. Your pitch is drawn as ink while you talk.
-2. **Diagnose.** See the first syllable that differed, and whether it was the tone, the consonant or the vowel.
+2. **Diagnose.** See the first syllable that differed, and how each tone came out: good, off or unclear.
 3. **Golden voice.** Hear the sentence in your cloned voice, with your pitch drawn over the model's.
 4. **Mirror.** Follow a 3D mouth on camera and get a movement score.
 
-Cloning needs your consent and can be skipped for a stock voice. You can also add your own sentences in Russian, Uzbek or English.
+Cloning needs your consent and can be skipped for a stock voice. There are 48 sentences by topic and level, and you can add your own. Mirror remembers which tones give you trouble and picks sentences that practise them. The interface is in Uzbek, Russian and English.
 
 ## What it can and cannot tell you
 
-Every number on screen is measured, and anything unmeasured shows a dash. Speech recognition guesses the likeliest sentence, so it can miss a weak tone; compare the pitch lines too. This is practice, not an assessment.
+Every number on screen is measured, and anything unmeasured shows a dash. Speech recognition guesses the likeliest sentence, so it can miss a weak tone; tones are therefore also measured from pitch, by a small model that runs in your browser and says "unclear" when it cannot tell. It was tested on native voices, not yet on learners ([numbers](tools/train-tones/README.md)). This is practice, not an assessment.
 
 ## Privacy
 
-Mirror stores no audio itself. Recordings go to the speech services it uses: the browser's own recognition, OpenAI or Hugging Face, and ElevenLabs for cloning. The clone is deleted when you close the page, on a best-effort basis. Camera video never leaves your device.
+Mirror stores no audio itself. Recordings go to the speech services it uses: the browser's own recognition, OpenAI or Hugging Face, and ElevenLabs for cloning. The clone is deleted when you close the page, on a best-effort basis. Camera video and your practice results never leave your device.
 
 ## Run it locally
 

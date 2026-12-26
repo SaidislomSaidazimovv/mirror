@@ -19,6 +19,11 @@ upstream = []
 upstream_status = 200
 openai_status = 200
 chat_reply = {}
+TIMED = (200, json.dumps({"audio_base64": "QUJD", "alignment": {
+    "characters": ["你", "好"],
+    "character_start_times_seconds": [0, 0.31234],
+    "character_end_times_seconds": [0.31234, 0.6]}}).encode())
+timing = TIMED  # ElevenLabs' answer on /with-timestamps
 
 
 class Upstream(BaseHTTPRequestHandler):
@@ -29,6 +34,8 @@ class Upstream(BaseHTTPRequestHandler):
         if self.path.startswith("/openai") and openai_status != 200:
             status = openai_status
         out = json.dumps({"choices": [{"message": {"content": json.dumps(chat_reply)}}], "voice_id": VOICE, "text": "你好", "secret": "BILLING"}).encode()
+        if self.path.endswith("/with-timestamps"):
+            status, out = timing
         self.send_response(status)
         self.send_header("Content-Length", str(len(out)))
         self.end_headers()
@@ -136,7 +143,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(call("synth", {"voiceId": VOICE, "text": "a", "voiceToken": token})[0], 200)
         self.assertEqual(call("clone_delete", {"voiceId": VOICE, "voiceToken": token})[1], {"ok": True})
         self.assertEqual([u[:2] for u in upstream], [
-            ("POST", f"/v1/text-to-speech/{VOICE}"), ("DELETE", f"/v1/voices/{VOICE}")])
+            ("POST", f"/v1/text-to-speech/{VOICE}/with-timestamps"), ("DELETE", f"/v1/voices/{VOICE}")])
 
     def test_path_traversal_and_stale_demo_override(self):
         for vid in ("../history/ITEM", "X?a=b", "../../v1/convai/agents/A", "a" * 65):
@@ -174,6 +181,24 @@ class ApiTest(unittest.TestCase):
         codes = [call("synth", body, headers={"X-Forwarded-For": "1.1.1.1"})[0] for _ in range(13)]
         self.assertEqual(codes, [200] * 12 + [429])
         self.assertEqual(call("synth", body, headers={"X-Forwarded-For": "2.2.2.2"})[0], 200)
+
+    def test_synth_returns_character_times(self):
+        global timing
+        body = {"voiceId": ALICE, "text": "你好"}
+        broken = {"audio_base64": "QUJD", "alignment": {"characters": ["你"]}}
+        try:
+            res = call("synth", body)[1]
+            self.assertEqual((res["audioBase64"], res["chars"]), ("QUJD", [["你", 0.0, 0.312], ["好", 0.312, 0.6]]))
+            self.assertIn(b'"speed": 0.85', upstream[-1][2])
+            timing = (200, json.dumps(broken).encode())
+            self.assertEqual(call("synth", body)[1]["chars"], None)
+            # No timing on this plan: plain sound instead.
+            timing = (422, b"{}")
+            res = call("synth", body)[1]
+            self.assertEqual((res["source"], res["chars"]), ("elevenlabs", None))
+            self.assertNotIn(b"speed", upstream[-1][2])
+        finally:
+            timing = TIMED
 
     def test_provider_errors_stay_private(self):
         global upstream_status

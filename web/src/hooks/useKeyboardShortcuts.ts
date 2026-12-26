@@ -44,7 +44,7 @@ function isTextInputFocused(): boolean {
   const el = document.activeElement;
   if (!el) return false;
   const tag = el.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA") return true;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
   return (el as HTMLElement).isContentEditable;
 }
 
@@ -70,7 +70,8 @@ export function useKeyboardShortcuts({
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isTextInputFocused()) return;
+      // An open dialog owns the keyboard.
+      if (isTextInputFocused() || document.querySelector('[role="dialog"]')) return;
 
       // Cmd/Ctrl+Shift+D — emergency reset. Caught before the
       // per-key branches so it overrides everything.

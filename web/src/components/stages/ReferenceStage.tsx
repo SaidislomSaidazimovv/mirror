@@ -5,14 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Waveform } from "@/components/Waveform";
 import { MicError } from "@/components/MicError";
-import { REFERENCE_SCRIPTS } from "@/lib/demoData";
+import { L1_LABELS, REFERENCE_SCRIPTS } from "@/lib/demoData";
+import type { MicFault } from "@/hooks/useRecorder";
 import { useSession } from "@/store/session";
 import { formatSeconds } from "@/lib/utils";
 import { ease } from "@/motion/presets";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n";
 
 interface Props {
-  micError: string | null;
+  micError: MicFault | null;
   recording: boolean;
   liveSamples: number[];
   elapsed: number;
@@ -66,6 +68,7 @@ export function ReferenceStage({
   onSkipWithDemoVoice,
   hasExistingClone,
 }: Props) {
+  const t = useT();
   const l1 = useSession((s) => s.l1);
   const script = REFERENCE_SCRIPTS[l1];
   const cloning = useSession((s) => s.cloning);
@@ -124,7 +127,7 @@ export function ReferenceStage({
               back path — Skip-with-demo is the only escape. */}
           {hasExistingClone ? (
             <Button variant="ghost" size="sm" onClick={onBack}>
-              <ArrowLeft className="h-4 w-4" /> Back
+              <ArrowLeft className="h-4 w-4" /> {t.reference.back}
             </Button>
           ) : (
             <div className="w-0 sm:w-16" aria-hidden />
@@ -133,9 +136,9 @@ export function ReferenceStage({
             {/* Shortened on narrow phones — the full label
                 ("STEP 0 · REFERENCE CAPTURE · UZBEK") collides with
                 the Back button and ≤ Ns counter on the same row. */}
-            <span className="sm:hidden">REF · {l1.toUpperCase()}</span>
+            <span className="sm:hidden">{t.reference.short} · {L1_LABELS[l1]}</span>
             <span className="hidden sm:inline">
-              STEP 0 · REFERENCE CAPTURE · {l1.toUpperCase()}
+              {t.reference.badge} · {L1_LABELS[l1]}
             </span>
           </Badge>
           <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
@@ -146,13 +149,13 @@ export function ReferenceStage({
         {/* v02 §6.1 heading. */}
         <motion.div variants={itemVariants} className="text-center mb-10">
           <div className="font-stamp text-title leading-tight tracking-tighter mb-3">
-            One thing first.
+            {t.reference.title}
           </div>
           <div className="font-stamp text-2xl text-fg/60 tracking-tight">
-            Read this in your own language.
+            {t.reference.subtitle}
           </div>
           <div className="font-data text-micro text-fg/60 uppercase tracking-[0.22em] mt-3">
-            Only this recording is used to clone your voice.
+            {t.reference.only}
           </div>
         </motion.div>
 
@@ -167,7 +170,7 @@ export function ReferenceStage({
           )}
         >
           <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mb-4">
-            Reference script · {l1}
+            {t.reference.script} · {L1_LABELS[l1]}
           </div>
           {/* v02 §5.3 text-body-lg (20px / 1.5) — PP Neue Montreal /
               Switzer for the passage body. */}
@@ -182,7 +185,7 @@ export function ReferenceStage({
             className="clinical-card p-6 mb-8"
           >
             <div className="flex items-center justify-between mb-3 font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-              <span>Live input</span>
+              <span>{t.reference.live}</span>
               <span className="text-signal">REC · {formatSeconds(elapsed)}</span>
             </div>
             <Waveform
@@ -210,14 +213,14 @@ export function ReferenceStage({
               </div>
               <div className="text-center">
                 <div className="font-stamp text-lg leading-tight">
-                  Cloning your voice…
+                  {t.reference.cloning}
                 </div>
                 <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/50 mt-2 tabular-nums">
-                  ElevenLabs IVC · {cloneElapsed.toFixed(1)}s · usually 8-15s
+                  ElevenLabs IVC · {cloneElapsed.toFixed(1)}s · {t.reference.usually}
                 </div>
               </div>
               <div className="font-data text-micro text-fg/60 leading-relaxed max-w-md text-center">
-                This happens once per session.
+                {t.reference.once}
               </div>
             </div>
           ) : !recording ? (
@@ -229,11 +232,7 @@ export function ReferenceStage({
                   onChange={(e) => setConsent(e.target.checked)}
                   className="mt-1 h-4 w-4 accent-fg shrink-0"
                 />
-                <span>
-                  This is my own voice. I agree that the recording is sent to ElevenLabs
-                  to make an AI copy of it, used only for this session. Mirror asks
-                  ElevenLabs to delete the copy when I close the page.
-                </span>
+                <span>{t.reference.consent}</span>
               </label>
               <motion.button
                 onClick={onStart}
@@ -253,18 +252,18 @@ export function ReferenceStage({
                   scale: 0.96,
                   transition: { duration: 0.1, ease: ease.out },
                 }}
-                aria-label="Start reference capture"
+                aria-label={t.reference.start}
               >
                 <Mic className="h-7 w-7" strokeWidth={1.5} />
               </motion.button>
               <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-                {consent ? `Tap to record — auto-stops at ${maxSeconds}s` : "Tick the box to record"}
+                {consent ? t.reference.tap(maxSeconds) : t.reference.tick}
               </div>
-              <MicError message={micError} />
+              <MicError fault={micError} />
             </>
           ) : (
             <Button variant="signal" size="xl" onClick={onStop}>
-              <Square className="h-5 w-5" fill="currentColor" /> Stop & clone voice <ArrowRight className="h-4 w-4" />
+              <Square className="h-5 w-5" fill="currentColor" /> {t.reference.stop} <ArrowRight className="h-4 w-4" />
             </Button>
           )}
         </motion.div>
@@ -279,18 +278,17 @@ export function ReferenceStage({
             className="mt-14 pt-6 border-t border-line/60 text-center"
           >
             <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mb-2">
-              Short on time?
+              {t.reference.hurry}
             </div>
             <button
               type="button"
               onClick={onSkipWithDemoVoice}
               className="font-data text-sm text-fg/60 hover:text-fg underline underline-offset-4 decoration-line transition-colors"
             >
-              Skip and use a stock voice
+              {t.reference.skip}
             </button>
             <div className="font-data text-micro text-fg/60 mt-2 leading-relaxed max-w-md mx-auto">
-              The model sentence will be read by someone else. You can
-              record your own voice any time.
+              {t.reference.skipNote}
             </div>
           </motion.div>
         )}

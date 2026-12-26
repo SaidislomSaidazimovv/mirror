@@ -26,11 +26,12 @@ const HISTORY = 160;
 const RMS_INTERVAL_MS = 28;
 const ELAPSED_INTERVAL_MS = 90;
 
+export type MicFault = "denied" | "failed";
 export type RecorderState = "idle" | "recording" | "processing" | "error";
 
 export interface UseRecorderResult {
   state: RecorderState;
-  error: string | null;
+  error: MicFault | null;
   liveSamples: number[];
   /** Pitch and loudness since the recording started. */
   liveVoice: VoiceSample[];
@@ -56,7 +57,7 @@ export function useRecorder(
   }, [onFinish]);
 
   const [state, setState] = useState<RecorderState>("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<MicFault | null>(null);
   const [liveSamples, setLiveSamples] = useState<number[]>([]);
   const [liveVoice, setLiveVoice] = useState<VoiceSample[]>([]);
   const [elapsed, setElapsed] = useState(0);
@@ -91,7 +92,7 @@ export function useRecorder(
         return { ...result, duration };
       } catch (err) {
         console.error("finalize failed", err);
-        setError("Could not finalize the recording.");
+        setError("failed");
         setState("error");
         return null;
       } finally {
@@ -120,7 +121,7 @@ export function useRecorder(
       pipeline = await startPipeline();
     } catch (err) {
       console.error("startPipeline failed", err);
-      setError("Microphone access was denied or no device is available.");
+      setError("denied");
       setState("error");
       return false;
     }

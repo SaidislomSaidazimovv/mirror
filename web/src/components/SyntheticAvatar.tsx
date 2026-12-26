@@ -237,7 +237,8 @@ export function SyntheticAvatar({ speaking = true, sentenceId, className }: Prop
   // sentenceId is known. Silently falls back to the procedural
   // envelope if the JSON isn't reachable.
   useEffect(() => {
-    if (!sentenceId) {
+    // Only sentences with a Latin id have a recorded track.
+    if (!sentenceId || !/^[a-z_]+$/.test(sentenceId)) {
       trackRef.current = null;
       return;
     }

@@ -6,17 +6,17 @@ import { VoiceInk } from "@/components/VoiceInk";
 import { liveContour, type VoiceSample } from "@/lib/pitch";
 import { SentencePrompt } from "@/components/SentencePrompt";
 import { formatSeconds } from "@/lib/utils";
+import { useT } from "@/i18n";
 
 interface Props {
   liveVoice: VoiceSample[];
   elapsed: number;
   maxSeconds: number;
   onStop: () => void;
-  /** Optional label for whether we're recording the reference vs the target. */
-  label?: string;
 }
 
-export function RecordingStage({ liveVoice, elapsed, maxSeconds, onStop, label = "Target capture" }: Props) {
+export function RecordingStage({ liveVoice, elapsed, maxSeconds, onStop }: Props) {
+  const t = useT();
   // Most readings take 2-4 s, so the sheet starts at 4 s and widens if needed.
   const span = Math.min(maxSeconds, Math.max(4, elapsed * 1.05));
   const strokes = useMemo(() => [{ points: liveContour(liveVoice, span) }], [liveVoice, span]);
@@ -28,7 +28,7 @@ export function RecordingStage({ liveVoice, elapsed, maxSeconds, onStop, label =
         <div className="flex items-center justify-between mb-8">
           <Badge variant="live">
             <span className="inline-block w-2 h-2 rounded-full bg-fg animate-pulse" />
-            LIVE · {label}
+            {t.recording.live}
           </Badge>
           <div className="font-data text-xs text-fg/60 uppercase tracking-[0.2em]">
             <span className="text-signal">{formatSeconds(elapsed)}</span>
@@ -46,7 +46,7 @@ export function RecordingStage({ liveVoice, elapsed, maxSeconds, onStop, label =
           <VoiceInk
             strokes={strokes}
             gap={0.02}
-            label="Your voice as you speak: height is pitch, thickness is loudness"
+            label={t.recording.ink}
             className="h-52 sm:h-64"
           />
           <span
@@ -56,21 +56,21 @@ export function RecordingStage({ liveVoice, elapsed, maxSeconds, onStop, label =
           />
           {strokes[0].points.length === 0 && (
             <p className="absolute inset-0 grid place-items-center text-fg/60">
-              Speak. Your voice is the brush.
+              {t.recording.brush}
             </p>
           )}
         </div>
         <div className="mt-3 flex flex-wrap justify-between gap-x-6 gap-y-1 text-sm text-fg/60">
-          <span>Height is your pitch</span>
-          <span>Thickness is your loudness</span>
+          <span>{t.recording.height}</span>
+          <span>{t.recording.thickness}</span>
         </div>
 
         <div className="mt-8 flex flex-col items-center gap-3">
           <Button variant="outline" size="lg" onClick={onStop}>
-            <Square className="h-4 w-4" fill="currentColor" /> Stop
+            <Square className="h-4 w-4" fill="currentColor" /> {t.recording.stop}
           </Button>
           <div className="font-data text-[11px] uppercase tracking-[0.22em] text-fg/60">
-            Release <kbd className="px-1.5 py-0.5 border border-line text-fg/60 font-data">SPACE</kbd> to stop
+            {t.recording.release} <kbd className="px-1.5 py-0.5 border border-line text-fg/60 font-data">SPACE</kbd> {t.recording.toStop}
           </div>
         </div>
       </div>

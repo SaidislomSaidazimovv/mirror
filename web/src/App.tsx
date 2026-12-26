@@ -14,8 +14,11 @@ import { useRecorder } from "@/hooks/useRecorder";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useSession, type AsrProvider, type TutorLanguage } from "@/store/session";
 import { api } from "@/lib/api";
-import { comparePronunciation, mismatchPhoneme } from "@/lib/pronunciation";
-import { getDemoSentence } from "@/lib/demoData";
+import { comparePronunciation, mismatchPhoneme, toneName } from "@/lib/pronunciation";
+import { activeSentence } from "@/lib/activeSentence";
+import { measureTones, type CharTime } from "@/lib/toneScore";
+import { useProgress } from "@/lib/progress";
+import { useT } from "@/i18n";
 import { DEMO_USER } from "@/data/demoUser";
 import { sleep } from "@/lib/utils";
 import { getInstantTutor, isTone } from "@/lib/tutorFallback";
@@ -40,8 +43,35 @@ const REF_MAX_SECONDS = 10;
 
 type Mode = "main" | "reference";
 
+interface ModelClip {
+  url: string;
+  source: "elevenlabs" | "prerendered";
+  chars: CharTime[] | null;
+}
+
+/** The model voice, once per sentence and voice: a retry costs nothing. */
+const clips = new Map<string, Promise<ModelClip>>();
+function modelClip(voiceId: string, hanzi: string, token?: string): Promise<ModelClip> {
+  const key = `${voiceId}|${hanzi}`;
+  let clip = clips.get(key);
+  if (!clip) {
+    // Characters, not pinyin: given pinyin, the voice reads the letters and
+    // speech recognition does not recognise the result as Mandarin.
+    clip = api.synthesize(voiceId, hanzi, token).then((res) => {
+      if (!res.audioBase64) throw new Error("no_audio");
+      return { url: base64ToBlobUrl(res.audioBase64, "audio/mpeg"), source: res.source, chars: res.chars ?? null };
+    });
+    clips.set(key, clip);
+    clip.catch(() => clips.delete(key));
+  }
+  return clip;
+}
+
 export default function App() {
   const session = useSession();
+  useEffect(() => {
+    document.documentElement.lang = session.uiLanguage;
+  }, [session.uiLanguage]);
   const [mode, setMode] = useState<Mode>("main");
 
   /* ----------- Main loop transitions ----------- */
@@ -186,8 +216,7 @@ export default function App() {
     async (phoneme: string, transcript: string, language: TutorLanguage) => {
       // Read live state: this callback outlives sentence and L1 changes.
       const session = useSession.getState();
-      const sentence = session.customSentence ?? getDemoSentence(session.sentenceId);
-      if (!sentence) return;
+      const sentence = activeSentence(session);
       const request = ++tutorRequestRef.current;
       const stale = () => tutorRequestRef.current !== request;
       // The panel renders a spinner while OpenAI is in flight
@@ -240,14 +269,13 @@ export default function App() {
     []
   );
 
-  const onTutorLanguageChange = useCallback(
-    (lang: TutorLanguage) => {
-      const phoneme = session.mismatch && mismatchPhoneme(session.mismatch);
-      if (!phoneme) return;
-      void requestTutorExplanation(phoneme, session.lastTranscript, lang);
-    },
-    [session.mismatch, session.lastTranscript, requestTutorExplanation]
-  );
+  // The panel's own switch and the interface language both end up here.
+  useEffect(() => {
+    const { stage, tutor, tutorLoading, lastTranscript } = useSession.getState();
+    const phoneme = tutorSubject();
+    if (stage !== "diagnosis" || !phoneme || (!tutor && !tutorLoading)) return;
+    void requestTutorExplanation(phoneme, lastTranscript, session.tutorLanguage);
+  }, [session.tutorLanguage, requestTutorExplanation]);
 
   const runAnalysisAndDiagnosis = useCallback(
     async (target: Recording) => {
@@ -256,11 +284,7 @@ export default function App() {
       const session = useSession.getState();
       const attempt = attemptRef.current;
       const abandoned = () => attemptRef.current !== attempt;
-      const sentence = session.customSentence ?? getDemoSentence(session.sentenceId);
-      if (!sentence) {
-        session.fail("Demo sentence missing.");
-        return;
-      }
+      const sentence = activeSentence(session);
 
       // ----------- C.3 dual-provider ASR -----------
       // 1. Browser Web Speech API is primary (sub-second, started in
@@ -333,13 +357,17 @@ export default function App() {
       );
 
       const noSpeech = transcript.length === 0;
-      const { mismatch, matchPct } = comparePronunciation(sentence.hanzi, transcript);
+      const { mismatch, matchPct, present } = comparePronunciation(sentence.hanzi, transcript);
       session.setCharCoveragePct(matchPct);
       session.setMismatch(noSpeech ? null : mismatch);
 
       // Starts before the pause below so the panel is often ready in time.
       const phoneme = mismatch && !noSpeech ? mismatchPhoneme(mismatch) : null;
       if (phoneme) void requestTutorExplanation(phoneme, transcript, session.tutorLanguage);
+
+      // The model voice is needed on the next screen anyway; asking for it now
+      // also lets the tones be measured against it.
+      if (!noSpeech) void prepareModel(target.url, matchPct, present);
 
       // Long enough to see which syllable was flagged.
       await sleep(700);
@@ -355,47 +383,62 @@ export default function App() {
     [requestTutorExplanation]
   );
 
-  const onDiagnosisContinue = useCallback(async () => {
+  /** Fetches the model voice, then measures the attempt against it. */
+  const prepareModel = useCallback(
+    async (attemptUrl: string, matchPct: number, present: boolean[]) => {
+      const session = useSession.getState();
+      const attempt = attemptRef.current;
+      const { hanzi } = activeSentence(session);
+      const voiceId = session.clone?.voiceId ?? DEMO_USER.voiceId;
+      if (!voiceId || voiceId === "demo-fallback") {
+        // No usable voice — GoldenStage says so instead of silently swapping
+        // to a recording of a different speaker.
+        session.setGolden(null);
+        session.setGoldenError("no_voice_id");
+        session.setTones("no_model");
+        return;
+      }
+      let clip: ModelClip;
+      try {
+        clip = await modelClip(voiceId, hanzi, session.clone?.voiceToken);
+      } catch (err) {
+        if (attemptRef.current !== attempt) return;
+        // Never substitute a different speaker's voice.
+        session.setGolden(null);
+        session.setGoldenError(err instanceof Error ? err.message : "synth_failed");
+        session.setTones("no_model");
+        return;
+      }
+      if (attemptRef.current !== attempt) return;
+      session.setGolden({ url: clip.url, source: clip.source });
+      // Half a different sentence has no syllables to line up.
+      const report =
+        matchPct < 50
+          ? "mismatch"
+          : await measureTones(hanzi, clip.chars, clip.url, attemptUrl, present).catch(() => "quiet" as const);
+      if (attemptRef.current !== attempt) return;
+      session.setTones(report);
+      if (typeof report === "string") return;
+      useProgress.getState().record(hanzi, report.results);
+      // Every syllable was recognised, but the melody of one was off.
+      const subject = tutorSubject();
+      if (subject && !useSession.getState().mismatch) {
+        void requestTutorExplanation(subject, "", useSession.getState().tutorLanguage);
+      }
+    },
+    [requestTutorExplanation]
+  );
+
+  const onDiagnosisContinue = useCallback(() => {
+    const { targetRecording, goldenError, charCoveragePct, lastTranscript } = useSession.getState();
     session.goto("golden");
-    await produceGoldenVoice();
-  }, [session]);
-
-  const produceGoldenVoice = useCallback(async () => {
-    const sentence = session.customSentence ?? getDemoSentence(session.sentenceId);
-    if (!sentence) return;
-
-    // session.clone is guaranteed to be set by the time we reach this
-    // stage: IdleStage refuses to start recording without it. The
-    // ?? on the next line is therefore defense-in-depth only.
-    const attempt = attemptRef.current;
-    const voiceId = session.clone?.voiceId ?? DEMO_USER.voiceId;
-    if (!voiceId || voiceId === "demo-fallback") {
-      // No usable voice ID — surface that to GoldenStage so it can
-      // show the "Audio unavailable" state instead of silently
-      // swapping to a bundled MP3 of a different speaker.
-      session.setGolden(null);
-      session.setGoldenError("no_voice_id");
-      return;
+    if (goldenError && targetRecording) {
+      // It failed while the diagnosis was on screen; ask once more.
+      session.setGoldenError(null);
+      const { hanzi } = activeSentence(useSession.getState());
+      void prepareModel(targetRecording.url, charCoveragePct ?? 0, comparePronunciation(hanzi, lastTranscript).present);
     }
-    try {
-      // Characters, not pinyin: given pinyin, the voice reads the letters and
-      // speech recognition does not recognise the result as Mandarin.
-      const res = await api.synthesize(voiceId, sentence.hanzi, session.clone?.voiceToken);
-      if (attemptRef.current !== attempt) return;
-      const audio = base64ToBlobUrl(res.audioBase64, "audio/mpeg");
-      session.setGolden({ url: audio, source: res.source });
-    } catch (err) {
-      if (attemptRef.current !== attempt) return;
-      // Live synthesis failed (network, timeout, ElevenLabs down).
-      // Production policy: never substitute a different speaker's
-      // voice. Clear the golden clip and let GoldenStage render
-      // the explicit "Audio unavailable" error UI.
-      session.setGolden(null);
-      session.setGoldenError(
-        err instanceof Error ? err.message : "synth_failed"
-      );
-    }
-  }, [session]);
+  }, [session, prepareModel]);
 
   const onGoldenContinue = useCallback(() => session.goto("mirror"), [session]);
 
@@ -581,10 +624,7 @@ export default function App() {
           </StageView>
         ) : session.stage === "diagnosis" ? (
           <StageView stageKey="diagnosis" variant="slam">
-            <DiagnosisStage
-              onContinue={onDiagnosisContinue}
-              onTutorLanguageChange={onTutorLanguageChange}
-            />
+            <DiagnosisStage onContinue={onDiagnosisContinue} />
           </StageView>
         ) : session.stage === "no_speech" ? (
           <StageView stageKey="no_speech" variant="slide">
@@ -604,7 +644,7 @@ export default function App() {
           </StageView>
         ) : (
           <StageView stageKey="error" variant="fade">
-            <ErrorView message={session.error ?? "Unknown error"} onReset={resetAttempt} />
+            <ErrorView message={session.error ?? ""} onReset={resetAttempt} />
           </StageView>
         )}
       </main>
@@ -613,19 +653,30 @@ export default function App() {
   );
 }
 
+/** What the tutor should talk about: the syllable that was misheard, or else
+ *  the first tone that measured wrong. */
+function tutorSubject(): string | null {
+  const { mismatch, tones } = useSession.getState();
+  if (mismatch) return mismatchPhoneme(mismatch);
+  const off = tones && typeof tones !== "string" && tones.results.find((r) => r.verdict === "off");
+  return off ? toneName(off.syllable) : null;
+}
+
 function ErrorView({ message, onReset }: { message: string; onReset: () => void }) {
+  const t = useT();
   return (
     <div className="container py-20 text-center">
-      <div className="font-stamp text-3xl text-signal mb-4">FAULT</div>
+      <div className="font-stamp text-3xl text-signal mb-4">{t.common.fault}</div>
       <p className="text-fg/60 font-data text-sm mb-6">{message}</p>
       <button onClick={onReset} className="font-stamp text-sm uppercase tracking-tighter border border-line px-5 h-10">
-        Reset
+        {t.common.reset}
       </button>
     </div>
   );
 }
 
 function Footer() {
+  const t = useT();
   return (
     <footer className="border-t border-line/60">
       <div className="container flex flex-col md:flex-row md:items-center md:justify-between gap-1 md:gap-6 py-3 font-data text-micro uppercase tracking-[0.22em] text-fg/60">
@@ -634,10 +685,9 @@ function Footer() {
             the footer at micro size so it lives in the build without
             crowding the hero stages. */}
         <span className="md:text-center italic normal-case tracking-tight text-fg/60">
-          The first voice system where you compete against your own
-          fluent self.
+          {t.common.tagline}
         </span>
-        <span>Tashkent → World</span>
+        <span>{t.common.place}</span>
       </div>
     </footer>
   );

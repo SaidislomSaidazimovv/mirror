@@ -1,10 +1,18 @@
 import { Converter } from "opencc-js/t2cn";
-import { pinyin } from "pinyin-pro";
+import { customPinyin, pinyin } from "pinyin-pro";
+import type { Dictionary } from "@/i18n";
 import { stripPunctuation } from "@/lib/speechRecognition";
 
 /** Recognisers sometimes answer in traditional characters, which pinyin-pro
  *  reads one by one: 歡 becomes huān where 欢 in 喜欢 is a light huan. */
 const simplify = Converter({ from: "t", to: "cn" });
+
+// Everyday words whose second syllable is light in speech; pinyin-pro gives
+// it a full tone.
+customPinyin({
+  谢谢: "xiè xie", 早上: "zǎo shang", 晚上: "wǎn shang", 地方: "dì fang", 时候: "shí hou",
+  朋友: "péng you", 学生: "xué sheng", 先生: "xiān sheng", 东西: "dōng xi",
+});
 
 /**
  * Compares what the recogniser heard with the target by SOUND, not by
@@ -74,6 +82,8 @@ export interface Comparison {
   mismatch: Mismatch | null;
   /** Share of syllables that matched, 0-100. Extra syllables count against it. */
   matchPct: number;
+  /** For each target syllable, whether anything was heard in its place. */
+  present: boolean[];
 }
 
 /** Aligns by edit distance, so one dropped or extra syllable does not make
@@ -81,7 +91,7 @@ export interface Comparison {
 export function comparePronunciation(target: string, transcript: string): Comparison {
   const e = toSyllables(target);
   const h = toSyllables(transcript);
-  if (e.length === 0) return { mismatch: null, matchPct: 0 };
+  if (e.length === 0) return { mismatch: null, matchPct: 0, present: [] };
 
   // A near miss is cheaper than an unrelated syllable, so 学 pairs with 雪.
   const cost = (a: Syllable, b: Syllable) =>
@@ -118,6 +128,7 @@ export function comparePronunciation(target: string, transcript: string): Compar
         ? null
         : { index, kind: heard ? kindOf(e[index], heard) : "missing", expected: e[index], heard },
     matchPct: Math.round((matched / Math.max(e.length, h.length)) * 100),
+    present: paired.map((p) => p !== null),
   };
 }
 
@@ -128,64 +139,46 @@ const INITIAL_IPA: Record<string, string> = {
 
 const risingThird = (s: Syllable) => s.tone === 3 && s.spoken === 2;
 
+/** A tone as the tutor names it. */
+export const toneName = (s: Syllable): string =>
+  risingThird(s) ? "tone 3 rising" : s.tone ? `tone ${s.tone}` : "neutral tone";
+
 /** The sound to work on, as the tutor names it: IPA, or "tone 2". */
 export function mismatchPhoneme(m: Mismatch): string | null {
   if (m.kind === "missing" || m.kind === "syllable") return null;
-  if (m.kind === "tone" && risingThird(m.expected)) return "tone 3 rising";
-  if (m.kind === "tone") return m.expected.tone ? `tone ${m.expected.tone}` : "neutral tone";
+  if (m.kind === "tone") return toneName(m.expected);
   if (m.kind === "initial") return INITIAL_IPA[m.expected.initial] ?? (m.expected.initial || null);
   if (m.expected.final.startsWith("ü")) return "y";
   return /ng$/.test(m.expected.final) && !/ng$/.test(m.heard?.final ?? "") ? "ŋ" : m.expected.final;
 }
 
-const TONE_SHAPE = ["is short and light", "stays high and level", "rises", "dips low", "falls sharply"];
-
-const INITIAL_CUE: Record<string, string> = {
-  zh: "Curl the tongue tip up behind the gum ridge; no puff of air.",
-  ch: "Curl the tongue tip up behind the gum ridge and add a strong puff of air.",
-  sh: "Curl the tongue tip up behind the gum ridge and let the air hiss.",
-  r: "Same place as sh, but with the voice on. Do not roll it.",
-  j: "Tongue tip down behind the lower teeth, lips spread; no puff of air.",
-  q: "Like j, with a strong puff of air.",
-  x: "Tongue tip down behind the lower teeth, lips spread, air hissing.",
-  z: "Tongue tip at the teeth, like a short ts with no puff of air.",
-  c: "Like ts with a strong puff of air.",
-  b: "Lips closed, no puff of air.",
-  p: "Lips closed, then a strong puff of air.",
-  d: "No puff of air.",
-  t: "Add a strong puff of air.",
-  g: "No puff of air.",
-  k: "Add a strong puff of air.",
-  h: "Friction at the back of the mouth.",
-};
+type Words = Dictionary["diagnosis"];
 
 /** One plain sentence on what differed and one on what to do about it. */
-export function describeMismatch(m: Mismatch): { detail: string; from: string; to: string } | null {
+export function describeMismatch(m: Mismatch, t: Words): { detail: string; from: string; to: string } | null {
   const { expected: e, heard: h, kind } = m;
   if (!h) return null;
   if (kind === "tone") {
-    const name = e.tone ? `Tone ${e.tone}` : "The neutral tone";
-    const should = risingThird(e) ? "rises before another third tone" : TONE_SHAPE[e.tone];
-    return {
-      detail: `Right sounds, wrong tone. ${name} ${should}; the one heard ${TONE_SHAPE[h.spoken]}.`,
-      from: e.pinyin,
-      to: h.pinyin,
-    };
+    const should = risingThird(e) ? t.risesBeforeThird : t.toneActs[e.tone];
+    return { detail: t.toneDetail(t.toneNames[e.tone], should, t.toneActs[h.spoken]), from: e.pinyin, to: h.pinyin };
   }
   if (kind === "initial") {
     return {
-      detail: `The first consonant differs. ${INITIAL_CUE[e.initial] ?? ""}`.trim(),
-      from: e.initial || "no consonant",
-      to: h.initial || "no consonant",
+      detail: t.initialDetail(t.initials[e.initial] ?? "").trim(),
+      from: e.initial || t.noConsonant,
+      to: h.initial || t.noConsonant,
     };
   }
   if (kind === "final") {
+    const nasal = [/ng$/.test(e.final), /ng$/.test(h.final)];
     const cue = e.final.startsWith("ü")
-      ? "Hold the tongue as for i, then round the lips tightly."
-      : /ng$/.test(e.final)
-        ? "End with the back of the tongue raised, not the tip."
-        : "";
-    return { detail: `The vowel part differs. ${cue}`.trim(), from: e.final, to: h.final };
+      ? t.finalUmlaut
+      : nasal[0] && !nasal[1]
+        ? t.finalNg
+        : nasal[1] && /n$/.test(e.final)
+          ? t.finalN
+          : "";
+    return { detail: t.finalDetail(cue).trim(), from: e.final, to: h.final };
   }
-  return { detail: "A different syllable was heard. Slow down and say it again.", from: e.pinyin, to: h.pinyin };
+  return { detail: t.syllableDetail, from: e.pinyin, to: h.pinyin };
 }

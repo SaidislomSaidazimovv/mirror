@@ -14,6 +14,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { L1, DemoSentence } from "@/lib/demoData";
 import type { Mismatch } from "@/lib/pronunciation";
+import type { NoTones, ToneReport } from "@/lib/toneScore";
 
 export type Stage =
   | "idle"
@@ -50,6 +51,13 @@ export interface GoldenClip {
 
 export type TutorLanguage = "uz" | "ru" | "en";
 
+const browserLanguage = (): TutorLanguage => {
+  const code = typeof navigator === "undefined" ? "" : navigator.language.slice(0, 2);
+  return code === "uz" || code === "ru" ? code : "en";
+};
+/** Only Uzbek and Russian say anything about the learner's first language. */
+const firstLanguage: Partial<Record<TutorLanguage, L1>> = { uz: "uzbek", ru: "russian" };
+
 export interface TutorExplanation {
   explanation: string;
   tip: string;
@@ -74,7 +82,7 @@ interface SessionState {
   /** User-supplied sentence created via /api/translate. When set,
    *  takes priority over `sentenceId` everywhere — App.tsx reads
    *  `getActiveSentence()` rather than calling `getDemoSentence`
-   *  directly. Selecting one of the three built-in sentences clears
+   *  directly. Selecting one of the built-in sentences clears
    *  this back to null. */
   customSentence: DemoSentence | null;
   setCustomSentence: (s: DemoSentence | null) => void;
@@ -108,6 +116,10 @@ interface SessionState {
   mismatch: Mismatch | null;
   setMismatch: (m: Mismatch | null) => void;
 
+  /** Tone by tone, from the sound. Null until the model voice has arrived. */
+  tones: ToneReport | NoTones | null;
+  setTones: (t: ToneReport | NoTones | null) => void;
+
   /** What the ASR (browser OR Whisper) actually heard. Empty if no-speech. */
   lastTranscript: string;
   setLastTranscript: (t: string) => void;
@@ -136,7 +148,12 @@ interface SessionState {
   goldenError: string | null;
   setGoldenError: (e: string | null) => void;
 
-  /* ----- Gemini-powered native-language tutor ----- */
+  /* ----- Languages ----- */
+  uiLanguage: TutorLanguage;
+  /** The tutor follows; its own switch can still differ afterwards. */
+  setUiLanguage: (l: TutorLanguage) => void;
+
+  /* ----- Native-language tutor ----- */
   tutorLanguage: TutorLanguage;
   setTutorLanguage: (l: TutorLanguage) => void;
 
@@ -167,7 +184,7 @@ interface SessionState {
 export const useSession = create<SessionState>()(
   persist(
     (set) => ({
-  l1: "russian",
+  l1: firstLanguage[browserLanguage()] ?? "russian",
   sentenceId: "wo_xi_huan_xue_zhong_wen",
   // Setting a built-in sentence clears any active custom one — the
   // two are mutually exclusive sources of truth for "what is the
@@ -188,6 +205,7 @@ export const useSession = create<SessionState>()(
       error: null,
       targetRecording: null,
       mismatch: null,
+      tones: null,
       lastTranscript: "",
       asrProvider: "none",
       asrReason: null,
@@ -217,6 +235,9 @@ export const useSession = create<SessionState>()(
   mismatch: null,
   setMismatch: (mismatch) => set({ mismatch }),
 
+  tones: null,
+  setTones: (tones) => set({ tones }),
+
   lastTranscript: "",
   setLastTranscript: (lastTranscript) => set({ lastTranscript }),
 
@@ -239,7 +260,11 @@ export const useSession = create<SessionState>()(
   goldenError: null,
   setGoldenError: (goldenError) => set({ goldenError }),
 
-  tutorLanguage: "uz",
+  uiLanguage: browserLanguage(),
+  setUiLanguage: (uiLanguage) =>
+    set((s) => ({ uiLanguage, tutorLanguage: uiLanguage, l1: firstLanguage[uiLanguage] ?? s.l1 })),
+
+  tutorLanguage: browserLanguage(),
   setTutorLanguage: (tutorLanguage) => set({ tutorLanguage }),
 
   tutor: null,
@@ -275,6 +300,7 @@ export const useSession = create<SessionState>()(
         l1: state.l1,
         sentenceId: state.sentenceId,
         tutorLanguage: state.tutorLanguage,
+        uiLanguage: state.uiLanguage,
       }),
       version: 2,
     }

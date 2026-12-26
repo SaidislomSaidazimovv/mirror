@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { useSession, type TutorLanguage } from "@/store/session";
 import { Sparkles, Loader2 } from "lucide-react";
+import { useT } from "@/i18n";
 
 /**
  * AI Tutor panel — native-language explanation under
@@ -14,17 +15,14 @@ import { Sparkles, Loader2 } from "lucide-react";
  * Gemini call is in flight the panel shows the offline-library
  * fallback so the user never sees an empty placeholder.
  */
-interface Props {
-  onLanguageChange?: (lang: TutorLanguage) => void;
-}
-
 const LANGUAGE_OPTIONS: { code: TutorLanguage; label: string; native: string }[] = [
   { code: "uz", label: "UZ", native: "O'zbek" },
   { code: "ru", label: "RU", native: "Русский" },
   { code: "en", label: "EN", native: "English" },
 ];
 
-export function AITutorPanel({ onLanguageChange }: Props) {
+export function AITutorPanel() {
+  const t = useT();
   const tutor = useSession((s) => s.tutor);
   const loading = useSession((s) => s.tutorLoading);
   const language = useSession((s) => s.tutorLanguage);
@@ -33,7 +31,6 @@ export function AITutorPanel({ onLanguageChange }: Props) {
   const handleSwitch = (code: TutorLanguage) => {
     if (code === language) return;
     setTutorLanguage(code);
-    onLanguageChange?.(code);
   };
 
   // Header label tracks the actual provider that produced the
@@ -45,7 +42,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
     tutor?.source === "gemini"
       ? "Gemini Flash"
       : tutor?.source === "fallback"
-        ? "Offline library"
+        ? t.tutor.library
         : "OpenAI";
 
   return (
@@ -62,11 +59,11 @@ export function AITutorPanel({ onLanguageChange }: Props) {
           <div className="flex items-center gap-2">
             <Sparkles className="h-3.5 w-3.5 text-fg/60 shrink-0" strokeWidth={1.5} />
             <span className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-              {tutor?.source === "guide" ? "Tutor · Tone guide" : `AI Tutor · ${providerLabel}`}
+              {tutor?.source === "guide" ? t.tutor.guide : `${t.tutor.ai} · ${providerLabel}`}
             </span>
           </div>
 
-          <div className="flex items-center gap-1 self-start sm:self-auto" role="tablist" aria-label="Tutor language">
+          <div className="flex items-center gap-1 self-start sm:self-auto" role="tablist" aria-label={t.tutor.languages}>
             {LANGUAGE_OPTIONS.map((opt) => (
               <button
                 key={opt.code}
@@ -97,7 +94,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
           <div className="flex items-center gap-3 text-fg/60 font-data text-sm py-2">
             <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
             <span className="uppercase tracking-[0.18em] text-meta">
-              Analyzing with OpenAI…
+              {t.tutor.working}
             </span>
           </div>
         ) : tutor ? (
@@ -108,7 +105,7 @@ export function AITutorPanel({ onLanguageChange }: Props) {
 
             <div className="border-l-2 border-fg/40 pl-4 py-1">
               <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mb-1">
-                Try this
+                {t.tutor.tryThis}
               </div>
               <p className="font-sans text-sm text-fg/70 leading-relaxed">{tutor.tip}</p>
             </div>
@@ -116,19 +113,19 @@ export function AITutorPanel({ onLanguageChange }: Props) {
             <div className="mt-5 flex items-center justify-between font-data text-micro uppercase tracking-[0.2em] text-fg/60">
               <span>
                 {tutor.source === "openai"
-                  ? "OpenAI · Live"
+                  ? `OpenAI · ${t.tutor.live}`
                   : tutor.source === "gemini"
-                    ? "Gemini · Live"
+                    ? `Gemini · ${t.tutor.live}`
                     : tutor.source === "guide"
-                      ? "Written guide"
-                    : "Offline fallback"}
+                      ? t.tutor.written
+                    : t.tutor.offline}
               </span>
-              <span>Lang · {tutor.language.toUpperCase()}</span>
+              <span>{t.tutor.lang} · {tutor.language.toUpperCase()}</span>
             </div>
           </>
         ) : (
           <div className="font-data text-sm text-fg/60 py-2">
-            No explanation available yet.
+            {t.tutor.none}
           </div>
         )}
       </div>

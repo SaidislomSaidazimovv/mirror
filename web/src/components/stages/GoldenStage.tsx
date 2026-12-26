@@ -7,6 +7,7 @@ import { useActiveSentence } from "@/lib/activeSentence";
 import { ToneStaff } from "@/components/ToneStaff";
 import { PitchCompare } from "@/components/PitchCompare";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n";
 
 // Discrete playback rates exposed to the user — useful for picking
 // apart Mandarin consonant clusters at slow rates and quickly
@@ -33,6 +34,7 @@ interface Props {
  *     the audio is playing.
  */
 export function GoldenStage({ onContinue, onRetry }: Props) {
+  const t = useT();
   const golden = useSession((s) => s.golden);
   const goldenError = useSession((s) => s.goldenError);
   const clone = useSession((s) => s.clone);
@@ -267,8 +269,8 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
     golden?.source === "elevenlabs"
       ? "ElevenLabs"
       : golden?.source === "prerendered"
-      ? "Pre-rendered fallback"
-      : "Awaiting clip";
+      ? t.golden.prerendered
+      : t.golden.awaiting;
 
   // Mirror the session's goldenError into the local audioMissing flag
   // — App.tsx flips goldenError when /api/synth fails or the clone
@@ -307,7 +309,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
         <div className="flex flex-wrap items-center justify-between gap-2 mb-10">
           <Badge variant="gold">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-gold animate-pulse" />
-            {ownVoice ? "GOLDEN VOICE · YOUR CLONED VOICE" : "MODEL VOICE · STOCK SPEAKER"}
+            {ownVoice ? t.golden.own : t.golden.stock}
           </Badge>
           <span className="font-data text-[11px] uppercase tracking-[0.22em] text-fg/60">
             {providerLabel}
@@ -319,14 +321,14 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
             width, so we step down through 36/48/60 below md. The
             hanzi line follows the same scale curve. */}
         <div className="text-center mb-10">
-          <h1 className="font-stamp text-4xl sm:text-5xl md:text-6xl lg:text-display text-fg leading-none wrap-break-word">
-            {ownVoice ? "YOUR VOICE," : "MODEL VOICE,"}
+          <h1 className="font-stamp text-4xl sm:text-5xl md:text-6xl lg:text-display text-fg leading-none uppercase wrap-break-word">
+            {t.golden.headline(ownVoice)[0]}
             <br />
-            IN MANDARIN.
+            {t.golden.headline(ownVoice)[1]}
           </h1>
           <div className="mt-8">
             <ToneStaff
-              hanzi={sentence?.hanzi ?? ""}
+              hanzi={sentence.hanzi}
               size="compact"
               progress={done && !playing ? 1 : durationSec ? currentSec / durationSec : 0}
             />
@@ -344,7 +346,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
           }}
         >
           <div className="flex items-center justify-between mb-5 font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-            <span>Voice ID · {clone?.voiceId?.slice(0, 12) ?? "demo-fallback"}</span>
+            <span>{t.golden.voiceId} · {clone?.voiceId?.slice(0, 12) ?? "demo-fallback"}</span>
             <span
               className={
                 audioMissing
@@ -355,12 +357,12 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
               }
             >
               {audioMissing
-                ? "AUDIO MISSING"
+                ? t.golden.missing
                 : synthesizing
-                  ? "SYNTHESIZING"
+                  ? t.golden.synthesizing
                   : playing
-                    ? "PLAYING"
-                    : "READY"}
+                    ? t.golden.playing
+                    : t.golden.ready}
             </span>
           </div>
 
@@ -372,7 +374,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
               <Loader2 className="h-7 w-7 text-gold animate-spin" strokeWidth={1.5} />
               <div className="text-center">
                 <div className="font-stamp text-lg leading-tight text-fg">
-                  {ownVoice ? "Synthesizing your voice…" : "Synthesizing the model voice…"}
+                  {ownVoice ? t.golden.waitOwn : t.golden.waitStock}
                 </div>
                 <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/50 mt-1.5 tabular-nums">
                   ElevenLabs · {synthElapsed.toFixed(1)}s
@@ -491,7 +493,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
           <div className="flex items-center gap-3">
             <Gauge className="h-3.5 w-3.5 text-fg/50 shrink-0 ml-1" strokeWidth={1.5} />
             <span className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mr-2 hidden md:inline">
-              Speed
+              {t.golden.speed}
             </span>
             <div className="flex items-center gap-1 flex-1 flex-wrap justify-center md:justify-start">
               {PLAYBACK_RATES.map((rate) => (
@@ -509,7 +511,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
                       ? "border-gold text-gold bg-gold/5"
                       : "border-line text-fg/50 hover:text-fg hover:border-fg/30"
                   )}
-                  aria-label={`Playback speed ${rate}x`}
+                  aria-label={t.golden.speedLabel(rate)}
                 >
                   {rate}×
                 </button>
@@ -526,10 +528,10 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
             aria-hidden
           />
           <span>
-            {ownVoice ? "AI clone of your voice" : "Stock voice"} ·{" "}
-            {durationSec !== null ? durationSec.toFixed(1) : "—"}s synthesized
+            {ownVoice ? t.golden.clone : t.golden.stockVoice} ·{" "}
+            {t.golden.seconds(durationSec !== null ? durationSec.toFixed(1) : "—")}
             {playbackRate !== 1 && (
-              <span className="ml-2 text-gold">· {playbackRate}× speed</span>
+              <span className="ml-2 text-gold">· {t.golden.atSpeed(playbackRate)}</span>
             )}
           </span>
         </div>
@@ -545,9 +547,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
             <div className="flex items-start gap-3">
               <AlertTriangle className="h-4 w-4 text-signal mt-0.5 shrink-0" />
               <div className="text-sm font-data text-fg/70 leading-relaxed">
-                <strong className="text-fg">Audio unavailable.</strong> The
-                live synthesis call didn't return. We deliberately don't
-                play a substitute. Try again, or check your network.
+                <strong className="text-fg">{t.golden.unavailable}</strong> {t.golden.unavailableBody}
               </div>
             </div>
           </div>
@@ -576,16 +576,16 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
           >
             {playing ? (
               <>
-                <Pause className="h-4 w-4" /> Pause
+                <Pause className="h-4 w-4" /> {t.golden.pause}
               </>
             ) : (
               <>
-                <Play className="h-4 w-4" /> {done ? "Replay" : "Play"}
+                <Play className="h-4 w-4" /> {done ? t.golden.replay : t.golden.play}
               </>
             )}
           </Button>
           <Button variant="outline" size="lg" onClick={onRetry}>
-            <RotateCcw className="h-4 w-4" /> Retry capture
+            <RotateCcw className="h-4 w-4" /> {t.golden.retry}
           </Button>
           <Button
             variant="gold"
@@ -593,7 +593,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
             onClick={onContinue}
             disabled={!done && !audioMissing && !!golden}
           >
-            Mirror the lips <ArrowRight className="h-4 w-4" />
+            {t.golden.mirror} <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
       </div>

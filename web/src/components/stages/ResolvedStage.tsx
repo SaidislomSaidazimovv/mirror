@@ -3,6 +3,9 @@ import { Download } from "lucide-react";
 import { motion } from "motion/react";
 import { useSession } from "@/store/session";
 import { DEMO_SENTENCES } from "@/lib/demoData";
+import { useT } from "@/i18n";
+import { nextSentence, useProgress } from "@/lib/progress";
+import { onClip, tally, warpToModel } from "@/lib/toneScore";
 import { useActiveSentence } from "@/lib/activeSentence";
 import { ease } from "@/motion/presets";
 import { cn } from "@/lib/utils";
@@ -26,20 +29,26 @@ interface Props {
 interface StepRow {
   key: string;
   num: string;
-  label: string;
+  words: [label: string, note: string];
   value: number | null;
-  note: string;
+  /** In place of a percentage, when there are too few to speak of one. */
+  shown?: string;
 }
 
 export function ResolvedStage({ onAgain, onNext }: Props) {
+  const t = useT();
   const sentenceId = useSession((s) => s.sentenceId);
   const setSentenceId = useSession((s) => s.setSentenceId);
   const sentence = useActiveSentence();
   const attempts = useSession((s) => s.attemptsThisSession);
 
   const mismatch = useSession((s) => s.mismatch);
-  const you = useContour(useSession((s) => s.targetRecording)?.url);
-  const model = useContour(useSession((s) => s.golden)?.url);
+  const tones = useSession((s) => s.tones);
+  const report = tones && typeof tones !== "string" ? tones : null;
+  const raw = useContour(useSession((s) => s.targetRecording)?.url);
+  const you = useMemo(() => (raw && report ? warpToModel(raw, report) : raw), [raw, report]);
+  const clip = useContour(useSession((s) => s.golden)?.url);
+  const model = useMemo(() => (clip && report ? onClip(clip, report) : clip), [clip, report]);
   const strokes = useMemo(
     () => [{ points: model ?? [], color: GOLD, weight: 1.3 }, { points: you ?? [], weight: 0.6 }],
     [you, model]
@@ -58,11 +67,15 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
       ? null
       : Math.round(Math.max(0, Math.min(1, asrConfidence)) * 100);
 
+  // Clear verdicts only; "unclear" says nothing either way.
+  const score = report && tally(report.results);
+
   const rows: StepRow[] = [
-    { key: "speak", num: "01", label: "Clarity", value: heardPct, note: "engine confidence" },
-    { key: "diagnose", num: "02", label: "Syllables", value: charCoveragePct, note: "matched" },
-    { key: "golden", num: "03", label: "Model voice", value: goldenListenedPct, note: "listened" },
-    { key: "mirror", num: "04", label: "Mirror", value: peakMirrorAlignmentPct, note: "best match" },
+    { key: "speak", num: "01", words: t.resolved.rows.speak, value: heardPct },
+    { key: "diagnose", num: "02", words: t.resolved.rows.diagnose, value: charCoveragePct },
+    { key: "tones", num: "", words: t.resolved.rows.tones, value: score?.of ? (score.ok / score.of) * 100 : null, shown: `${score?.ok}/${score?.of}` },
+    { key: "golden", num: "03", words: t.resolved.rows.golden, value: goldenListenedPct },
+    { key: "mirror", num: "04", words: t.resolved.rows.mirror, value: peakMirrorAlignmentPct },
   ];
 
   // Sequential reveal — 120ms between rows (top of v02 §7.3 range)
@@ -85,9 +98,7 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
   }, []);
 
   const handleNext = () => {
-    const idx = DEMO_SENTENCES.findIndex((s) => s.id === sentenceId);
-    const next = DEMO_SENTENCES[(idx + 1) % DEMO_SENTENCES.length];
-    setSentenceId(next.id);
+    setSentenceId(nextSentence(DEMO_SENTENCES, useProgress.getState(), sentenceId).id);
     onNext();
   };
 
@@ -95,7 +106,7 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
     <div className="container py-8 sm:py-12 grid place-items-center grid-cols-[minmax(0,1fr)] text-center">
       <div className="w-full">
         <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mb-6">
-          Loop {attempts.toString().padStart(2, "0")} · resolved
+          {t.resolved.loop(attempts.toString().padStart(2, "0"))}
         </div>
 
         <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-10 lg:gap-14 items-center">
@@ -103,15 +114,15 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
         {sentence && (
           <div className="relative bg-white shadow-4 px-5 pt-9 pb-7 sm:px-10">
             <ToneStaff hanzi={sentence.hanzi} size="compact" flagged={mismatch?.index} />
-            <VoiceInk strokes={strokes} label="Your voice over the model voice" className="h-44 sm:h-52 mt-8" />
+            <VoiceInk strokes={strokes} label={t.resolved.over} className="h-44 sm:h-52 mt-8" />
             <div className="mt-6 flex items-end justify-between gap-4 text-left">
               <div className="text-sm text-fg/70 space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-1.5 rounded-full bg-fg" aria-hidden /> You
+                  <span className="w-5 h-1.5 rounded-full bg-fg" aria-hidden /> {t.common.you}
                 </div>
                 {model && model.length > 0 && (
                   <div className="flex items-center gap-2">
-                    <span className="w-5 h-1.5 rounded-full bg-gold" aria-hidden /> Model voice
+                    <span className="w-5 h-1.5 rounded-full bg-gold" aria-hidden /> {t.common.modelVoice}
                   </div>
                 )}
               </div>
@@ -138,10 +149,10 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
               </span>
               <div className="flex flex-col sm:contents min-w-0">
                 <span className="font-stamp text-lg sm:text-xl text-fg wrap-break-word">
-                  {row.label}
+                  {row.words[0]}
                 </span>
                 <span className="font-data text-[11px] sm:text-micro uppercase tracking-[0.22em] text-fg/60 mt-0.5 sm:mt-0">
-                  {row.note}
+                  {row.words[1]}
                 </span>
               </div>
               <span
@@ -154,7 +165,7 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
                       : "text-fg"
                 )}
               >
-                {row.value === null ? "—" : `${row.value}%`}
+                {row.value === null ? "—" : (row.shown ?? `${row.value}%`)}
               </span>
             </motion.div>
           ))}
@@ -168,14 +179,14 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
           className="mt-8 flex flex-col items-center gap-3"
         >
           <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-            Practice readout, not an assessment
+            {t.resolved.note}
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 mt-4">
             <Button size="lg" onClick={handleNext}>
-              Try another sentence
+              {t.resolved.next}
             </Button>
             <Button variant="outline" size="lg" onClick={onAgain}>
-              Start over
+              {t.resolved.again}
             </Button>
             {sentence && you && you.length > 0 && (
               <Button
@@ -185,7 +196,7 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
                   void savePrint({ hanzi: sentence.hanzi, pinyin: sentence.pinyin, you, model: model ?? [] })
                 }
               >
-                <Download className="h-4 w-4" /> Save as picture
+                <Download className="h-4 w-4" /> {t.resolved.save}
               </Button>
             )}
           </div>
