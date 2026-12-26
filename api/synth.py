@@ -133,31 +133,13 @@ def _owns_voice(voice_id: str, token: Any) -> bool:
 # --- end shared voice token ---
 
 
-def _char_times(alignment: Any) -> list[list[Any]] | None:
-    """[[character, start, end], ...] in seconds, or None when the reply does
-    not have the documented shape. The browser needs these to score tones."""
-    try:
-        rows = [
-            [str(c), round(float(a), 3), round(float(b), 3)]
-            for c, a, b in zip(
-                alignment["characters"],
-                alignment["character_start_times_seconds"],
-                alignment["character_end_times_seconds"],
-                strict=True,
-            )
-        ]
-    except (KeyError, TypeError, ValueError):
-        return None
-    return rows or None
-
-
 def _call_elevenlabs(voice_id: str, text: str) -> dict[str, Any]:
     if not EL_KEY or voice_id == "demo-fallback":
         return {"audioBase64": "", "source": "prerendered", "reason": "no_key_or_fallback"}
 
-    def request(path: str, **extra: Any) -> requests.Response:
+    def request(**extra: Any) -> requests.Response:
         return requests.post(
-            f"{EL_BASE}/v1/text-to-speech/{voice_id}{path}",
+            f"{EL_BASE}/v1/text-to-speech/{voice_id}",
             headers={"xi-api-key": EL_KEY, "Content-Type": "application/json"},
             json={
                 "text": text,
@@ -178,26 +160,16 @@ def _call_elevenlabs(voice_id: str, text: str) -> dict[str, Any]:
             timeout=30,
         )
 
-    # Full speed is five syllables a second, too quick to follow or measure.
-    timed = lambda: request("/with-timestamps", speed=0.85)  # noqa: E731
     try:
-        res = timed()
+        # Full speed is five syllables a second, too quick to follow.
+        res = request(speed=0.85)
         if res.status_code == 429:  # too many voices at once on this plan
             time.sleep(1.5)
-            res = timed()
-        if res.status_code == 200:
-            data = res.json()
-            audio = data.get("audio_base64")
-            if isinstance(audio, str) and audio:
-                return {
-                    "audioBase64": audio,
-                    "source": "elevenlabs",
-                    "chars": _char_times(data.get("alignment")),
-                }
-        # Sound without timing is still worth having; a bad key or an empty
-        # quota would only fail twice.
-        if res.status_code not in (401, 402, 429):
-            res = request("")
+            res = request(speed=0.85)
+        # A voice that cannot be slowed is still worth having; a bad key or an
+        # empty quota would only fail twice.
+        if res.status_code not in (200, 401, 402, 429):
+            res = request()
         if res.status_code != 200:
             print(f"synth: elevenlabs {res.status_code} {res.text[:200]}", file=sys.stderr)
             return {
@@ -208,7 +180,6 @@ def _call_elevenlabs(voice_id: str, text: str) -> dict[str, Any]:
         return {
             "audioBase64": base64.b64encode(res.content).decode("ascii"),
             "source": "elevenlabs",
-            "chars": None,
         }
     except Exception as exc:  # noqa: BLE001
         return {

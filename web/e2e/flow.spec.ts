@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { RIGHT, say, wav } from "./voice";
+import { readFileSync } from "node:fs";
 
 const HERO = "我喜欢学中文";
 
@@ -366,22 +366,20 @@ test("without browser recognition the server gets a WAV of the recording", async
   await expect(page.getByText("NO MISMATCH")).toBeVisible();
 });
 
-const FOUR = "天来我去";
-const model = say(RIGHT);
-const modelVoice = {
-  audioBase64: wav(model.sound),
-  source: "elevenlabs",
-  chars: [...FOUR].map((c, i) => [c, ...model.spans[i]]),
-};
+/** A real voice that reads 下雨时节大家, and what it is taken to have meant. */
+const voice = (name: string) => readFileSync(new URL(`./voices/${name}.wav`, import.meta.url)).toString("base64");
+const SAID = "下雨时节大家";
+const MEANT = "下雨时节达家"; // dá, but dà is heard
+const modelVoice = { audioBase64: voice("model"), source: "elevenlabs" };
 
-/** Puts 天来我去, one syllable per tone, in the learner's own list. */
-async function chooseFour(page: Page) {
+/** Puts a sentence in the learner's own list and picks it. */
+async function choose(page: Page, hanzi: string) {
   await page.evaluate((hanzi) => {
-    const entry = { id: "custom-1", hanzi, pinyin: "tiān lái wǒ qù", translation: "Test.", syllables: ["tiān", "lái", "wǒ", "qù"], sourceL1: "english", createdAt: 1 };
+    const entry = { id: "custom-1", hanzi, pinyin: "", translation: "Test.", syllables: [], sourceL1: "english", createdAt: 1 };
     localStorage.setItem("mirror-custom-sentences", JSON.stringify({ version: 1, entries: [entry] }));
-  }, FOUR);
+  }, hanzi);
   await page.getByRole("button", { name: "Sentences" }).click();
-  await page.getByRole("dialog").getByText(FOUR).click();
+  await page.getByRole("dialog").getByText(hanzi).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
@@ -392,37 +390,59 @@ async function recordFor(page: Page, ms: number) {
 }
 
 test("each tone is judged on its own, and practice follows from it", async ({ page }) => {
-  // The words are recognised, but the last syllable rises instead of falling.
-  const learner = say([[150, 150], [105, 150], [96, 78], [100, 154]], 0.4);
-  const calls = await open(page, { heard: FOUR, spoken: wav(learner.sound), synth: modelVoice });
+  // The words are recognised, but one syllable falls instead of rising.
+  const calls = await open(page, { heard: MEANT, spoken: voice("learner"), synth: modelVoice });
   await useDemoVoice(page);
-  await chooseFour(page);
+  await choose(page, MEANT);
   await recordFor(page, 3000);
   await expect(page.getByText("NO MISMATCH")).toBeVisible();
   const report = page.getByRole("region", { name: "Tone by tone" });
-  await expect(report.getByText("3 of 4 tones came out right")).toBeVisible();
-  await expect(report.getByRole("listitem").nth(3)).toContainText("sounded rising");
-  await expect(page.getByText("Tone 4 falls sharply from top to bottom.")).toBeVisible();
-  await report.getByRole("button").nth(3).click(); // plays without an error
+  await expect(report.getByText("5 of 6 tones came out right")).toBeVisible();
+  await expect(report.getByRole("listitem").nth(4)).toContainText("sounded falling");
+  await expect(page.getByText("Tone 2 climbs from the middle to the top.")).toBeVisible();
+  await report.getByRole("button").nth(4).click(); // plays without an error
 
   await goToReport(page);
-  expect(await row(page, "came out right")).toContain("3/4");
+  expect(await row(page, "came out right")).toContain("5/6");
   expect(calls.filter((c) => c.path === "synth")).toHaveLength(1);
 
   // A second attempt reuses the model voice, and the results stay.
   await page.getByRole("button", { name: "Start over" }).click();
-  await expect(page.getByText("4 measured")).toBeVisible();
+  await expect(page.getByText("6 measured")).toBeVisible();
   await recordFor(page, 3000);
-  await expect(report.getByText("3 of 4 tones came out right")).toBeVisible();
+  await expect(report.getByText("5 of 6 tones came out right")).toBeVisible();
   expect(calls.filter((c) => c.path === "synth")).toHaveLength(1);
 });
 
-test("without timing the tones are not guessed", async ({ page }) => {
-  await open(page, { heard: FOUR, spoken: wav(model.sound), synth: { ...modelVoice, chars: null } });
+test("tones are judged without a model voice, and counted once", async ({ page }) => {
+  await open(page, { heard: SAID, spoken: voice("learner") }); // the voice service is down
   await useDemoVoice(page);
-  await chooseFour(page);
+  await choose(page, SAID);
+  await recordFor(page, 3000);
+  const report = page.getByRole("region", { name: "Tone by tone" });
+  await expect(report.getByText("6 of 6 tones came out right")).toBeVisible();
+  await goToReport(page); // asks for the voice again
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("mirror-progress")!).state.tones);
+  expect(Object.values(saved as Record<string, unknown[]>).flat().length).toBe(6);
+});
+
+test("an unclear tone still says what it came closest to", async ({ page }) => {
+  await open(page, { heard: SAID, spoken: voice("unclear") }); // the last tone drops
+  await useDemoVoice(page);
+  await choose(page, SAID);
+  await recordFor(page, 3000);
+  const last = page.getByRole("region", { name: "Tone by tone" }).getByRole("listitem").nth(5);
+  await expect(last).toContainText("Unclear");
+  await expect(last).toContainText("closer to falling");
+});
+
+test("a tone check that does not load says so", async ({ page }) => {
+  await open(page, { heard: SAID, spoken: voice("learner"), synth: modelVoice });
+  await page.route("**/models/ear.bin", (r) => r.abort());
+  await useDemoVoice(page);
+  await choose(page, SAID);
   await recordFor(page, 2500);
-  await expect(page.getByText("came without timing")).toBeVisible();
+  await expect(page.getByText("could not be loaded")).toBeVisible();
   await goToReport(page);
   expect(await row(page, "came out right")).toContain("—");
 });

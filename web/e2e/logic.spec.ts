@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
 import { DEMO_SENTENCES } from "../src/lib/demoData";
 import { nextSentence, weakestTone } from "../src/lib/progress";
-import { cutSyllable, onClip, scoreTones, warpToModel, type CharTime } from "../src/lib/toneScore";
+import { hear } from "../src/lib/hearing";
+import { readNets } from "../src/lib/nets";
+import { cutSyllable, onClip, scoreTones, warpToModel } from "../src/lib/toneScore";
+import { unitsOf } from "../src/lib/units";
 import { SENTENCES } from "../src/data/sentences";
 import { DICTIONARIES } from "../src/i18n";
-import { RIGHT, say } from "./voice";
 import { getInstantTutor } from "../src/lib/tutorFallback";
 import { sentenceCells } from "../src/lib/tones";
 import { expect, test } from "@playwright/test";
@@ -102,52 +105,77 @@ test("every tone has its own written advice in every language", () => {
   }
 });
 
-test("a wrong tone is found, a right one is left alone", () => {
-  const text = "天来我去";
-  const model = say(RIGHT);
-  const chars = [...text].map((c, i): CharTime => [c, ...model.spans[i]]);
-  const judge = (pitches: [number, number][], seconds?: number) => {
-    const r = scoreTones(text, chars, model.sound, say(pitches, seconds).sound);
-    return typeof r === "string" ? r : r.results.map((x) => `${x.verdict}${x.heard}`);
-  };
-  expect(judge(RIGHT)).toEqual(["good1", "good2", "good3", "good4"]);
-  // A lower voice speaking more slowly says the same tones.
-  expect(judge(RIGHT.map(([a, b]) => [a * 0.6, b * 0.6]), 0.4)).toEqual(["good1", "good2", "good3", "good4"]);
-  expect(judge([RIGHT[0], RIGHT[1], RIGHT[2], [150, 235]])).toEqual(["good1", "good2", "good3", "off2"]);
-  expect(judge([RIGHT[0], RIGHT[1], [245, 245], RIGHT[3]])).toEqual(["good1", "good2", "off1", "good4"]);
+// 下雨时节大家 (tones 4 3 2 2 4 1) read by two people from THCHS-30.
+const SAID = "下雨时节大家";
+const file = readFileSync("public/models/ear.bin");
+const nets = readNets(new Uint8Array(file).buffer);
+const voice = (name: string) => {
+  const b = readFileSync(`e2e/voices/${name}.wav`);
+  return Float32Array.from({ length: (b.length - 44) >> 1 }, (_, i) => b.readInt16LE(44 + i * 2) / 32768);
+};
+const learner = voice("learner");
+const model = voice("model");
+const hiss = (x: Float32Array, level: number) => {
+  let seed = 1;
+  return x.map((v) => v + ((seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5) * level);
+};
 
-  // The line drawn for a judged syllable is the sound that was judged.
-  const slow = say(RIGHT, 0.4);
-  const report = scoreTones(text, chars, model.sound, slow.sound);
+test("a wrong tone is found in a real voice, right ones are left alone", () => {
+  const judge = (text: string, sound = learner) => {
+    const r = scoreTones(nets, text, sound, null);
+    return typeof r === "string" ? r : r.results.map((x) => `${x.verdict}${x.heard}`).join(" ");
+  };
+  const right = "good4 good3 good2 good2 good4 good1";
+  expect(judge(SAID)).toBe(right);
+  // The same recording, had another tone been meant: 鱼 yú, 达 dá, 假 jiǎ.
+  expect(judge("下鱼时节大家")).toBe("good4 off3 good2 good2 good4 good1");
+  expect(judge("下雨时节达家")).toBe("good4 good3 good2 good2 off4 good1");
+  expect(judge("下雨时节大假")).toBe("good4 good3 good2 good2 good4 off1");
+
+  // Whispering distance, shouting into the microphone, and a noisy room.
+  expect(judge(SAID, learner.map((v) => Math.round(v * 300) / 32768))).toBe(right);
+  expect(judge(SAID, learner.map((v) => Math.max(-0.1, Math.min(0.1, v))))).toBe(right);
+  const noisy = judge(SAID, hiss(learner, 0.08));
+  expect(noisy).not.toContain("off");
+  expect(noisy.match(/good/g)!.length).toBeGreaterThanOrEqual(5);
+
+  // Broken off early: what was not said is not called wrong.
+  expect(judge(SAID, learner.slice(0, 1.4 * 16_000))).toBe("good4 good3 good2 good2 unsurenull unsurenull");
+  expect(judge(SAID, learner.slice(0, 1.95 * 16_000))).toBe("good4 good3 good2 good2 good4 unsurenull");
+
+  expect(judge(SAID, new Float32Array(32_000))).toBe("quiet");
+  expect(judge(SAID, hiss(new Float32Array(32_000), 0.2))).toBe("quiet");
+  expect(judge(SAID, learner.slice(0, 3000))).toBe("quiet");
+});
+
+test("the lines are drawn from the sound that was judged", () => {
+  const report = scoreTones(nets, SAID, learner, model);
   if (typeof report === "string") throw new Error(report);
-  const line = pitchContour(slow.sound);
-  report.results.forEach((r, i) => {
-    expect(Math.abs(r.you[0] - slow.spans[i][0])).toBeLessThan(0.06);
-    expect(cutSyllable(line, r.you).length).toBeGreaterThan(20);
-  });
+  const line = pitchContour(learner);
+  report.results.forEach((r) => expect(cutSyllable(line, r.you).length).toBeGreaterThan(4));
   const over = warpToModel(line, report);
-  const ink = onClip(pitchContour(model.sound), report);
+  const ink = onClip(pitchContour(model), report);
   expect(Math.abs(over[0].x - ink[0].x)).toBeLessThan(0.05);
   expect(Math.abs(over[over.length - 1].x - ink[ink.length - 1].x)).toBeLessThan(0.05);
-
-  // The service may count the silence around the sentence as part of a character.
-  const wide = chars.map(([c, a, b], i): CharTime => [c, i ? a : 0, i < 3 ? b : b + 0.25]);
-  const padded = scoreTones(text, wide, model.sound, model.sound);
-  expect(typeof padded !== "string" && padded.results.map((r) => r.verdict)).toEqual(["good", "good", "good", "good"]);
-
-  const none = new Float32Array(16_000);
-  expect(scoreTones(text, chars, model.sound, none)).toBe("quiet");
-  expect(scoreTones(text, null, model.sound, model.sound)).toBe("no_timing");
-  expect(scoreTones(text, chars.slice(1), model.sound, model.sound)).toBe("no_timing");
   // A syllable the recogniser did not hear is not judged by its neighbour.
-  const missing = scoreTones(text, chars, model.sound, model.sound, [true, true, true, false]);
-  expect(typeof missing !== "string" && missing.results[3].verdict).toBe("unsure");
+  const missing = scoreTones(nets, SAID, learner, null, [true, true, true, true, true, false]);
+  expect(typeof missing !== "string" && missing.results[5].verdict).toBe("unsure");
+});
+
+test("the browser hears what the networks were trained on", () => {
+  // Written by tools/train-tones/front.py for the same recording.
+  const { mel, melody } = hear(learner);
+  const python = JSON.parse(readFileSync("e2e/voices/heard.json", "utf8")) as { at: number; mel: number[]; melody: number[] };
+  const row = (g: typeof mel) => Array.from(g.v.subarray(python.at * g.cols, (python.at + 1) * g.cols));
+  row(mel).forEach((v, i) => expect(v).toBeCloseTo(python.mel[i], 3));
+  row(melody).forEach((v, i) => expect(v).toBeCloseTo(python.melody[i], 3));
 });
 
 test("every built-in sentence can be shown and scored", () => {
   expect(new Set(SENTENCES.map((s) => s[2])).size).toBe(48);
   for (const s of DEMO_SENTENCES) {
     const syllables = toSyllables(s.hanzi);
+    expect(syllables.map(unitsOf)).not.toContain(null);
     expect(syllables.length, s.hanzi).toBe([...s.hanzi].filter((c) => /\p{Script=Han}/u.test(c)).length);
     expect(syllables.every((x) => x.pinyin && x.tone >= 0 && x.tone <= 4), s.hanzi).toBe(true);
     expect(syllables.length, s.hanzi).toBeLessThanOrEqual(12);

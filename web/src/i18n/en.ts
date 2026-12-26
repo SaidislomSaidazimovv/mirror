@@ -159,15 +159,15 @@ export const en: Dictionary = {
     measuring: "Measuring each tone…",
     verdict: { good: "Good", unsure: "Unclear", off: "Off" },
     soundedLike: ["sounded light", "sounded high and level", "sounded rising", "sounded low", "sounded falling"],
+    closerTo: ["closer to light", "closer to high", "closer to rising", "closer to low", "closer to falling"],
     light: "Not scored",
     listen: (c) => `Hear ${c}: you, then the model`,
     summary: (ok, of) => `${ok} of ${of} tones came out right`,
-    note: "Measured from pitch, syllable by syllable. Unclear means the measurement cannot tell, not that you were wrong. Press a character to hear it.",
+    note: "Measured from pitch, syllable by syllable. Unclear does not mean wrong: the measurement is not sure, and says what it came closest to. Press a character to hear it.",
     unavailable: {
-      no_timing: "The model voice came without timing, so single tones cannot be measured this time.",
       mismatch: "Your recording differs too much from the sentence to line up the syllables. Read it once through and try again.",
       quiet: "Your recording was too quiet or too short to measure tones.",
-      no_model: "There is no model voice to compare with, so single tones were not measured.",
+      offline: "The tone check could not be loaded. Check your connection and read the sentence again.",
     },
   },
   tutor: {

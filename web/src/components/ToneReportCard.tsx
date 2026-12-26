@@ -66,10 +66,9 @@ export function ToneReportCard() {
                   type="button"
                   onClick={() =>
                     attempt &&
-                    golden &&
                     void playSlices([
                       { url: attempt.url, span: r.you },
-                      { url: golden.url, span: r.model },
+                      ...(golden && r.model ? [{ url: golden.url, span: r.model }] : []),
                     ]).catch(() => undefined)
                   }
                   aria-label={t.listen(r.syllable.char)}
@@ -105,6 +104,9 @@ function Outcome({ r }: { r: ToneResult }) {
     <span className={cn("mt-2 block text-sm leading-snug", text)}>
       <Icon className="inline h-3.5 w-3.5 -mt-0.5 mr-1" strokeWidth={2} aria-hidden />
       {r.verdict === "off" && r.heard !== null ? t.soundedLike[r.heard] : t.verdict[r.verdict]}
+      {r.verdict === "unsure" && r.heard !== null && r.heard !== r.syllable.spoken && (
+        <span className="block">{t.closerTo[r.heard]}</span>
+      )}
     </span>
   );
 }

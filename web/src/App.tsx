@@ -16,7 +16,7 @@ import { useSession, type AsrProvider, type TutorLanguage } from "@/store/sessio
 import { api } from "@/lib/api";
 import { comparePronunciation, mismatchPhoneme, toneName } from "@/lib/pronunciation";
 import { activeSentence } from "@/lib/activeSentence";
-import { measureTones, type CharTime } from "@/lib/toneScore";
+import { measureTones, warmEar } from "@/lib/ear";
 import { useProgress } from "@/lib/progress";
 import { useT } from "@/i18n";
 import { DEMO_USER } from "@/data/demoUser";
@@ -46,7 +46,6 @@ type Mode = "main" | "reference";
 interface ModelClip {
   url: string;
   source: "elevenlabs" | "prerendered";
-  chars: CharTime[] | null;
 }
 
 /** The model voice, once per sentence and voice: a retry costs nothing. */
@@ -59,7 +58,7 @@ function modelClip(voiceId: string, hanzi: string, token?: string): Promise<Mode
     // speech recognition does not recognise the result as Mandarin.
     clip = api.synthesize(voiceId, hanzi, token).then((res) => {
       if (!res.audioBase64) throw new Error("no_audio");
-      return { url: base64ToBlobUrl(res.audioBase64, "audio/mpeg"), source: res.source, chars: res.chars ?? null };
+      return { url: base64ToBlobUrl(res.audioBase64, "audio/mpeg"), source: res.source };
     });
     clips.set(key, clip);
     clip.catch(() => clips.delete(key));
@@ -193,6 +192,7 @@ export default function App() {
       return;
     }
     attemptRef.current++;
+    warmEar();
     // Kick off parallel ASR. If unsupported, the session resolves with
     // an empty transcript and we treat it as "no-speech" honestly.
     if (isSpeechRecognitionSupported()) {
@@ -383,42 +383,34 @@ export default function App() {
     [requestTutorExplanation]
   );
 
-  /** Fetches the model voice, then measures the attempt against it. */
+  /** Fetches the model voice, then measures the attempt, with or without it. */
   const prepareModel = useCallback(
     async (attemptUrl: string, matchPct: number, present: boolean[]) => {
       const session = useSession.getState();
       const attempt = attemptRef.current;
       const { hanzi } = activeSentence(session);
       const voiceId = session.clone?.voiceId ?? DEMO_USER.voiceId;
-      if (!voiceId || voiceId === "demo-fallback") {
-        // No usable voice — GoldenStage says so instead of silently swapping
-        // to a recording of a different speaker.
-        session.setGolden(null);
-        session.setGoldenError("no_voice_id");
-        session.setTones("no_model");
-        return;
-      }
-      let clip: ModelClip;
-      try {
-        clip = await modelClip(voiceId, hanzi, session.clone?.voiceToken);
-      } catch (err) {
-        if (attemptRef.current !== attempt) return;
-        // Never substitute a different speaker's voice.
-        session.setGolden(null);
-        session.setGoldenError(err instanceof Error ? err.message : "synth_failed");
-        session.setTones("no_model");
-        return;
+      let clip: ModelClip | null = null;
+      let error = "no_voice_id";
+      if (voiceId && voiceId !== "demo-fallback") {
+        try {
+          clip = await modelClip(voiceId, hanzi, session.clone?.voiceToken);
+        } catch (err) {
+          error = err instanceof Error ? err.message : "synth_failed";
+        }
       }
       if (attemptRef.current !== attempt) return;
-      session.setGolden({ url: clip.url, source: clip.source });
+      session.setGolden(clip && { url: clip.url, source: clip.source });
+      // GoldenStage says so; a different speaker's voice is never substituted.
+      if (!clip) session.setGoldenError(error);
       // Half a different sentence has no syllables to line up.
       const report =
-        matchPct < 50
-          ? "mismatch"
-          : await measureTones(hanzi, clip.chars, clip.url, attemptUrl, present).catch(() => "quiet" as const);
+        matchPct < 50 ? "mismatch" : await measureTones(hanzi, attemptUrl, clip?.url ?? null, present).catch(() => "offline" as const);
       if (attemptRef.current !== attempt) return;
+      const before = useSession.getState().tones;
       session.setTones(report);
-      if (typeof report === "string") return;
+      // Asking again for a voice that failed does not make a second attempt.
+      if (typeof report === "string" || (before && typeof before !== "string")) return;
       useProgress.getState().record(hanzi, report.results);
       // Every syllable was recognised, but the melody of one was off.
       const subject = tutorSubject();

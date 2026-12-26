@@ -27,7 +27,7 @@ export function PitchCompare({
 }) {
   const t = useT();
   const tones = useSession((s) => s.tones);
-  const report = tones && typeof tones !== "string" ? tones : null;
+  const report = tones && typeof tones !== "string" && tones.model ? tones : null;
   const raw = useContour(attemptUrl);
   const you = useMemo(() => (raw && report ? warpToModel(raw, report) : raw), [raw, report]);
   const clip = useContour(modelUrl);
@@ -78,11 +78,14 @@ export function PitchCompare({
               <span className="absolute inset-y-0 w-px bg-fg/40" style={{ left: `${hover * 100}%` }} aria-hidden />
             )}
             {/* Where each syllable of the model starts, and what it is. */}
-            {report?.results.map(({ syllable, model: [from, to], verdict }, i) => (
+            {report?.results.map(({ syllable, verdict }, i) => {
+              const { seconds, edges } = report.model!;
+              const [from, to] = [edges[2 * i][0], edges[2 * i + 1][0]];
+              return (
               <span
                 key={i}
                 className="absolute inset-y-0 border-l border-fg/15 pointer-events-none"
-                style={{ left: `${(from / report.seconds.model) * 100}%`, width: `${((to - from) / report.seconds.model) * 100}%` }}
+                style={{ left: `${(from / seconds) * 100}%`, width: `${((to - from) / seconds) * 100}%` }}
                 aria-hidden
               >
                 <span
@@ -95,7 +98,8 @@ export function PitchCompare({
                   {syllable.char}
                 </span>
               </span>
-            ))}
+              );
+            })}
           </div>
           <p className={cn("text-sm text-fg/60", report ? "mt-10" : "mt-3")}>{report ? t.compare.aligned : t.compare.loose}</p>
         </>

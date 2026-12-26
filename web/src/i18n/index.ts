@@ -59,9 +59,10 @@ export interface Dictionary {
   tones: Record<"title" | "measuring" | "light" | "note", string> & {
     verdict: Record<"good" | "unsure" | "off", string>;
     soundedLike: ByTone;
+    closerTo: ByTone;
     listen: (char: string) => string;
     summary: (ok: number, of: number) => string;
-    unavailable: Record<"no_timing" | "mismatch" | "quiet" | "no_model", string>;
+    unavailable: Record<"mismatch" | "quiet" | "offline", string>;
   };
   tutor: Record<"guide" | "ai" | "library" | "languages" | "working" | "tryThis" | "live" | "offline" | "written" | "none" | "lang", string>;
   golden: Record<
