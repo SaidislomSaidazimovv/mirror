@@ -36,8 +36,9 @@ export interface ToneReport {
 }
 
 const GOOD = 0.2;
-/** Below this the tone is called wrong. */
-const OFF = 0.05;
+/** Below this a tone (light, 1-4) is called wrong. Fourth tones are the most
+ *  common, so the networks doubt them less. */
+const OFF = [0, 0.05, 0.04, 0.035, 0.065];
 /** Seconds. A sentence that was not said to its end still gets all its
  *  syllables lined up, the missing ones squeezed to the least there is. */
 const SQUEEZED = 0.065;
@@ -76,7 +77,7 @@ export function scoreTones(
       return {
         syllable,
         heard: missing ? null : odds[i].indexOf(Math.max(...odds[i])),
-        verdict: syllable.spoken === 0 ? null : missing ? "unsure" : p >= GOOD ? "good" : p < OFF ? "off" : "unsure",
+        verdict: syllable.spoken === 0 ? null : missing ? "unsure" : p >= GOOD ? "good" : p < OFF[syllable.spoken] ? "off" : "unsure",
         you: you.spans[i],
         model: model ? model.spans[i] : null,
       };

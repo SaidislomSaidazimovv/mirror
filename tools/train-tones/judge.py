@@ -54,12 +54,16 @@ def together(nets, melody, spans):
     return q / q.sum(1, keepdims=True)
 
 
-def table(P, y, good=0.2, off=0.05):
+# The limits of web/src/lib/toneScore.ts, per tone.
+GOOD, OFF = 0.2, np.array([0, 0.05, 0.04, 0.035, 0.065])
+
+
+def table(P, y):
     n, said = np.arange(len(y)), y > 0
     p = P[n, np.maximum(y, 0)]
-    wrong = [[(P[said & (y != t), t] >= good).mean(), (P[said & (y != t), t] < off).mean()] for t in (1, 2, 3, 4)]
+    wrong = [[(P[said & (y != t), t] >= GOOD).mean(), (P[said & (y != t), t] < OFF[t]).mean()] for t in (1, 2, 3, 4)]
     w = np.mean(wrong, 0)
-    g, o = (p[said] >= good).mean(), (p[said] < off).mean()
+    g, o = (p[said] >= GOOD).mean(), (p[said] < OFF[y[said]]).mean()
     return f"tone {(P[y >= 0].argmax(1) == y[y >= 0]).mean():.3f} | said right: good {g:.2f} unclear {1 - g - o:.2f} off {o:.3f} | said wrong: good {w[0]:.2f} off {w[1]:.2f}"
 
 

@@ -159,10 +159,11 @@ export const uz: Dictionary = {
     measuring: "Har bir ton o'lchanmoqda…",
     verdict: { good: "To'g'ri", unsure: "Noaniq", off: "Boshqacha" },
     soundedLike: ["yengil eshitildi", "baland va tekis eshitildi", "ko'tarilib eshitildi", "past eshitildi", "tushib eshitildi"],
+    closerTo: ["yengilga o'xshaydi", "balandga o'xshaydi", "ko'tarilishga o'xshaydi", "pastga o'xshaydi", "tushishga o'xshaydi"],
     light: "Baholanmaydi",
     listen: (c) => `${c}: avval siz, keyin namuna`,
     summary: (ok, of) => `${of} tondan ${ok} tasi to'g'ri chiqdi`,
-    note: "Har bo'g'inning ohangi alohida o'lchangan. «Noaniq» xato degani emas, o'lchov ishonchli xulosa bera olmadi. Eshitish uchun iyeroglifni bosing.",
+    note: "Har bo'g'inning ohangi alohida o'lchangan. «Noaniq» xato degani emas: ishonch yetmadi, ostida nimaga o'xshab eshitilgani yozilgan. Eshitish uchun iyeroglifni bosing.",
     unavailable: {
       mismatch: "Yozuvingiz gapdan ancha farq qiladi, bo'g'inlarni moslab bo'lmadi. Gapni boshidan oxirigacha bir marta o'qing.",
       quiet: "Yozuv juda past yoki juda qisqa, tonlarni o'lchab bo'lmadi.",

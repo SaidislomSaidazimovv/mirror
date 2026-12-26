@@ -426,6 +426,16 @@ test("tones are judged without a model voice, and counted once", async ({ page }
   expect(Object.values(saved as Record<string, unknown[]>).flat().length).toBe(6);
 });
 
+test("an unclear tone still says what it came closest to", async ({ page }) => {
+  await open(page, { heard: SAID, spoken: voice("unclear") }); // the last tone drops
+  await useDemoVoice(page);
+  await choose(page, SAID);
+  await recordFor(page, 3000);
+  const last = page.getByRole("region", { name: "Tone by tone" }).getByRole("listitem").nth(5);
+  await expect(last).toContainText("Unclear");
+  await expect(last).toContainText("closer to falling");
+});
+
 test("a tone check that does not load says so", async ({ page }) => {
   await open(page, { heard: SAID, spoken: voice("learner"), synth: modelVoice });
   await page.route("**/models/ear.bin", (r) => r.abort());

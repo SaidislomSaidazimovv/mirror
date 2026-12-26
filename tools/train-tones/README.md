@@ -14,20 +14,28 @@ syllables with a clear or majority verdict against them):
 
 | teachers | called good | unclear | called off |
 | --- | --- | --- | --- |
-| all say right | 82% | 11% | 6% |
+| all say right | 82% | 12% | 6% |
 | most say wrong | 17% | 26% | 57% |
-| all say wrong | 11% | 28% | 61% |
+| all say wrong | 11% | 25% | 64% |
 
 Before learners were in the training, 15% of right tones were called off and
 72% good; 84% of the wrong ones were found. The limits were moved to blame less.
-They were chosen on six other learners.
+They were chosen on six other
+learners, per tone, so that each tone is blamed wrongly about equally often. An
+unclear tone is shown with the tone it came closest to, so 89% of the tones that
+all teachers call wrong are pointed out in one way or the other.
+
+Training on learners twice more, with fresh noise, and averaging up to four
+networks did not find more: the area under the curve stayed at 0.85 on the six.
+More learners would help, not more training.
 
 Teachers disagree too. Marked by the other two, one teacher finds 58% of the
 wrong tones and calls 5% of the right ones wrong; the networks find 58% and
-call 7% wrong. Fourth tones are the weakest: 44% of the wrong ones are found.
+call 7% wrong. Fourth tones are the weakest: 50% of the wrong ones are found.
 
 The learners all speak French and read the same 84 sentences, some of which
-were in the training by other people. Other first languages are untested.
+were in the training by other people. Other first languages are untested. To add
+recordings, put them in the format of `ompal.json` (see `learners.py`).
 
 ## Results in noise
 
@@ -38,11 +46,11 @@ packed weights. "Before" is the earlier method on the THCHS-30 half.
 | | said right: good | unclear | wrongly off | before: good | before: unclear |
 | --- | --- | --- | --- | --- | --- |
 | studio | 95% | 4% | 1% | 67% | 30% |
-| noise at 10 dB | 94% | 5% | 1% | 39% | 59% |
+| noise at 10 dB | 94% | 5% | 2% | 39% | 59% |
 | noise at 5 dB | 92% | 6% | 2% | 17% | 82% |
-| noise as loud as the voice | 89% | 9% | 2% | 5% | 94% |
-| people talking nearby | 90% | 9% | 1% | 34% | 59% |
-| far from the microphone | 93% | 6% | 1% | 9% | 90% |
+| noise as loud as the voice | 89% | 9% | 1% | 5% | 94% |
+| people talking nearby | 90% | 8% | 2% | 34% | 59% |
+| far from the microphone | 93% | 6% | 2% | 9% | 90% |
 | shouting, distorted | 94% | 5% | 2% | 66% | 31% |
 
 On AISHELL-3, a second corpus with other microphones, "good" is 1 to 3 points lower.
@@ -51,7 +59,7 @@ off, which adds 1 to 2 points to "unclear".
 
 `swap.py` rebuilds native phrases with a wrong melody on one syllable. A textbook
 tone is called off in 49% of cases and good in 20%; a melody cut from quick
-speech in 35% and 32%. A low third tone and a short fall are the hardest pair.
+speech in 33% and 32%. A low third tone and a short fall are the hardest pair.
 
 ## Rebuilding
 

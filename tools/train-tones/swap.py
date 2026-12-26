@@ -10,7 +10,7 @@ import numpy as np
 
 from augment import read, rms, speech_level
 from front import hear
-from judge import together
+from judge import GOOD, OFF, together
 from line_up import line_up, sounds
 from resing import analyse, build, draw, lines, middle, paste, smooth
 
@@ -61,11 +61,11 @@ if __name__ == "__main__":
         for m in (1, 2, 3, 4):
             q = [g[2] for g in got if g[0] == "other" and g[3:] == (k, m)]
             if q:
-                print(f"meant {k} sung {m}: {len(q)} heard {np.bincount(np.argmax(q, 1), minlength=5)} off {np.mean([p[k] < .05 for p in q]):.2f} good {np.mean([p[k] >= .2 for p in q]):.2f}")
+                print(f"meant {k} sung {m}: {len(q)} heard {np.bincount(np.argmax(q, 1), minlength=5)} off {np.mean([p[k] < OFF[k] for p in q]):.2f} good {np.mean([p[k] >= GOOD for p in q]):.2f}")
     for how in HOW:
         for snr in (None, 10):
             q = [g for g in got if g[0] == how and g[1] == snr]
             p = np.array([g[2][g[3]] for g in q])
             heard = np.mean([g[2].argmax() == g[3 if how.startswith("own") else 4] for g in q])
             print(f"rebuilt, {how:9} noise {snr}", len(q),
-                  f"good {(p >= .2).mean():.2f} off {(p < .05).mean():.2f} | heard as sung {heard:.2f}")
+                  f"good {(p >= GOOD).mean():.2f} off {(p < OFF[[g[3] for g in q]]).mean():.2f} | heard as sung {heard:.2f}")

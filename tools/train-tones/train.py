@@ -1,4 +1,4 @@
-"""python train.py sounds|tones <work folder> <example name> <out.pkl> <passes> [width] [start.pkl]"""
+"""python train.py sounds|tones <work folder> <example name> <out.pkl> <passes> [width] [start.pkl] [rate]"""
 import glob
 import json
 import pickle
@@ -28,7 +28,8 @@ print(what, len(where), "examples", total, "steps", flush=True)
 p = nets.sounds_init(jax.random.PRNGKey(0), width, units) if what == "sounds" else nets.tones_init(jax.random.PRNGKey(0), width)
 if len(sys.argv) > 7:
     p = pickle.load(open(sys.argv[7], "rb"))
-opt = optax.chain(optax.clip_by_global_norm(1.0), optax.adamw(optax.warmup_cosine_decay_schedule(1e-4, 2e-3, 300, total, 2e-5), weight_decay=1e-2))
+rate = float(sys.argv[8]) if len(sys.argv) > 8 else 2e-3
+opt = optax.chain(optax.clip_by_global_norm(1.0), optax.adamw(optax.warmup_cosine_decay_schedule(rate / 20, rate, 300, total, rate / 100), weight_decay=1e-2))
 state = opt.init(p)
 
 

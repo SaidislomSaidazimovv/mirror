@@ -9,7 +9,7 @@ import numpy as np
 
 from augment import read
 from front import hear
-from judge import together
+from judge import GOOD, OFF, together
 
 
 def sit(job):
@@ -21,7 +21,7 @@ def sit(job):
 if __name__ == "__main__":
     work, source, nets = sys.argv[1], sys.argv[2], [pickle.load(open(p, "rb")) for p in sys.argv[3:]]
     rows = [json.loads(q) for q in open(source)]
-    for use in ("limits", "exam", "native"):  # GOOD and OFF were chosen on "limits" only
+    for use in ("limits", "exam", "native"):  # the limits were chosen on "limits" only
         pick = [q for q in rows if q["use"] == use]
         with ProcessPoolExecutor(4) as pool:
             P = np.concatenate(list(pool.map(sit, [(work, q, nets) for q in pick], chunksize=10)))
@@ -30,5 +30,5 @@ if __name__ == "__main__":
         for name, s in (("all say right", right == 1), ("most say wrong", right < 0.5), ("all say wrong", right == 0)):
             s = s & (t > 0)
             if s.any():
-                g, o = (p[s] >= 0.2).mean(), (p[s] < 0.05).mean()
+                g, o = (p[s] >= GOOD).mean(), (p[s] < OFF[t[s]]).mean()
                 print(f"{use:7} {name:15}{s.sum():5} good {g:.3f} unclear {1 - g - o:.3f} off {o:.3f}")

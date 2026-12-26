@@ -59,6 +59,7 @@ export interface Dictionary {
   tones: Record<"title" | "measuring" | "light" | "note", string> & {
     verdict: Record<"good" | "unsure" | "off", string>;
     soundedLike: ByTone;
+    closerTo: ByTone;
     listen: (char: string) => string;
     summary: (ok: number, of: number) => string;
     unavailable: Record<"mismatch" | "quiet" | "offline", string>;
