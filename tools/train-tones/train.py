@@ -18,6 +18,7 @@ parts = sorted(glob.glob(f"{work}/{name}_y*.npz"))
 X = [np.load(p.replace("_y", "_x").replace(".npz", ".npy"), mmap_mode="r") for p in parts]
 L = [np.load(p) for p in parts]
 Y, N, P, T = (np.concatenate([q[k] for q in L]) for k in "ynpt")
+R = np.concatenate([q["r"] if "r" in q else np.ones(q["t"].shape, np.float32) for q in L])
 where = [(i, j) for i, x in enumerate(X) for j in range(len(x))]
 units = len(json.load(open(f"{work}/units.json")))
 B, r = 64, np.random.default_rng(0)
@@ -36,7 +37,7 @@ def unpack(x):
     return (x[..., :41] - 128) / 40, (x[..., 41:] - 64) / 250
 
 
-def loss(p, x, n, y, spans, t):
+def loss(p, x, n, y, spans, t, right):
     mel, pitch = unpack(x)
     mask = (jnp.arange(x.shape[1]) < n[:, None]).astype(jnp.float32)
     if what == "sounds":
@@ -49,7 +50,10 @@ def loss(p, x, n, y, spans, t):
     lp = jax.nn.log_softmax(nets.tones(p, jnp.concatenate([mel[..., 40:], pitch], -1), mask, spans, there))
     hit = lp.argmax(-1) == t
     # Hedged a little, so that the odds stay honest.
-    ce = -0.95 * jnp.take_along_axis(lp, jnp.maximum(t, 0)[..., None].astype(int), -1)[..., 0] - 0.05 * lp.mean(-1)
+    meant = jnp.take_along_axis(lp, jnp.maximum(t, 0)[..., None].astype(int), -1)[..., 0]
+    ce = right * (-0.95 * meant - 0.05 * lp.mean(-1))
+    # Teachers say that a tone is wrong, not which one it was: any other will do.
+    ce -= (1 - right) * jnp.log(1 - 0.98 * jnp.exp(meant))
     return (ce * ok).sum() / ok.sum(), (hit * ok).sum() / ok.sum()
 
 
@@ -74,7 +78,7 @@ for _ in range(passes):
             spans[..., 1] = np.where(P[q][..., 1] > 0, np.maximum(spans[..., 1], spans[..., 0] + 3), 0)
             y = np.zeros((B, 1), np.uint8)
         top = int(np.ceil(n.max() / 80) * 80)
-        p, state, l, a = step(p, state, x[:, :top], n, y[:, :top], spans, T[q])
+        p, state, l, a = step(p, state, x[:, :top], n, y[:, :top], spans, T[q], R[q])
         seen.append((float(l), float(a)))
         k += 1
         if k % 100 == 0:

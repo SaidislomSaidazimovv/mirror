@@ -1,6 +1,6 @@
 """Real wrong tones: one syllable of a phrase gets the melody of another tone,
 taken from the same speaker, and the voice is rebuilt with it.
-python swap.py <work folder> <sounds.pkl> <tones.pkl>"""
+python swap.py <work folder> <sounds.pkl> <tones.pkl ...>"""
 import json
 import pickle
 import sys
@@ -10,7 +10,7 @@ import numpy as np
 
 from augment import read, rms, speech_level
 from front import hear
-from judge import tones
+from judge import together
 from line_up import line_up, sounds
 from resing import analyse, build, draw, lines, middle, paste, smooth
 
@@ -25,7 +25,7 @@ def one(job):
     f, env, air = analyse(x)
     spans, _ = line_up(sounds(ear, hear(x)[:, :40]), e["units"])
     # Only melodies that are plain to begin with say which tone was sung.
-    plain = tones(tone, hear(x)[:, 40:], spans)[np.arange(len(spans)), np.maximum(e["tones"], 0)] > 0.6
+    plain = together(tone, hear(x)[:, 40:], spans)[np.arange(len(spans)), np.maximum(e["tones"], 0)] > 0.6
     found = {k: q for k, q in lines(f, spans / 100, e["tones"]).items() if e["tones"][k] > 0}
     out = []
     pairs = [(k, m) for k in found for m in found if plain[m] and e["tones"][m] != e["tones"][k] and k != m]
@@ -46,13 +46,13 @@ def one(job):
             z = y if snr is None else y + (n := r.standard_normal(len(y)).astype(np.float32)) * speech_level(y) / rms(n) * 10 ** (-snr / 20)
             h = hear(z)
             s, _ = line_up(sounds(ear, h[:, :40]), e["units"])
-            out.append((how, snr, tones(tone, h[:, 40:], s)[k], e["tones"][k], e["tones"][m]))
+            out.append((how, snr, together(tone, h[:, 40:], s)[k], e["tones"][k], e["tones"][m]))
     return out
 
 
 if __name__ == "__main__":
     work = sys.argv[1]
-    ear, tone = (pickle.load(open(p, "rb")) for p in sys.argv[2:4])
+    ear, *tone = (pickle.load(open(p, "rb")) for p in sys.argv[2:])
     exam = json.load(open(f"{work}/exam.json"))
     with ProcessPoolExecutor(3) as pool:
         got = [q for rows in pool.map(one, [(work, i, e, ear, tone) for i, e in enumerate(exam)], chunksize=10) for q in rows]
@@ -61,11 +61,11 @@ if __name__ == "__main__":
         for m in (1, 2, 3, 4):
             q = [g[2] for g in got if g[0] == "other" and g[3:] == (k, m)]
             if q:
-                print(f"meant {k} sung {m}: {len(q)} heard {np.bincount(np.argmax(q, 1), minlength=5)} off {np.mean([p[k] < .1 for p in q]):.2f} good {np.mean([p[k] >= .35 for p in q]):.2f}")
+                print(f"meant {k} sung {m}: {len(q)} heard {np.bincount(np.argmax(q, 1), minlength=5)} off {np.mean([p[k] < .05 for p in q]):.2f} good {np.mean([p[k] >= .2 for p in q]):.2f}")
     for how in HOW:
         for snr in (None, 10):
             q = [g for g in got if g[0] == how and g[1] == snr]
             p = np.array([g[2][g[3]] for g in q])
             heard = np.mean([g[2].argmax() == g[3 if how.startswith("own") else 4] for g in q])
             print(f"rebuilt, {how:9} noise {snr}", len(q),
-                  f"good {(p >= .35).mean():.2f} off {(p < .1).mean():.2f} | heard as sung {heard:.2f}")
+                  f"good {(p >= .2).mean():.2f} off {(p < .05).mean():.2f} | heard as sung {heard:.2f}")

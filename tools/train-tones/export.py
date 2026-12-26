@@ -1,5 +1,5 @@
-"""Packs both networks for the browser, one byte per weight:
-python export.py <sounds.pkl> <tones.pkl> ../../web/public/models/ear.bin"""
+"""Packs the networks for the browser, one byte per weight:
+python export.py <sounds.pkl> <tones.pkl ...> ../../web/public/models/ear.bin"""
 import pickle
 import struct
 import sys
@@ -36,6 +36,6 @@ def rounded(net):
 
 
 if __name__ == "__main__":
-    out = b"".join(pack(d) for path in sys.argv[1:3] for d in order(pickle.load(open(path, "rb"))))
-    open(sys.argv[3], "wb").write(out)
+    out = b"".join(pack(d) for path in sys.argv[1:-1] for d in order(pickle.load(open(path, "rb"))))
+    open(sys.argv[-1], "wb").write(out)
     print(len(out) // 1024, "KB")

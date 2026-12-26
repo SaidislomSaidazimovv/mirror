@@ -35,9 +35,9 @@ export interface ToneReport {
   model: { seconds: number; edges: Span[] } | null;
 }
 
-const GOOD = 0.35;
+const GOOD = 0.2;
 /** Below this the tone is called wrong. */
-const OFF = 0.1;
+const OFF = 0.05;
 /** Seconds. A sentence that was not said to its end still gets all its
  *  syllables lined up, the missing ones squeezed to the least there is. */
 const SQUEEZED = 0.065;

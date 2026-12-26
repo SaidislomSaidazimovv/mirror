@@ -1,52 +1,63 @@
 # Tone networks
 
-`web/public/models/ear.bin` (1.2 MB) holds two small networks that run in the
+`web/public/models/ear.bin` (1.9 MB) holds three small networks that run in the
 browser. The first hears which sound is spoken in each hundredth of a second;
 the known sentence is laid over that, which gives the time of every syllable.
-The second sees only the pitch and loudness of those stretches and says which
-tone was sung.
+The other two see only the pitch and loudness of those stretches and say which
+tone was sung. One of them was also taught by learners; their odds are averaged.
 
-## Results
+## Results on learners
 
-700 phrases of 3 to 12 syllables by 17 speakers no network was trained on, with
-kinds of noise that were not in training either, measured with the packed
-weights. "Before" is the earlier method on the THCHS-30 half of the phrases.
+Twelve French learners from [OMPAL](https://github.com/phantomhsieh/OMPAL-corpus)
+whom no network was trained on, marked by three teachers (`teachers.py`, 3,910
+syllables with a clear or majority verdict against them):
+
+| teachers | called good | unclear | called off |
+| --- | --- | --- | --- |
+| all say right | 82% | 11% | 6% |
+| most say wrong | 17% | 26% | 57% |
+| all say wrong | 11% | 28% | 61% |
+
+Before learners were in the training, 15% of right tones were called off and
+72% good; 84% of the wrong ones were found. The limits were moved to blame less.
+They were chosen on six other learners.
+
+Teachers disagree too. Marked by the other two, one teacher finds 58% of the
+wrong tones and calls 5% of the right ones wrong; the networks find 58% and
+call 7% wrong. Fourth tones are the weakest: 44% of the wrong ones are found.
+
+The learners all speak French and read the same 84 sentences, some of which
+were in the training by other people. Other first languages are untested.
+
+## Results in noise
+
+700 phrases of 3 to 12 syllables by 17 native speakers no network was trained
+on, with kinds of noise that were not in training either, measured with the
+packed weights. "Before" is the earlier method on the THCHS-30 half.
 
 | | said right: good | unclear | wrongly off | before: good | before: unclear |
 | --- | --- | --- | --- | --- | --- |
-| studio | 91% | 6% | 3% | 67% | 30% |
-| noise at 10 dB | 89% | 7% | 4% | 39% | 59% |
-| noise at 5 dB | 86% | 10% | 4% | 17% | 82% |
-| noise as loud as the voice | 80% | 16% | 4% | 5% | 94% |
-| people talking nearby | 82% | 13% | 5% | 34% | 59% |
-| far from the microphone | 87% | 9% | 4% | 9% | 90% |
-| shouting, distorted | 90% | 7% | 3% | 66% | 31% |
+| studio | 95% | 4% | 1% | 67% | 30% |
+| noise at 10 dB | 94% | 5% | 1% | 39% | 59% |
+| noise at 5 dB | 92% | 6% | 2% | 17% | 82% |
+| noise as loud as the voice | 89% | 9% | 2% | 5% | 94% |
+| people talking nearby | 90% | 9% | 1% | 34% | 59% |
+| far from the microphone | 93% | 6% | 1% | 9% | 90% |
+| shouting, distorted | 94% | 5% | 2% | 66% | 31% |
 
+On AISHELL-3, a second corpus with other microphones, "good" is 1 to 3 points lower.
 The app also leaves syllables at the end unjudged when the sentence seems broken
 off, which adds 1 to 2 points to "unclear".
 
-On AISHELL-3, a second corpus with other microphones, "good" is 0 to 3 points lower.
-
-Wrong tones were tested in two ways. A tone that does not belong to the
-syllable is called off in 85% of cases and good in 4% (studio). In phrases
-rebuilt with a wrong melody on one syllable (`swap.py`):
-
-| melody | called off | called good |
-| --- | --- | --- |
-| cut from another syllable of the same quick speech | 56% | 17% |
-| a textbook tone | 68% | 12% |
-| a textbook tone, said 1.5 times slower | 75% | 11% |
-
-A low third tone and a short fall are the hardest to tell apart. Averaging two
-networks did not help.
-
-All of this is native speech. No recordings of learners were available, so
-nothing is known yet about them.
+`swap.py` rebuilds native phrases with a wrong melody on one syllable. A textbook
+tone is called off in 49% of cases and good in 20%; a melody cut from quick
+speech in 35% and 32%. A low third tone and a short fall are the hardest pair.
 
 ## Rebuilding
 
 Data, all openly licensed: [THCHS-30](https://huggingface.co/datasets/changelinglab/thchs30-segment)
 and [AISHELL-3](https://huggingface.co/datasets/AISHELL/AISHELL-3) (Apache 2.0),
+learners from [OMPAL](https://github.com/phantomhsieh/OMPAL-corpus) (CC BY 4.0),
 noise from [MUSAN](https://www.openslr.org/17/) (CC BY 4.0) and
 [DEMAND](https://zenodo.org/records/1227121) (CC BY 4.0).
 
@@ -55,7 +66,8 @@ Put 16 kHz mono recordings in `<work>/wav`, noise in `<work>/noise/musan` and
 and `aishell-test.txt`. Then, with `W=<work>`:
 
 ```bash
-pip install numpy scipy jax optax pyarrow pyworld
+pip install numpy scipy jax optax pyarrow pyworld opencc-python-reimplemented
+python learners.py <OMPAL folder> $W
 python prepare.py <THCHS-30 parquet folder> $W
 npx --prefix ../../web esbuild units.ts --bundle --platform=node --alias:@=../../web/src --outfile=$W/units.cjs && node $W/units.cjs $W
 python make.py $W a 0 80000 $W/thchs.jsonl          # examples with noise, echo and distance
@@ -69,8 +81,15 @@ python train.py tones $W "[bc]" $W/t2.pkl 2 128 $W/t1.pkl
 python resing.py $W 10 11800 $W/thchs.jsonl $W/aishell.jsonl
 python make.py $W d 20 120000 $W/resung.10
 python train.py tones $W "[bcd]" $W/t3.pkl 2 128 $W/t2.pkl
-python export.py $W/s1.pkl $W/t3.pkl ../../web/public/models/ear.bin
-python exam.py $W 350 && python judge.py $W $W/s1.pkl $W/t3.pkl && python swap.py $W $W/s1.pkl $W/t3.pkl
+python line_up.py $W $W/s1.pkl $W/learners.jsonl $W/lea 0 1
+python make.py $W o 0 64000 $W/lea.0
+# $W/m_*: links to o and to a part of b, c and d (40,000, 20,000 and 30,000 examples)
+python train.py tones $W m $W/t4.pkl 2 128 $W/t3.pkl    # keep what it saves after the first pass
+python export.py $W/s1.pkl $W/t3.pkl $W/t4.pkl ../../web/public/models/ear.bin
+python teachers.py $W $W/lea.0 $W/t3.pkl $W/t4.pkl
+python exam.py $W 350
+python judge.py $W $W/s1.pkl $W/t3.pkl $W/t4.pkl
+python swap.py $W $W/s1.pkl $W/t3.pkl $W/t4.pkl
 ```
 
 `make.py`, `line_up.py` and `resing.py` take a part number, so several can run

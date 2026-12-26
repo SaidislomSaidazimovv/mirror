@@ -2,9 +2,10 @@ import type { Grid } from "@/lib/hearing";
 import type { Span } from "@/lib/lineUp";
 
 /**
- * Runs the two networks trained by tools/train-tones (see nets.py there).
+ * Runs the networks trained by tools/train-tones (see nets.py there).
  * `sounds` hears which consonant or vowel is said in each frame. `tones` gets
- * pitch and loudness only, never the word, so it cannot guess the tone from it.
+ * pitch and loudness only, never the word, so it cannot guess the tone from it;
+ * there are two of these, one of them taught by learners, and they are averaged.
  */
 interface Dense {
   rows: number;
@@ -18,9 +19,16 @@ interface Body {
   blocks: { conv: Dense; sum: Dense; out: Dense }[];
 }
 
+interface ToneNet {
+  body: Body;
+  cut: Dense;
+  talk: Dense[];
+  out: Dense;
+}
+
 export interface Nets {
   sounds: { body: Body; out: Dense };
-  tones: { body: Body; cut: Dense; talk: Dense[]; out: Dense };
+  tones: ToneNet[];
 }
 
 const DILATIONS = [1, 2, 4, 8, 1];
@@ -41,7 +49,9 @@ export function readNets(file: ArrayBuffer): Nets {
   };
   const body = (): Body => ({ in: dense(), blocks: DILATIONS.map(() => ({ conv: dense(), sum: dense(), out: dense() })) });
   const sounds = { body: body(), out: dense() };
-  return { sounds, tones: { body: body(), cut: dense(), talk: [dense(), dense()], out: dense() } };
+  const tones: ToneNet[] = [];
+  while (at < file.byteLength) tones.push({ body: body(), cut: dense(), talk: [dense(), dense()], out: dense() });
+  return { sounds, tones };
 }
 
 /** out = x · w + b for one row, where x is given in parts laid end to end. */
@@ -119,7 +129,16 @@ export function sounds({ sounds: net }: Nets, mel: Grid): Float32Array[] {
 }
 
 /** Chance of each tone 0-4 for every syllable; spans are in seconds. */
-export function tones({ tones: net }: Nets, melody: Grid, spans: Span[]): number[][] {
+export function tones({ tones: nets }: Nets, melody: Grid, spans: Span[]): number[][] {
+  const said = nets.map((net) => logOdds(net, melody, spans));
+  return spans.map((_, i) => {
+    const e = [0, 1, 2, 3, 4].map((t) => Math.exp(said.reduce((s, net) => s + net[i][t], 0) / nets.length));
+    const sum = e.reduce((s, v) => s + v, 0);
+    return e.map((v) => v / sum);
+  });
+}
+
+function logOdds(net: ToneNet, melody: Grid, spans: Span[]): number[][] {
   const h = run(net.body, melody);
   const width = net.body.in.cols;
   const n = h.length;
@@ -154,8 +173,6 @@ export function tones({ tones: net }: Nets, melody: Grid, spans: Span[]): number
     const out = new Float32Array(5);
     apply(net.out, [x], out);
     const top = Math.max(...out);
-    const e = Array.from(out, (v) => Math.exp(v - top));
-    const sum = e.reduce((s, v) => s + v, 0);
-    return e.map((v) => v / sum);
+    return Array.from(out, (v) => v - top);
   });
 }

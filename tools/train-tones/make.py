@@ -14,7 +14,7 @@ FRAMES, MOST = 320, 9
 
 def held_out(row):
     """Speakers no network ever trains on."""
-    return row["sp"][0] == "D" or row.get("test", False)
+    return row["sp"][0] == "D" or row.get("test", False) or row.get("use", "train") != "train"
 
 
 def pack(f):
@@ -65,7 +65,7 @@ def example(r, noise, row, x, clean=False):
         w = (at - k)[:, None]
         f = f[k] * (1 - w) + f[np.minimum(k + 1, len(f) - 1)] * w
         spans = spans * slow
-    return f, spans, row["units"][part], row["tones"][part]
+    return f, spans, row["units"][part], row["tones"][part], row.get("right", [1] * len(row["tones"]))[part]
 
 
 if __name__ == "__main__":
@@ -82,12 +82,13 @@ if __name__ == "__main__":
     N = np.zeros(count, np.int32)
     P = np.zeros((count, MOST, 2), np.float32)
     T = np.full((count, MOST), -1, np.int8)
+    R = np.ones((count, MOST), np.float32)
     i = 0
     while i < count:
         row = rows[r.integers(len(rows))]
         x = read(f"{work}/wav/{row['id']}.wav")
         for _ in range(3):
-            f, spans, units, tones = example(r, noise, row, x)
+            f, spans, units, tones, right = example(r, noise, row, x)
             if len(f) > FRAMES or i >= count:
                 continue
             X[i] = 0
@@ -96,7 +97,8 @@ if __name__ == "__main__":
             Y[i, :len(f)] = label(spans, units, len(f))
             P[i, :len(spans)] = spans[:, [0, 2]]
             T[i, :len(tones)] = tones
+            R[i, :len(tones)] = right
             i += 1
     X.flush()
-    np.savez(f"{work}/{name}_y{part}.npz", y=Y, n=N, p=P, t=T)
+    np.savez(f"{work}/{name}_y{part}.npz", y=Y, n=N, p=P, t=T, r=R)
     print(name, part, count, f"{len(rows)} sentences to choose from")

@@ -66,5 +66,17 @@ for (const file of ["aishell-train.txt", "aishell-test.txt"]) {
   }
 }
 fs.writeFileSync(`${work}/units.jsonl`, out.join("\n"));
+
+/** OMPAL: learners, with the share of teachers who found each tone right. */
+if (fs.existsSync(`${work}/ompal.json`)) {
+  const learners: string[] = [];
+  for (const { text, ...row } of JSON.parse(fs.readFileSync(`${work}/ompal.json`, "utf8"))) {
+    const syllables = toSyllables(text);
+    const units = syllables.map(unitsOf);
+    if (syllables.length !== row.right.length || units.includes(null)) continue;
+    learners.push(JSON.stringify({ ...row, units, tones: syllables.map((s) => s.spoken) }));
+  }
+  fs.writeFileSync(`${work}/learners.jsonl`, learners.join("\n"));
+}
 fs.writeFileSync(`${work}/units.json`, JSON.stringify(UNITS));
 console.log(out.length, "sentences,", dropped, "dropped");

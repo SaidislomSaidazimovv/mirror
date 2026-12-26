@@ -1,4 +1,4 @@
-"""Marks the exam: python judge.py <work folder> <sounds.pkl> <tones.pkl> [GOOD OFF]
+"""Marks the exam: python judge.py <work folder> <sounds.pkl> <tones.pkl ...>
 Syllables are found by the network itself, as in the app."""
 import json
 import pickle
@@ -44,11 +44,17 @@ def sit(job):
             out.append((np.full((len(e["units"]), 5), 0.2), np.full(len(e["units"]), 1.0)))
             continue
         miss = np.abs(spans / 100 - np.array(e["spans"])).mean(1) if e["spans"] else np.full(len(spans), np.nan)
-        out.append((tones(tone, f[:, 40:], spans) if tone else np.full((len(spans), 5), 0.2), miss))
+        out.append((together(tone, f[:, 40:], spans) if tone else np.full((len(spans), 5), 0.2), miss))
     return out
 
 
-def table(P, y, good=0.35, off=0.1):
+def together(nets, melody, spans):
+    """What the app does: the mean of the log odds of all tone networks."""
+    q = np.exp(np.mean([np.log(tones(p, melody, spans) + 1e-9) for p in nets], 0))
+    return q / q.sum(1, keepdims=True)
+
+
+def table(P, y, good=0.2, off=0.05):
     n, said = np.arange(len(y)), y > 0
     p = P[n, np.maximum(y, 0)]
     wrong = [[(P[said & (y != t), t] >= good).mean(), (P[said & (y != t), t] < off).mean()] for t in (1, 2, 3, 4)]
@@ -59,8 +65,7 @@ def table(P, y, good=0.35, off=0.1):
 
 if __name__ == "__main__":
     work, ear = sys.argv[1], pickle.load(open(sys.argv[2], "rb"))
-    tone = pickle.load(open(sys.argv[3], "rb")) if sys.argv[3] != "-" else None
-    limits = [float(v) for v in sys.argv[4:6]]
+    tone = [pickle.load(open(p, "rb")) for p in sys.argv[3:]]
     exam = json.load(open(f"{work}/exam.json"))
     with ProcessPoolExecutor(4) as pool:
         done = list(pool.map(sit, [(work, i, e, ear, tone) for i, e in enumerate(exam)], chunksize=20))
@@ -69,6 +74,6 @@ if __name__ == "__main__":
         y = np.concatenate([exam[i]["tones"] for i in pick])
         for k, c in enumerate(CONDITIONS):
             miss = np.concatenate([done[i][k][1] for i in pick])
-            line = table(np.concatenate([done[i][k][0] for i in pick]), y, *limits) if tone else ""
+            line = table(np.concatenate([done[i][k][0] for i in pick]), y) if tone else ""
             print(f"{corpus:8}{c:9}{line} | edges off by {np.nanmedian(miss) * 1000:.0f} ms, over 80 ms: {np.nanmean(miss > 0.08):.3f}")
     pickle.dump((exam, done), open(f"{work}/judged.pkl", "wb"))
