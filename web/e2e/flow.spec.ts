@@ -373,6 +373,23 @@ test("the camera opens straight from the first screen and closes back to it", as
   await expect(mic(page)).toBeVisible();
 });
 
+test("nothing else is drawn while the 3D model loads", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/*.glb", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await open(page, { heard: HERO });
+  await page.getByRole("button", { name: "Practise lips on camera" }).click();
+  const loading = page.getByRole("status", { name: "Loading the model" });
+  await expect(loading).toBeVisible();
+  // The flat face of dots is only for browsers without WebGL.
+  await expect(loading.locator("xpath=..").locator("canvas")).toHaveCount(1);
+  release();
+  await expect(loading).toHaveCount(0);
+});
+
 test("without browser recognition the server gets a WAV of the recording", async ({ page }) => {
   await open(page, { heard: "", whisper: "我喜歡學中文。" });
   await useDemoVoice(page);

@@ -61,8 +61,8 @@ export async function measureTake(hanzi: string, index: number, spans: Span[], a
 const PLAY_RATE = 48_000;
 
 /** A playable copy of the attempt with one tone set right. */
-export async function correctAttempt(attemptUrl: string, span: Span, tone: number): Promise<{ url: string; line: PitchPoint[] } | null> {
+export async function correctAttempt(attemptUrl: string, span: Span, tone: number): Promise<{ url: string; line: PitchPoint[]; span: Span } | null> {
   const [heard, sound] = await Promise.all([decodeMono(attemptUrl), decodeMono(attemptUrl, PLAY_RATE)]);
   const right = await ask("correct", [heard, sound, PLAY_RATE, span, tone]);
-  return right && { url: URL.createObjectURL(wavOf(right.sound, PLAY_RATE)), line: right.line };
+  return right && { url: URL.createObjectURL(wavOf(right.sound, PLAY_RATE)), line: right.line, span: right.span };
 }

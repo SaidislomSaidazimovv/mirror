@@ -78,12 +78,12 @@ export interface Dictionary {
   };
   compare: Record<"title" | "label" | "noVoice" | "st" | "aligned" | "loose" | "quiet", string>;
   mirror: Record<
-    | "badge" | "close" | "skip" | "modelFollow" | "model" | "requesting" | "loading" | "denied" | "deniedBody" | "without"
+    | "badge" | "close" | "skip" | "modelFollow" | "model" | "requesting" | "loading" | "loadingModel" | "denied" | "deniedBody" | "without"
     | "offline" | "you" | "notFound" | "matched" | "lock" | "no3d"
     | "match" | "trace" | "modelOpening" | "yours",
     string
   >;
-  mouth: Record<"title" | "palate" | "tongue" | "play" | "stop" | "whole" | "listen", string> & { cues: Record<string, string> };
+  mouth: Record<"title" | "palate" | "tongue" | "play" | "stop" | "whole" | "listen", string> & { all: (pinyin: string) => string; cues: Record<string, string> };
   nav: Record<"label" | "practice" | "mirror" | "change", string>;
   change: Record<
     | "title" | "today" | "start" | "restToday" | "empty" | "emptyGo" | "syllables" | "before" | "now" | "right" | "wrong"

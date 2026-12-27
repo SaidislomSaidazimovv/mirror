@@ -33,6 +33,7 @@ export function DiagnosisStage({ onContinue }: Props) {
         outcome={outcome}
         noTones={typeof tones === "string" ? tones : null}
         attemptUrl={attempt?.url}
+        results={tones && typeof tones !== "string" ? tones.results : undefined}
         hero
       />
 

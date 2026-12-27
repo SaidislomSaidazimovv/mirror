@@ -115,14 +115,15 @@ function OneSyllable({
   const yours = useContour(attemptUrl);
   const strokes = useMemo(
     () => [
-      { points: cutSyllable(right?.line ?? [], [from, to]), color: GOLD, weight: 1.7 },
+      { points: cutSyllable(right?.line ?? [], right?.span ?? null), color: GOLD, weight: 1.7 },
       { points: cutSyllable(yours ?? [], [from, to]) },
     ],
     [yours, right, from, to]
   );
-  // With its neighbours, because a tone is heard against them.
-  const around: [number, number] = [results[index - 1]?.you[0] ?? from, results[index + 1]?.you[1] ?? to];
-  const play = (url: string) => void playSlices([{ url, span: around }]).catch(() => undefined);
+  // The whole sentence, because a tone is heard against the rest of the voice.
+  // Drawn out, the syllable moves the end of the sentence.
+  const [begin, end] = [results[0].you[0], results[results.length - 1].you[1]];
+  const play = (url: string, longer = 0) => void playSlices([{ url, span: [begin, end + longer] }]).catch(() => undefined);
 
   const [take, setTake] = useState<Take | null>(null);
   const [judging, setJudging] = useState(false);
@@ -179,7 +180,7 @@ function OneSyllable({
           <Button variant="outline" size="lg" className="px-2" onClick={() => play(attemptUrl)}>
             <Play className="h-4 w-4" /> {t.mine}
           </Button>
-          <Button variant="gold" size="lg" className="px-2" disabled={!right} onClick={() => right && play(right.url)}>
+          <Button variant="gold" size="lg" className="px-2" disabled={!right} onClick={() => right && play(right.url, Math.max(0, right.span[1] - to))}>
             {right === undefined ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} {t.right}
           </Button>
         </div>

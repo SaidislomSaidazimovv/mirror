@@ -1,5 +1,5 @@
 import { clarity, hear, VOICE } from "@/lib/hearing";
-import { lineUp, type Span } from "@/lib/lineUp";
+import { lineUp, loudness, widen, type Span } from "@/lib/lineUp";
 import { sounds, tones, type Nets } from "@/lib/nets";
 import type { PitchPoint } from "@/lib/pitch";
 import { toSyllables, type Syllable } from "@/lib/pronunciation";
@@ -71,6 +71,9 @@ export function scoreTones(
   if (!you) return "quiet";
   const model = modelSound && locate(nets, modelSound, units);
   const odds = tones(nets, you.melody, you.spans);
+  // Judged on the heart of each syllable, shown and played in full.
+  const yours = widen(you.spans, loudness(yourSound));
+  const models = model && widen(model.spans, loudness(modelSound));
   let said = you.spans.length;
   while (said && you.spans[said - 1][1] - you.spans[said - 1][0] < SQUEEZED) said--;
   if (said && you.spans[said - 1][1] > yourSound.length / 16_000 - 0.03) said--; // cut in the middle
@@ -81,13 +84,13 @@ export function scoreTones(
         syllable,
         heard: missing ? null : likeliest(odds[i]),
         verdict: syllable.spoken === 0 ? null : missing ? "unsure" : verdictOf(odds[i], syllable.spoken),
-        you: you.spans[i],
-        model: model ? model.spans[i] : null,
+        you: yours[i],
+        model: models ? models[i] : null,
       };
     }),
-    model: model && {
+    model: models && {
       seconds: modelSound.length / 16_000,
-      edges: model.spans.flatMap(([a, b], i): Span[] => [[a, you.spans[i][0]], [b, you.spans[i][1]]]),
+      edges: models.flatMap(([a, b], i): Span[] => [[a, yours[i][0]], [b, yours[i][1]]]),
     },
   };
 }
@@ -121,7 +124,8 @@ export function scoreTake(
   const [a, b] = found.spans[0];
   const joined = joinTake(attempt, near, [a, b], 16_000);
   const odds = tones(nets, hear(joined.sound).melody, [...spans, joined.span])[spans.length];
-  return { verdict: verdictOf(odds, syllable.spoken), heard: likeliest(odds), span: [a + from / 16_000, b + from / 16_000] };
+  const [begin, end] = widen(found.spans, loudness(near))[0]; // played in full
+  return { verdict: verdictOf(odds, syllable.spoken), heard: likeliest(odds), span: [begin + from / 16_000, end + from / 16_000] };
 }
 
 /** Judged syllables and how many of them were good. "Unsure" counts in neither. */

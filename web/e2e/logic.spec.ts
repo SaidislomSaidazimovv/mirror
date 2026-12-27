@@ -15,7 +15,8 @@ import { expect, test } from "@playwright/test";
 import { movementMatch } from "../src/lib/movementMatch";
 import { mouthSteps, stepStarts } from "../src/lib/mouth";
 import { buildVisemeTrack, jawOpenAt, syllableTrack } from "../src/lib/pinyinToVisemes";
-import { pitchContour } from "../src/lib/pitch";
+import { pitchContour, pitchTrack } from "../src/lib/pitch";
+import { loudness, widen, type Span } from "../src/lib/lineUp";
 import { comparePronunciation, mismatchPhoneme, toSyllables } from "../src/lib/pronunciation";
 
 const HERO = "我喜欢学中文";
@@ -161,28 +162,60 @@ test("one tone is set right in the learner's own recording", () => {
   for (const [text, i] of [["下雨时节达家", 4], ["下雨时节大假", 5]] as const) {
     const before = judge(text, learner);
     expect(before[i].verdict).toBe("off");
-    const fixed = correctTone(learner, learner, 16_000, before[i].you, before[i].syllable.spoken)!.sound;
+    const right = correctTone(learner, learner, 16_000, before[i].you, before[i].syllable.spoken)!;
+    const { sound: fixed, line, span } = right;
     expect(judge(text, fixed).map((r) => r.verdict)).toEqual(Array(6).fill("good"));
-    // Everything before the syllable is untouched, and nothing gets louder.
-    const start = Math.floor(before[i].you[0] * 16_000);
+    // The neighbour's last 60 ms and a period slide into it; everything before
+    // that is untouched, and nothing gets louder.
+    const start = Math.floor((before[i].you[0] - 0.08) * 16_000);
     expect(fixed.slice(0, start)).toEqual(learner.slice(0, start));
     const loud = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
     expect(loud(fixed)).toBeLessThan(loud(learner) * 1.35);
 
+    // Too short for its tone, it is drawn out; what follows is the same, later.
+    const longer = fixed.length - learner.length;
+    expect(longer).toBeGreaterThanOrEqual(0);
+    expect(longer).toBeLessThan(0.15 * 16_000);
+    expect(fixed.slice(-1600)).toEqual(learner.slice(-1600));
+    // The melody that is heard is the one that is drawn, to its very end.
+    const { st, middle } = pitchTrack(fixed);
+    const was = pitchTrack(learner).middle;
+    const off = line.slice(2, -2).flatMap((p) => {
+      const v = st[Math.round(p.t * 100)];
+      return v == null ? [] : [Math.abs(v + 12 * Math.log2(middle / was) - p.st!)];
+    });
+    expect(off.length).toBeGreaterThan(line.length / 2);
+    expect(off.sort((x, y) => x - y)[Math.floor(off.length * 0.8)]).toBeLessThan(1.5);
+
     // Said again on its own, the syllable is judged against that voice.
-    const [a, b] = before[i].you.map((s) => Math.round(s * 16_000));
-    const again = (x: Float32Array) => {
+    const again = (x: Float32Array, at: Span) => {
+      const [a, b] = at.map((s) => Math.round(s * 16_000));
       const take = new Float32Array(48_000); // three seconds with one syllable in them
       take.set(x.slice(a, b), 20_000);
       return scoreTake(nets, text, i, before.map((r) => r.you), learner, take);
     };
-    expect(again(fixed)).toMatchObject({ verdict: "good" });
-    expect(again(learner)).toMatchObject({ verdict: "off" });
+    expect(again(fixed, span)).toMatchObject({ verdict: "good" });
+    expect(again(learner, before[i].you)).toMatchObject({ verdict: "off" });
   }
   expect(correctTone(learner, learner, 16_000, [0.5, 0.53], 1)).toBeNull();
   expect(correctTone(new Float32Array(16_000), new Float32Array(16_000), 16_000, [0.2, 0.6], 1)).toBeNull();
   expect(scoreTake(nets, SAID, 0, [[0.2, 0.5]], learner, new Float32Array(16_000))).toBe("quiet");
   expect(scoreTake(nets, SAID, 0, [[0.2, 0.5]], learner, hiss(new Float32Array(48_000), 0.2))).toBe("quiet");
+});
+
+test("a slow syllable is shown and played to its end", () => {
+  // Three tones of 0.8 s with pauses; the aligner found only their middles.
+  const level = loudness(
+    hiss(Float32Array.from({ length: 48_000 }, (_, i) => (i % 16_000 < 12_800 && i > 800 ? 0.3 * Math.sin(i / 12) : 0)), 0.001)
+  );
+  const full = widen([[0.3, 0.5], [1.2, 1.5], [2.3, 2.6]], level);
+  [[0.05, 0.8], [1, 1.8], [2, 2.8]].forEach(([a, b], i) => {
+    expect(Math.abs(full[i][0] - a)).toBeLessThan(0.03);
+    expect(Math.abs(full[i][1] - b)).toBeLessThan(0.03);
+  });
+  // Without a pause neighbours meet, and never overlap.
+  const joined = widen([[0.2, 0.4], [0.5, 0.7]], Array(100).fill(-20));
+  expect(joined[0][1]).toBeLessThanOrEqual(joined[1][0]);
 });
 
 test("the lines are drawn from the sound that was judged", () => {

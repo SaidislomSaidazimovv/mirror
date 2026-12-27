@@ -201,7 +201,7 @@ export const uz: Dictionary = {
   mirror: {
     badge: "Lab ko'zgusi", close: "Kamerani yopish", skip: "O'tkazib yuborish",
     modelFollow: "Namuna · ergashing", model: "Namuna og'iz",
-    requesting: "Kameraga ruxsat so'ralmoqda…", loading: "Yuzni kuzatish yuklanmoqda",
+    requesting: "Kameraga ruxsat so'ralmoqda…", loadingModel: "Model yuklanmoqda", loading: "Yuzni kuzatish yuklanmoqda",
     denied: "Kameraga ruxsat yo'q", deniedBody: "Bu qadam uchun kamera kerak.", without: "Kamerasiz davom etish",
     offline: "Yuzni kuzatish ishlamayapti", you: "Siz",
     notFound: "Yuz hali ko'rinmadi",
@@ -212,6 +212,7 @@ export const uz: Dictionary = {
   mouth: {
     title: "Til qayerda turadi", palate: "tanglay", tongue: "til", play: "Harakatni ko'rsatish", stop: "To'xtatib turish",
     whole: "Butun gap", listen: "Eshitish",
+    all: (p) => `${p} to'liq, tovushma-tovush. Bittasini ko'rish uchun harfini bosing.`,
     cues: {
       d: "Til uchi yuqori tishlar orqasidagi milkka tegib ajraladi, havo puflanmaydi.",
       t: "Til uchi yuqori tishlar orqasidagi milkka tegib, kuchli havo bilan ajraladi.",

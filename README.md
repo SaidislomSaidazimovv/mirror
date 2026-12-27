@@ -16,7 +16,7 @@ You can speak at once; cloning is optional, needs your consent, and until then t
 
 ## What it can and cannot tell you
 
-Every number on screen is measured, and anything unmeasured shows a dash. Speech recognition guesses the likeliest sentence, so it can miss a weak tone; tones are therefore also measured from pitch, by small neural networks that run in your browser, also in noise, and say "unclear" when they cannot tell. Compared with teachers on 12 French learners, they find as many wrong tones as one teacher does, with somewhat more false alarms ([numbers](tools/train-tones/README.md)). A tone set right in your own recording is accepted by the same networks in 96% of cases, against 16% before; no listeners have judged yet how natural it sounds. This is practice, not an assessment.
+Every number on screen is measured, and anything unmeasured shows a dash. Speech recognition guesses the likeliest sentence, so it can miss a weak tone; tones are therefore also measured from pitch, by small neural networks that run in your browser, also in noise, and say "unclear" when they cannot tell. Compared with teachers on 12 French learners, they find as many wrong tones as one teacher does, with somewhat more false alarms ([numbers](tools/train-tones/README.md)). A tone set right in your own recording is accepted by the same networks in 90% of cases, against 14% before; no listeners have judged yet how natural it sounds. This is practice, not an assessment.
 
 ## Privacy
 

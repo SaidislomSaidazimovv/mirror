@@ -108,12 +108,20 @@ the tone changed as meant, not how natural it sounds; that needs listeners.
 
 | | share |
 |---|---|
-| wrong syllables that could be changed (165 of 191) | 86% |
-| accepted as right before / after | 16% / 96% |
+| wrong syllables that could be changed (184 of 200) | 92% |
+| accepted as right before / after | 14% / 90% |
 
 `scoreTake` in `web/src/lib/toneScore.ts`, with the same syllable cut out and
-judged as a take of its own: 82% of 176 right ones are accepted and 3% called
-wrong; of only 15 wrong ones 13% are accepted and 47% called wrong.
+judged as a take of its own: 76% of 127 right ones are accepted and 4% called
+wrong; of 47 wrong ones 19% are accepted and 43% called wrong.
+
+## The lines and the slices that are played
+
+`pitchTrack` against Praat on 120 recordings each of learners and natives: 97%
+of the moments both call voiced lie within a semitone; 1.7% (learners) and 0.6%
+(natives) are more than three semitones off. In 107 sentences joined from slow
+native syllables, the edge of a syllable is typically 0.01 s from the true one
+(0.28 s before `widen`), but in one of ten cases more than 0.2 s.
 
 `make.py`, `line_up.py` and `resing.py` take a part number, so several can run
 at once. Training takes a few hours on four processor cores.

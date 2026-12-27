@@ -18,6 +18,8 @@ interface Props {
   noTones: NoTones | null;
   /** The attempt itself, drawn under the verdict. */
   attemptUrl?: string;
+  /** Where each syllable lies in it, once that is known. */
+  results?: ToneResult[];
   /** When true, the card is in screen-takeover hero mode. */
   hero?: boolean;
 }
@@ -81,7 +83,7 @@ const COLOR: Record<Outcome["kind"], [text: string, fill: string]> = {
   unmeasured: ["text-fg", "bg-fg/40"],
 };
 
-export function DiagnosisCard({ outcome, noTones, attemptUrl, hero = true }: Props) {
+export function DiagnosisCard({ outcome, noTones, attemptUrl, results, hero = true }: Props) {
   const all = useT();
   const t = all.diagnosis;
   const voice = useContour(attemptUrl);
@@ -240,6 +242,24 @@ export function DiagnosisCard({ outcome, noTones, attemptUrl, hero = true }: Pro
       {strokes[0].points.length > 0 && (
         <motion.figure variants={itemVariantsAt(DELAYS.phoneme)} className="mt-5 sm:mt-8">
           <VoiceInk strokes={strokes} label={t.recording} className="h-24 sm:h-40" />
+          {results && (
+            <div className="relative h-7 mt-1" aria-hidden>
+              {results.map(({ syllable, you, verdict }, i) => {
+                const [begin, end] = [voice![0].t, voice![voice!.length - 1].t];
+                const middle = (Math.max(begin, you[0]) + Math.min(end, you[1])) / 2;
+                return (
+                  <span
+                    key={i}
+                    lang="zh"
+                    className={cn("absolute -translate-x-1/2 font-cjk text-lg leading-7", verdict === "off" ? "text-signal-600" : "text-fg/70")}
+                    style={{ left: `${Math.max(2, Math.min(98, ((middle - begin) / (end - begin)) * 100))}%` }}
+                  >
+                    {syllable.char}
+                  </span>
+                );
+              })}
+            </div>
+          )}
         </motion.figure>
       )}
 

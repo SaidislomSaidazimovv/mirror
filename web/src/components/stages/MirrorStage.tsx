@@ -36,6 +36,16 @@ function supportsWebGL2(): boolean {
 /** Seconds one syllable takes when it is shown slowly. */
 const SLOW = 1.8;
 
+/** Shown until the 3D head is there. */
+function ModelLoading() {
+  const t = useT();
+  return (
+    <div className="absolute inset-0 grid place-items-center" role="status" aria-label={t.mirror.loadingModel}>
+      <Loader2 className="h-6 w-6 text-fg/40 animate-spin" strokeWidth={1.5} />
+    </div>
+  );
+}
+
 /** Where to begin when no recording has shown a weak syllable: the first one
  *  with a sound that many languages lack. */
 function firstHard(syllables: Syllable[]): number {
@@ -387,11 +397,10 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
               )}
             >
               {has3D ? (
-                <Suspense
-                  fallback={<SyntheticAvatar speaking sentenceId={sentence.id} />}
-                >
+                <Suspense fallback={<ModelLoading />}>
                   <Avatar3DViseme
                     track={track}
+                    loading={<ModelLoading />}
                     speaking
                     className="w-full h-full block"
                   />

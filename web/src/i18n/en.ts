@@ -201,7 +201,7 @@ export const en: Dictionary = {
   mirror: {
     badge: "Lip mirror", close: "Close camera", skip: "Skip mirror",
     modelFollow: "Model · follow it", model: "Model mouth",
-    requesting: "Requesting webcam…", loading: "Loading face tracker",
+    requesting: "Requesting webcam…", loadingModel: "Loading the model", loading: "Loading face tracker",
     denied: "Webcam denied", deniedBody: "Mirror step needs camera access.", without: "Continue without mirror",
     offline: "Tracker offline", you: "Your face",
     notFound: "No face yet",
@@ -212,6 +212,7 @@ export const en: Dictionary = {
   mouth: {
     title: "Where the tongue is", palate: "palate", tongue: "tongue", play: "Play the movement", stop: "Hold still",
     whole: "Whole sentence", listen: "Listen",
+    all: (p) => `All of ${p}, one sound after another. Choose a sound to look at it closely.`,
     cues: {
       d: "The tongue tip closes on the ridge behind the teeth and lets go; no puff of air.",
       t: "The tongue tip closes on the ridge behind the teeth and lets go with a strong puff of air.",
