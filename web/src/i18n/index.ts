@@ -92,9 +92,11 @@ export interface Dictionary {
   > & { waiting: (n: number) => string; back: (days: number) => string };
   profile: Record<
     | "title" | "account" | "accountBody" | "notYet" | "results" | "sentences" | "tones" | "hard" | "none" | "settings"
-    | "interface" | "tutor" | "voice" | "voiceNow" | "voiceReady",
+    | "interface" | "tutor" | "voice" | "voiceNow" | "voiceReady"
+    | "why" | "stored" | "google" | "mail" | "send" | "failed" | "unreachable" | "retry" | "saved" | "saving" | "notSaved"
+    | "signOut" | "remove" | "removeSure" | "removeNote" | "forgetAccount",
     string
-  > & { tonesOf: (n: number) => string; due: (n: number) => string };
+  > & { sent: (email: string) => string; tonesOf: (n: number) => string; due: (n: number) => string };
   resolved: Record<"over" | "seal" | "note" | "next" | "again" | "save", string> & {
     loop: (n: string) => string;
     rows: Record<"speak" | "diagnose" | "tones" | "golden" | "mirror", Pair>;

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AccountCard } from "@/components/AccountCard";
 import { ForgetAll } from "@/components/ForgetAll";
 import { KeepVoice } from "@/components/KeepVoice";
 import { useT } from "@/i18n";
@@ -40,11 +41,7 @@ export function ProfileStage() {
           )}
         </section>
 
-        <section className="clinical-card p-5 sm:p-8 mt-4" aria-label={p.account}>
-          <h2 className="font-stamp text-xl sm:text-2xl">{p.account}</h2>
-          <p className="mt-3 text-sm font-semibold">{p.notYet}</p>
-          <p className="mt-1 text-sm text-fg/60">{p.accountBody}</p>
-        </section>
+        <AccountCard />
 
         <h2 className="font-stamp text-xl sm:text-2xl mt-10 mb-2">{p.settings}</h2>
         <Setting name={p.interface}>

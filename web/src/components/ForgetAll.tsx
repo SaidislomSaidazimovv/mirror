@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
+import { useAccount } from "@/lib/account";
 import { clearClips } from "@/lib/clips";
 import { useProgress } from "@/lib/progress";
 
-/** Deletes every result and recording kept on this device, once confirmed. */
+/** Deletes every result and recording kept on this device, and in the account, once confirmed. */
 export function ForgetAll({ onDone }: { onDone?: () => void }) {
-  const t = useT().change;
+  const { change: t, profile } = useT();
+  const signedIn = useAccount((s) => s.signedIn);
   const clear = useProgress((s) => s.clear);
   const [asking, setAsking] = useState(false);
   if (!asking)
@@ -20,12 +22,13 @@ export function ForgetAll({ onDone }: { onDone?: () => void }) {
       </button>
     );
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="flex flex-wrap items-center gap-3">
+      {signedIn && <p className="w-full text-sm">{profile.forgetAccount}</p>}
       <Button
         variant="signal"
         size="sm"
         onClick={() => {
-          clear();
+          clear(signedIn);
           clearClips().catch(() => undefined);
           setAsking(false);
           onDone?.();

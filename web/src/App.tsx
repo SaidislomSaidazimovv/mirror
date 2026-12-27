@@ -21,6 +21,7 @@ import { comparePronunciation, mismatchPhoneme, toneName } from "@/lib/pronuncia
 import { activeSentence } from "@/lib/activeSentence";
 import { measureTones, warmEar } from "@/lib/ear";
 import { keepClips } from "@/lib/clips";
+import { returning, startAccount } from "@/lib/account";
 import { useProgress } from "@/lib/progress";
 import { useT } from "@/i18n";
 import { DEMO_USER } from "@/data/demoUser";
@@ -75,7 +76,8 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = session.uiLanguage;
   }, [session.uiLanguage]);
-  const [mode, setMode] = useState<Mode>("main");
+  const [mode, setMode] = useState<Mode>(returning ? "profile" : "main");
+  useEffect(startAccount, []);
   const { setCanClone } = session;
   useEffect(() => {
     api.canClone().then(setCanClone, () => undefined);

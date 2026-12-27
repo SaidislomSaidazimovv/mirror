@@ -19,8 +19,30 @@ Bunga bog'liq emas, hozir ham ishlaydi: tuzatilgan tonni o'z yozuvida eshitish.
 
 - [x] Profil: natijalar bir joyda
 - [x] Sozlamalar: tillar, yozuvlarni saqlash roziligi, hammasini o'chirish
-- [ ] Supabase'ni ulash
-- [ ] Kirish: Google yoki pochtaga keladigan havola orqali, ixtiyoriy. Mirror hisobsiz ham ishlayveradi
-- [ ] Natijalarni qurilmalar orasida bir xil saqlash; hisobni va undagi ma'lumotni o'chirish
+- [x] Supabase'ni ulash (`mirror` loyihasi, Frankfurt; jadval `supabase/migrations` da)
+- [x] Kirish kodi, natijalarni qurilmalar orasida birlashtirish, chiqish, hisobni o'chirish
+- [ ] Google orqali kirishni yoqish (quyida)
+- [ ] Pochta havolasi orqali kirishni yoqish (quyida)
 - [ ] Tuzatilgan ovozning tabiiyligini tinglovchilar bilan tekshirish
 - [ ] Aniqlikni xitoy tili o'qituvchilari bilan tekshirib, ochiq e'lon qilish
+
+## Kirishni yoqish
+
+Kod tayyor. Quyidagilar qilinmaguncha profil sahifasi "Hali mavjud emas" deb turadi. Kalitlar faqat Supabase sahifasiga yoziladi.
+
+**1. Manzil.** Supabase → `mirror` → Authentication → URL Configuration:
+
+- Site URL: `https://mirroraii.vercel.app`
+- Redirect URLs: `https://mirroraii.vercel.app/**`
+
+**2. Google.**
+
+1. [Google Cloud Console](https://console.cloud.google.com/auth/clients) da "Web application" turidagi OAuth client ochiladi.
+2. Authorized redirect URI: `https://glfngasafkjiumghjvch.supabase.co/auth/v1/callback`
+3. Client ID va Client Secret Supabase → Authentication → Sign In / Providers → Google ga yoziladi va yoqiladi.
+
+Tugma saytda o'zi chiqadi, qayta chiqarish shart emas.
+
+**3. Pochta havolasi (keyinroq bo'lsa ham mayli).** Supabase'ning o'z pochtasi faqat jamoa a'zolariga xat yuboradi. Hammaga yuborish uchun Authentication → SMTP ga pochta xizmati ulanadi, so'ng Vercel'da `VITE_MAIL_LOGIN=on` qo'yilib, sayt qayta chiqariladi.
+
+Bepul tarifda Supabase loyihasi uzoq ishlatilmasa to'xtab qoladi. Unda sayt ishlayveradi, faqat hisob bo'limi "Server javob bermadi" deydi.

@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToneLine } from "@/components/ToneStaff";
 import { useT } from "@/i18n";
+import { useAccount } from "@/lib/account";
 import { clearClips } from "@/lib/clips";
 import { DEMO_SENTENCES } from "@/lib/demoData";
 import { nextSentence, useProgress, weakestTone } from "@/lib/progress";
@@ -13,6 +14,7 @@ import { useSession } from "@/store/session";
 export function PracticeCard() {
   const t = useT();
   const progress = useProgress();
+  const signedIn = useAccount((s) => s.signedIn);
   const sentenceId = useSession((s) => s.sentenceId);
   const setSentenceId = useSession((s) => s.setSentenceId);
   const weak = weakestTone(progress.tones);
@@ -60,17 +62,20 @@ export function PracticeCard() {
         <Button variant={weak ? "signal" : "outline"} size="sm" onClick={go}>
           {weak ? t.practice.go : t.practice.more} <ArrowRight className="h-4 w-4" />
         </Button>
-        <button
-          type="button"
-          onClick={() => {
-            progress.clear();
-            void clearClips().catch(() => undefined);
-          }}
-          title={t.practice.private}
-          className="text-sm text-fg/60 hover:text-fg underline underline-offset-4 decoration-line"
-        >
-          {t.practice.forget}
-        </button>
+        {/* With an account this would reach every device; the profile asks first. */}
+        {!signedIn && (
+          <button
+            type="button"
+            onClick={() => {
+              progress.clear(false);
+              void clearClips().catch(() => undefined);
+            }}
+            title={t.practice.private}
+            className="text-sm text-fg/60 hover:text-fg underline underline-offset-4 decoration-line"
+          >
+            {t.practice.forget}
+          </button>
+        )}
       </div>
     </div>
   );
