@@ -24,6 +24,8 @@ import requests
 
 
 EL_KEY = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+# Off until the ElevenLabs plan allows cloning; /api/health tells the site.
+CLONING = os.environ.get("VOICE_CLONING", "").strip().lower() == "on"
 EL_BASE = os.environ.get("ELEVENLABS_BASE", "https://api.elevenlabs.io")
 
 
@@ -186,6 +188,9 @@ def _parse_multipart(body: bytes, content_type: str) -> dict[str, Any]:
 
 
 def _call_elevenlabs(audio: dict[str, Any], label: str) -> dict[str, Any]:
+    # No recording of a voice leaves for a service that cannot copy it.
+    if not CLONING:
+        return {"voiceId": "demo-fallback", "source": "fallback", "reason": "cloning_off"}
     if not EL_KEY:
         return {"voiceId": "demo-fallback", "source": "fallback", "reason": "no_elevenlabs_key"}
     try:

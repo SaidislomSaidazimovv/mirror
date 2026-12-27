@@ -16,6 +16,8 @@ interface Options {
   /** The same for later recordings, in order. */
   takes?: string[];
   synth?: Record<string, unknown>;
+  /** Whether the server copies voices; on unless a test says otherwise. */
+  cloning?: boolean;
 }
 
 type Call = { path: string; body: Record<string, unknown> };
@@ -73,6 +75,7 @@ async function open(page: Page, o: Options): Promise<Call[]> {
     }
     calls.push({ path, body });
     const reply: Record<string, unknown> = {
+      health: { ok: true, cloning: o.cloning ?? true },
       asr: { transcript: o.whisper ?? "", source: "huggingface" },
       clone: { voiceId: "LiveVoice0000000", voiceToken: "TOKEN", source: "elevenlabs" },
       synth: o.synth ?? { audioBase64: "", source: "prerendered" },
@@ -219,7 +222,7 @@ test("Escape while recording releases the mic for good", async ({ page }) => {
   expect(await liveMics(page)).toBe(0);
   await page.waitForTimeout(9000); // past the 8 s auto-stop
   await expect(mic(page)).toBeVisible();
-  expect(calls).toEqual([]);
+  expect(calls.filter((c) => c.path !== "health")).toEqual([]);
 });
 
 test("Escape while analyzing does not jump to a diagnosis later", async ({ page }) => {
@@ -651,4 +654,207 @@ test("a hard syllable is due the next day and can be heard before and now", asyn
   await page.getByRole("button", { name: "Delete everything" }).click();
   await expect(page.getByRole("button", { name: "Read a sentence" })).toBeVisible();
   await expect(consent).not.toBeChecked();
+});
+
+test("while voices cannot be copied the site says so and asks for none", async ({ page }) => {
+  const calls = await open(page, { heard: HERO, synth: modelVoice, cloning: false });
+  await expect.poll(() => calls.some((c) => c.path === "health")).toBe(true);
+  await expect(page.getByText("Not available yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record my voice" })).toHaveCount(0);
+  await record(page);
+  await page.getByRole("button", { name: "Hear the model voice" }).click();
+  await expect(page.getByText("MODEL VOICE · STOCK SPEAKER")).toBeVisible();
+  await expect(page.getByText("Hear this in your own voice?")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Record my voice" })).toHaveCount(0);
+});
+
+test("the profile shows measured results, and its settings are kept", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addInitScript(() => {
+    if (localStorage.getItem("mirror-progress")) return;
+    const syllables = { "学 xué 2": { char: "学", pinyin: "xué", tone: 2, list: [{ at: 1, ok: false }] } };
+    const state = { tones: { 1: [1, 1], 2: [0, 1], 3: [], 4: [] }, sentences: { 我喜欢学中文: { ok: 3, of: 4, at: 1 } }, syllables, keepVoice: false };
+    localStorage.setItem("mirror-progress", JSON.stringify({ state, version: 1 }));
+  });
+  await open(page, { heard: HERO });
+  const server: Server = { google: false };
+  await accounts(page, server);
+  const results = page.getByRole("region", { name: "Your results" });
+  // Without signing in there is no profile: no results, no settings, only the way in.
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("Signing in is not open yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(results).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Settings" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete results and recordings" })).toHaveCount(0);
+  server.google = true;
+  await page.reload();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(results).toContainText("75%");
+  await expect(results).toContainText("of the last 4 measured");
+  await expect(results).toContainText("1 due today");
+  await expect(page.getByRole("region", { name: "Account" })).toContainText("learner-a@example.com");
+
+  await page.getByRole("group", { name: "Tutor's language" }).getByRole("button", { name: "Русский" }).click();
+  await page.getByRole("group", { name: "Interface language" }).getByRole("button", { name: "O'zbek" }).click();
+  await expect(page.getByRole("heading", { name: "Sozlamalar" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Profil" }).click();
+  await expect(page.getByRole("group", { name: "Sayt tili" }).getByRole("button", { name: "O'zbek" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Natija va yozuvlarni o'chirish" }).click();
+  await page.getByRole("button", { name: "Hammasini o'chirish" }).click();
+  await expect(page.getByText("Hali o'lchov yo'q.")).toBeVisible();
+});
+
+interface Server {
+  google?: boolean;
+  mail?: boolean;
+  /** What the account holds, by learner. */
+  rows?: Record<string, unknown>;
+  /** Who signs in next. */
+  who?: string;
+  down?: boolean;
+  requests?: string[];
+}
+
+/** Stands in for Supabase. Call after open(): the later route wins. */
+async function accounts(page: Page, server: Server) {
+  server.rows ??= {};
+  server.requests ??= [];
+  const rows = server.rows;
+  await page.route("https://*.supabase.co/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 200, headers: cors });
+    server.requests!.push(`${request.method()} ${url.pathname}`);
+    if (server.down) return route.abort();
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body as object, headers: cors });
+    const at = url.pathname.replace(/^\/(auth|rest)\/v1\//, "");
+    const bearer = request.headers().authorization?.split(".")[1];
+    const who = bearer ? JSON.parse(Buffer.from(bearer, "base64url").toString()).sub : "";
+    if (at === "settings") return json({ external: { google: server.google ?? true, email: server.mail ?? false } });
+    if (at === "authorize") {
+      const back = `${url.searchParams.get("redirect_to")}?code=one-time`;
+      return route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(back)})</script>` });
+    }
+    if (at === "token") {
+      const sub = server.who ?? "learner-a";
+      const part = (x: object) => Buffer.from(JSON.stringify(x)).toString("base64url");
+      const exp = Math.floor(Date.now() / 1000) + 3600;
+      const access_token = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub, exp })}.c2ln`;
+      const user = { id: sub, email: `${sub}@example.com`, aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "" };
+      return json({ access_token, refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: exp, user });
+    }
+    if (at === "progress" && request.method() === "GET") return json(who in rows ? [{ data: rows[who] }] : []);
+    if (at === "progress") {
+      const sent = request.postDataJSON();
+      expect(sent.user_id).toBe(who);
+      rows[who] = sent.data;
+      return json(null, 201);
+    }
+    if (at === "rpc/delete_account") {
+      delete rows[who];
+      return json(null);
+    }
+    return json({});
+  });
+}
+
+const measured = (tones: Record<number, number[]>, at: number, sentence = HERO) => ({
+  tones: { 1: [], 2: [], 3: [], 4: [], ...tones },
+  when: Object.fromEntries([1, 2, 3, 4].map((t) => [t, (tones[t] ?? []).map(() => at)])),
+  sentences: { [sentence]: { ok: 1, of: 2, at } }, syllables: {}, clearedAt: 0,
+});
+
+const seed = (page: Page, state: object) =>
+  page.addInitScript((state) => {
+    if (!localStorage.getItem("mirror-progress")) localStorage.setItem("mirror-progress", JSON.stringify({ state, version: 1 }));
+  }, state);
+
+test("signing in joins the results of two devices, and a deletion reaches both", async ({ page, browser }) => {
+  const server: Server = { rows: { "learner-a": measured({ 2: [0, 0] }, 1000, "你好") } };
+  await seed(page, measured({ 1: [1, 1] }, 2000));
+  await open(page, { heard: HERO });
+  await accounts(page, server);
+  // Nobody who has no account talks to the account server.
+  expect(server.requests).toEqual([]);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+
+  const account = page.getByRole("region", { name: "Account" });
+  await expect(account).toContainText("learner-a@example.com");
+  await expect(account).toContainText("Your results are saved in your account.");
+  expect(new URL(page.url()).search).toBe("");
+  const results = page.getByRole("region", { name: "Your results" });
+  await expect(results).toContainText("of the last 4 measured");
+  await expect(results).toContainText("50%");
+  expect(server.rows!["learner-a"]).toMatchObject({ tones: { 1: [1, 1], 2: [0, 0] } });
+
+  // A second device, with nothing on it yet.
+  const other = await (await browser.newContext({ locale: "en-US" })).newPage();
+  await open(other, { heard: HERO });
+  await accounts(other, server);
+  await other.getByRole("button", { name: "Sign in" }).click();
+  await other.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(other.getByRole("region", { name: "Your results" })).toContainText("of the last 4 measured");
+
+  // Signed in, results are deleted from the account, so the other device drops them too.
+  await other.getByRole("button", { name: "Delete results and recordings" }).click();
+  await expect(other.getByText("also deleted from your account")).toBeVisible();
+  await other.getByRole("button", { name: "Delete everything" }).click();
+  await expect.poll(() => server.rows!["learner-a"]).toMatchObject({ sentences: {}, tones: { 1: [], 2: [] } });
+  await page.reload();
+  await page.getByRole("button", { name: "Profile" }).click();
+  await expect(page.getByText("Nothing measured yet.")).toBeVisible();
+  await other.context().close();
+});
+
+test("results of one learner never reach another's account on a shared device", async ({ page }) => {
+  const server: Server = { who: "learner-a", rows: { "learner-b": measured({ 3: [1] }, 500, "谢谢") } };
+  await seed(page, measured({ 1: [1, 1] }, 2000));
+  await open(page, { heard: HERO });
+  await accounts(page, server);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page.getByText("Your results are saved in your account.")).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("region", { name: "Your results" })).toHaveCount(0);
+
+  server.who = "learner-b";
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page.getByText("learner-b@example.com")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your results" })).toContainText("of the last 1 measured");
+  expect(server.rows!["learner-b"]).toMatchObject({ tones: { 1: [], 3: [1] } });
+  expect(server.rows!["learner-a"]).toMatchObject({ tones: { 1: [1, 1] } });
+
+  // The account can be deleted; what is on the device stays.
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await page.getByRole("button", { name: "Yes, delete the account" }).click();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  expect(Object.keys(server.rows!)).toEqual(["learner-a"]);
+  await expect(page.getByRole("region", { name: "Your results" })).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mirror-progress")!).state.tones[3])).toEqual([1]);
+});
+
+test("the account says when the server is out of reach, and a link can come by e-mail", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const server: Server = { down: true, google: false, mail: true };
+  await open(page, { heard: HERO });
+  await accounts(page, server);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("The server did not answer.")).toBeVisible();
+  server.down = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByLabel("Sign in by e-mail").fill("me@example.com");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  await page.getByRole("button", { name: "Send a link" }).click();
+  await expect(page.getByText("We sent a link to me@example.com.")).toBeVisible();
+  // A refusal comes back in the address; it is said plainly and leaves the address.
+  await page.goto("/?error=access_denied&error_description=no");
+  await expect(page.getByText("Signing in did not work.")).toBeVisible();
+  expect(new URL(page.url()).search).toBe("");
 });

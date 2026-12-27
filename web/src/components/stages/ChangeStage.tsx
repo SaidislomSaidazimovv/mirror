@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ForgetAll } from "@/components/ForgetAll";
 import { KeepVoice } from "@/components/KeepVoice";
 import { ToneLine } from "@/components/ToneStaff";
 import { useT } from "@/i18n";
-import { clearClips, loadClips, type Clip, type Pair } from "@/lib/clips";
+import { loadClips, type Clip, type Pair } from "@/lib/clips";
 import { DEMO_SENTENCES } from "@/lib/demoData";
 import { daysLeft, dueKeys, dueSentence, keyOf, useProgress, type HardSyllable } from "@/lib/progress";
 import { toSyllables } from "@/lib/pronunciation";
@@ -32,9 +33,7 @@ export function ChangeStage({ onPractise }: { onPractise: () => void }) {
   const setSentenceId = useSession((s) => s.setSentenceId);
   const setCustomSentence = useSession((s) => s.setCustomSentence);
   const syllables = useProgress((s) => s.syllables);
-  const clear = useProgress((s) => s.clear);
   const [clips, setClips] = useState<Map<string, Pair>>(new Map());
-  const [asking, setAsking] = useState(false);
   const keep = useProgress((s) => s.keepVoice);
   useEffect(() => {
     if (keep) loadClips().then(setClips, () => undefined);
@@ -99,34 +98,7 @@ export function ChangeStage({ onPractise }: { onPractise: () => void }) {
 
         <div className="mt-10 pt-6 border-t border-line flex flex-col gap-6">
           <KeepVoice />
-          {(all.length > 0 || clips.size > 0) &&
-            (asking ? (
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  variant="signal"
-                  size="sm"
-                  onClick={() => {
-                    clear();
-                    clearClips().catch(() => undefined);
-                    setClips(new Map());
-                    setAsking(false);
-                  }}
-                >
-                  {t.forgetSure}
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => setAsking(false)}>
-                  {t.cancel}
-                </Button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAsking(true)}
-                className="self-start text-sm text-fg/60 hover:text-fg underline underline-offset-4 decoration-line"
-              >
-                {t.forget}
-              </button>
-            ))}
+          {(all.length > 0 || clips.size > 0) && <ForgetAll onDone={() => setClips(new Map())} />}
         </div>
       </div>
     </div>

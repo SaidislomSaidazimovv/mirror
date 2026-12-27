@@ -57,7 +57,7 @@ def setUpModule():
     os.environ.update(
         ELEVENLABS_API_KEY="k", ELEVENLABS_BASE=base, HF_TOKEN="k", HF_ASR_ENDPOINT=base,
         OPENAI_API_KEY="k", GEMINI_API_KEY="", ALLOWED_ORIGINS="https://partner.example",
-        VERCEL="1", NO_PROXY="*",
+        VERCEL="1", NO_PROXY="*", VOICE_CLONING="on",
         # A stale override must not make another voice public.
         DEMO_VOICE_ID="PersonalClone0000000",
     )
@@ -213,6 +213,28 @@ class ApiTest(unittest.TestCase):
         for openai_status in (400, 429):
             out = call("asr", raw, headers=h)[1]
             self.assertEqual((out["transcript"], out["source"]), ("你好", "huggingface"))
+
+    def test_cloning_is_off_until_opened(self):
+        raw, h = audio()
+        modules["clone"].CLONING = False
+        try:
+            self.assertEqual(call("clone", raw, headers=h)[1]["reason"], "cloning_off")
+        finally:
+            modules["clone"].CLONING = True
+        self.assertEqual(upstream, [])  # the recording went nowhere
+
+        spec = importlib.util.spec_from_file_location("api_health", API / "health.py")
+        health = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(health)
+        port = serve(health.handler)
+        try:
+            for value, cloning in (("on", True), ("", False), ("no", False)):
+                os.environ["VOICE_CLONING"] = value
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+                conn.request("GET", "/api/health")
+                self.assertEqual(json.loads(conn.getresponse().read()), {"ok": True, "cloning": cloning})
+        finally:
+            os.environ["VOICE_CLONING"] = "on"
 
     def test_clone_needs_consent(self):
         raw, h = audio(consent=b"")

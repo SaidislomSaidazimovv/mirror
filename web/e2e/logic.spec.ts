@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { DEMO_SENTENCES } from "../src/lib/demoData";
-import { daysLeft, dueKeys, dueSentence, keyOf, nextSentence, useProgress, weakestTone } from "../src/lib/progress";
+import { clean, daysLeft, dueKeys, dueSentence, keyOf, merge, nextSentence, useProgress, weakestTone } from "../src/lib/progress";
 import { hear } from "../src/lib/hearing";
 import { readNets } from "../src/lib/nets";
 import { outcomeOf } from "../src/lib/outcome";
@@ -369,4 +369,39 @@ test("a hard syllable comes back the next day, then later and later", () => {
   expect(dueSentence(DEMO_SENTENCES, saved(), day(200))!.hanzi).toContain("学");
   expect(dueSentence(DEMO_SENTENCES, saved(), day(89))).toBeNull();
   clear();
+});
+
+test("two devices' results become one, whichever comes first", () => {
+  const DAY = 86_400_000;
+  const day = (n: number) => 1_800_000_000_000 + n * DAY;
+  const syllable = (...list: [number, boolean][]) => ({ char: "学", pinyin: "xué", tone: 2, list: list.map(([n, ok]) => ({ at: day(n), ok })) });
+  const phone = clean({
+    tones: { 2: [0, 1, 1] }, when: { 2: [day(1), day(1), day(3)] },
+    sentences: { 我: { ok: 1, of: 2, at: day(3) }, 你: { ok: 1, of: 1, at: day(1) } },
+    syllables: { k: syllable([1, false], [3, true]) },
+  });
+  const laptop = clean({
+    tones: { 2: [0, 1, 0] }, when: { 2: [day(1), day(1), day(2)] },
+    sentences: { 我: { ok: 2, of: 2, at: day(2) } },
+    syllables: { k: syllable([1, false], [2, false]), m: syllable([2, false]) },
+  });
+  const both = merge(phone, laptop);
+  expect(merge(laptop, phone)).toEqual(both);
+  expect(merge(both, laptop)).toEqual(both);
+  // What both already had is counted once.
+  expect(both.tones[2]).toEqual([0, 1, 0, 1]);
+  expect(both.sentences.我).toEqual({ ok: 1, of: 2, at: day(3) });
+  expect(both.syllables.k.list.map((d) => d.ok)).toEqual([false, false, true]);
+  expect(Object.keys(both.syllables)).toHaveLength(2);
+
+  // Deleting on one device also deletes what the other still has, but nothing newer.
+  const wiped = merge(both, { ...clean(null), clearedAt: day(2) });
+  expect(wiped.tones[2]).toEqual([1]);
+  expect(Object.keys(wiped.sentences)).toEqual(["我"]);
+  expect(Object.keys(wiped.syllables)).toEqual(["k"]);
+  expect(merge(wiped, both)).toEqual(wiped);
+
+  // Results from before verdicts had a time are kept, and rubbish is not.
+  expect(clean({ tones: { 1: [1, 7, 0] }, sentences: { 我: { ok: 1, of: 1, at: 5 } } })).toMatchObject({ tones: { 1: [1, 0] }, when: { 1: [5, 5] } });
+  expect(clean({ tones: "x", sentences: { a: null }, syllables: [1], when: 3 })).toEqual(clean(null));
 });
