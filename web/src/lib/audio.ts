@@ -190,6 +190,15 @@ export async function toWav(blob: Blob): Promise<Blob> {
   source.start();
   const samples = (await mix.startRendering()).getChannelData(0);
 
+  // A quiet or distant voice is raised to full level, so that it is not lost
+  // in 16 bits. Near silence stays silent.
+  const peak = samples.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  const gain = peak > 0.002 ? 0.9 / peak : 1;
+  return wavOf(samples.map((v) => v * gain), rate);
+}
+
+/** Mono samples as a 16-bit WAV file. */
+export function wavOf(samples: Float32Array, rate: number): Blob {
   const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
   const text = (at: number, s: string) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
   text(0, "RIFF");
@@ -204,10 +213,6 @@ export async function toWav(blob: Blob): Promise<Blob> {
   view.setUint16(34, 16, true);
   text(36, "data");
   view.setUint32(40, samples.length * 2, true);
-  // A quiet or distant voice is raised to full level, so that it is not lost
-  // in 16 bits. Near silence stays silent.
-  const peak = samples.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-  const gain = peak > 0.002 ? 0.9 / peak : 1;
-  samples.forEach((v, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v * gain)) * 0x7fff, true));
+  samples.forEach((v, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 0x7fff, true));
   return new Blob([view], { type: "audio/wav" });
 }

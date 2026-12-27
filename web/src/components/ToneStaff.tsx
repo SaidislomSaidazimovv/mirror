@@ -67,7 +67,7 @@ export function ToneStaff({ hanzi, size = "hero", flagged, progress }: Props) {
         ? "clamp(32px, 4.6vw, 58px)"
         : "clamp(26px, 3.4vw, 40px)"
       : count <= 6
-        ? "clamp(46px, 9vw, 116px)"
+        ? "min(11.2vw, clamp(46px, 9vw, 116px))" // six fit on a phone
         : count <= 9
           ? "clamp(42px, 6vw, 76px)"
           : "clamp(32px, 4.4vw, 52px)";

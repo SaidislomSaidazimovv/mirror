@@ -4,7 +4,8 @@ import { nextSentence, weakestTone } from "../src/lib/progress";
 import { hear } from "../src/lib/hearing";
 import { readNets } from "../src/lib/nets";
 import { outcomeOf } from "../src/lib/outcome";
-import { cutSyllable, onClip, scoreTones, warpToModel, type ToneReport, type Verdict } from "../src/lib/toneScore";
+import { cutSyllable, onClip, scoreTake, scoreTones, warpToModel, type ToneReport, type Verdict } from "../src/lib/toneScore";
+import { correctTone } from "../src/lib/voice";
 import { unitsOf } from "../src/lib/units";
 import { SENTENCES } from "../src/data/sentences";
 import { DICTIONARIES } from "../src/i18n";
@@ -147,6 +148,40 @@ test("a wrong tone is found in a real voice, right ones are left alone", () => {
   expect(judge(SAID, new Float32Array(32_000))).toBe("quiet");
   expect(judge(SAID, hiss(new Float32Array(32_000), 0.2))).toBe("quiet");
   expect(judge(SAID, learner.slice(0, 3000))).toBe("quiet");
+});
+
+test("one tone is set right in the learner's own recording", () => {
+  const judge = (text: string, sound: Float32Array) => {
+    const r = scoreTones(nets, text, sound, null);
+    if (typeof r === "string") throw new Error(r);
+    return r.results;
+  };
+  // Meant 达 dá, said dà; meant 假 jiǎ, said jiā.
+  for (const [text, i] of [["下雨时节达家", 4], ["下雨时节大假", 5]] as const) {
+    const before = judge(text, learner);
+    expect(before[i].verdict).toBe("off");
+    const fixed = correctTone(learner, learner, 16_000, before[i].you, before[i].syllable.spoken)!.sound;
+    expect(judge(text, fixed).map((r) => r.verdict)).toEqual(Array(6).fill("good"));
+    // Everything before the syllable is untouched, and nothing gets louder.
+    const start = Math.floor(before[i].you[0] * 16_000);
+    expect(fixed.slice(0, start)).toEqual(learner.slice(0, start));
+    const loud = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    expect(loud(fixed)).toBeLessThan(loud(learner) * 1.35);
+
+    // Said again on its own, the syllable is judged against that voice.
+    const [a, b] = before[i].you.map((s) => Math.round(s * 16_000));
+    const again = (x: Float32Array) => {
+      const take = new Float32Array(48_000); // three seconds with one syllable in them
+      take.set(x.slice(a, b), 20_000);
+      return scoreTake(nets, text, i, before.map((r) => r.you), learner, take);
+    };
+    expect(again(fixed)).toMatchObject({ verdict: "good" });
+    expect(again(learner)).toMatchObject({ verdict: "off" });
+  }
+  expect(correctTone(learner, learner, 16_000, [0.5, 0.53], 1)).toBeNull();
+  expect(correctTone(new Float32Array(16_000), new Float32Array(16_000), 16_000, [0.2, 0.6], 1)).toBeNull();
+  expect(scoreTake(nets, SAID, 0, [[0.2, 0.5]], learner, new Float32Array(16_000))).toBe("quiet");
+  expect(scoreTake(nets, SAID, 0, [[0.2, 0.5]], learner, hiss(new Float32Array(48_000), 0.2))).toBe("quiet");
 });
 
 test("the lines are drawn from the sound that was judged", () => {

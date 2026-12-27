@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { DiagnosisCard } from "@/components/DiagnosisCard";
 import { AITutorPanel } from "@/components/AITutorPanel";
 import { ArrowRight } from "lucide-react";
+import { SyllableWork } from "@/components/SyllableWork";
 import { ToneReportCard } from "@/components/ToneReportCard";
 import { useT } from "@/i18n";
 import { outcomeOf } from "@/lib/outcome";
@@ -13,8 +14,8 @@ interface Props {
 
 /**
  * DIAGNOSIS stage: deterministic — no auto-advance. The card lands,
- * the tone report and the tutor fill in below it, and the user reads at
- * their own pace. They advance with the gold "Hear
+ * the wrong tone can be heard set right and said again below it, then come
+ * the tone report and the tutor. The user goes at their own pace. They advance with the gold "Hear
  * yourself correct it" button or the Enter keyboard shortcut.
  */
 export function DiagnosisStage({ onContinue }: Props) {
@@ -24,14 +25,20 @@ export function DiagnosisStage({ onContinue }: Props) {
   const tones = useSession((s) => s.tones);
   const attempt = useSession((s) => s.targetRecording);
 
+  const outcome = outcomeOf(mismatch, tones);
+
   return (
     <div className="container py-8 sm:py-12 md:py-14 grid place-items-center grid-cols-[minmax(0,1fr)]">
       <DiagnosisCard
-        outcome={outcomeOf(mismatch, tones)}
+        outcome={outcome}
         noTones={typeof tones === "string" ? tones : null}
         attemptUrl={attempt?.url}
         hero
       />
+
+      {tones && typeof tones !== "string" && attempt && (
+        <SyllableWork outcome={outcome} report={tones} attemptUrl={attempt.url} />
+      )}
 
       <ToneReportCard />
 

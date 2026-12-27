@@ -144,7 +144,7 @@ export function DiagnosisCard({ outcome, noTones, attemptUrl, hero = true }: Pro
       {/* Top instrument header — corner registration marks + meta line. */}
       <motion.div
         variants={itemVariantsAt(DELAYS.header)}
-        className="flex items-center justify-between border-b border-line/60 pb-3 mb-8 font-data text-micro tracking-[0.2em] uppercase text-fg/60"
+        className="flex items-center justify-between border-b border-line/60 pb-3 mb-5 sm:mb-8 font-data text-micro tracking-[0.2em] uppercase text-fg/60"
       >
         <div className="flex items-center gap-4">
           <CornerMark />
@@ -219,10 +219,10 @@ export function DiagnosisCard({ outcome, noTones, attemptUrl, hero = true }: Pro
 
       </div>
       {first && (
-        <motion.div variants={itemVariantsAt(DELAYS.detail)} className="w-full max-w-68 mx-auto">
+        <motion.div variants={itemVariantsAt(DELAYS.detail)} className="w-full max-w-68 mx-auto max-md:max-w-none max-md:grid max-md:grid-cols-2 max-md:gap-5 max-md:items-center">
           <PracticeSquare key={first.char} char={first.char} />
           {sung !== null && sung !== undefined && (
-            <div className="mt-4 grid grid-cols-2 text-center">
+            <div className="md:mt-4 grid grid-cols-2 text-center">
               <div>
                 <ToneLine shape={toneShape(first.spoken)} width={6} delay={0.8} className="h-16" />
                 <div className="mt-2 text-sm text-fg/70">{t.target}</div>
@@ -238,15 +238,15 @@ export function DiagnosisCard({ outcome, noTones, attemptUrl, hero = true }: Pro
       </div>
 
       {strokes[0].points.length > 0 && (
-        <motion.figure variants={itemVariantsAt(DELAYS.phoneme)} className="mt-8">
-          <VoiceInk strokes={strokes} label={t.recording} className="h-32 sm:h-40" />
+        <motion.figure variants={itemVariantsAt(DELAYS.phoneme)} className="mt-5 sm:mt-8">
+          <VoiceInk strokes={strokes} label={t.recording} className="h-24 sm:h-40" />
         </motion.figure>
       )}
 
       {/* Hairline rule — animates in left-to-right beneath the body. */}
       <motion.div
         variants={itemVariantsAt(DELAYS.hairline)}
-        className="relative h-px my-8 overflow-hidden"
+        className="relative h-px my-5 sm:my-8 overflow-hidden"
       >
         <div className="absolute inset-0 bg-line" />
         <div className={cn("absolute inset-y-0 left-0 animate-hairline", fill)} />
@@ -255,7 +255,7 @@ export function DiagnosisCard({ outcome, noTones, attemptUrl, hero = true }: Pro
       {/* Bottom instrument footer — frame closure. */}
       <motion.div
         variants={itemVariantsAt(DELAYS.footer)}
-        className="mt-2 flex items-center justify-between border-t border-line/60 pt-3 font-data text-micro tracking-[0.2em] uppercase text-fg/60"
+        className="mt-2 hidden sm:flex items-center justify-between border-t border-line/60 pt-3 font-data text-micro tracking-[0.2em] uppercase text-fg/60"
       >
         <div className="flex items-center gap-2">
           <CornerMark inverted />

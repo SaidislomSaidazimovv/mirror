@@ -288,12 +288,8 @@ export const useSession = create<SessionState>()(
       name: "mirror-session",
       storage: createJSONStorage(() => localStorage),
       // Persist ONLY user preferences — language pair, last sentence,
-      // tutor language. The voice clone is deliberately NOT persisted
-      // any more: keeping it across refreshes meant the mic landed
-      // unlocked on a fresh visit with a stale "YOUR VOICE CLONED"
-      // badge, defeating the Reference Capture gate (the user's
-      // production-mode complaint). Now every fresh load forces a
-      // re-capture, which matches what a first-time visitor sees.
+      // tutor language. The voice clone is deliberately NOT persisted:
+      // it is deleted when the page closes.
       // Blob URLs, per-attempt scores and Gemini explanations are
       // also intentionally excluded — they'd lie or 404 after reload.
       partialize: (state) => ({

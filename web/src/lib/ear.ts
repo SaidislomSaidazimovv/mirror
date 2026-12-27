@@ -1,6 +1,8 @@
-import type { EarAnswer, EarJob } from "@/lib/ear.worker";
-import { decodeMono } from "@/lib/pitch";
-import type { NoTones, ToneReport } from "@/lib/toneScore";
+import { wavOf } from "@/lib/audio";
+import type { EarAnswer, EarJob, EarTask, EarTasks } from "@/lib/ear.worker";
+import type { Span } from "@/lib/lineUp";
+import { decodeMono, type PitchPoint } from "@/lib/pitch";
+import type { NoTones, TakeResult, ToneReport } from "@/lib/toneScore";
 
 let worker: Worker | null = null;
 let last = 0;
@@ -13,15 +15,8 @@ function ear(): Worker {
 /** Fetches the networks while the learner is still reading. */
 export const warmEar = () => ear().postMessage("warm");
 
-/** Scores the tones of a recording; `modelUrl` adds the model's lines. */
-export async function measureTones(
-  hanzi: string,
-  yourUrl: string,
-  modelUrl: string | null,
-  present: boolean[]
-): Promise<ToneReport | NoTones> {
-  const [you, model] = await Promise.all([decodeMono(yourUrl), modelUrl ? decodeMono(modelUrl) : null]);
-  const job: EarJob = { id: ++last, hanzi, you, model, present };
+function ask<K extends EarTask>(task: K, args: EarTasks[K]["ask"]): Promise<EarTasks[K]["answer"]> {
+  const id = ++last;
   const w = ear();
   return new Promise((resolve, reject) => {
     const done = () => {
@@ -29,10 +24,10 @@ export async function measureTones(
       w.removeEventListener("error", onError);
     };
     const onMessage = ({ data }: MessageEvent<EarAnswer>) => {
-      if (data.id !== job.id) return;
+      if (data.id !== id) return;
       done();
-      if (data.report) resolve(data.report);
-      else reject(new Error(data.error));
+      if (data.error) reject(new Error(data.error));
+      else resolve(data.answer as EarTasks[K]["answer"]);
     };
     const onError = (e: ErrorEvent) => {
       done();
@@ -41,6 +36,33 @@ export async function measureTones(
     };
     w.addEventListener("message", onMessage);
     w.addEventListener("error", onError);
-    w.postMessage(job);
+    w.postMessage({ id, task, ask: args } as EarJob);
   });
+}
+
+/** Scores the tones of a recording; `modelUrl` adds the model's lines. */
+export async function measureTones(
+  hanzi: string,
+  yourUrl: string,
+  modelUrl: string | null,
+  present: boolean[]
+): Promise<ToneReport | NoTones> {
+  const [you, model] = await Promise.all([decodeMono(yourUrl), modelUrl ? decodeMono(modelUrl) : null]);
+  return ask("score", [hanzi, you, model, present]);
+}
+
+/** Scores one syllable said again, against the voice of the whole attempt. */
+export async function measureTake(hanzi: string, index: number, spans: Span[], attemptUrl: string, takeUrl: string): Promise<TakeResult> {
+  const [before, take] = await Promise.all([decodeMono(attemptUrl), decodeMono(takeUrl)]);
+  return ask("take", [hanzi, index, spans, before, take]);
+}
+
+/** Full enough for a voice; the measuring itself needs 16 kHz. */
+const PLAY_RATE = 48_000;
+
+/** A playable copy of the attempt with one tone set right. */
+export async function correctAttempt(attemptUrl: string, span: Span, tone: number): Promise<{ url: string; line: PitchPoint[] } | null> {
+  const [heard, sound] = await Promise.all([decodeMono(attemptUrl), decodeMono(attemptUrl, PLAY_RATE)]);
+  const right = await ask("correct", [heard, sound, PLAY_RATE, span, tone]);
+  return right && { url: URL.createObjectURL(wavOf(right.sound, PLAY_RATE)), line: right.line };
 }

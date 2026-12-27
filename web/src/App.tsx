@@ -110,6 +110,7 @@ export default function App() {
   // stop and the timer's auto-finalize fire for the same Recording —
   // without it we'd burn two ElevenLabs voice slots per capture.
   const refProcessingRef = useRef(false);
+  const askModelRef = useRef(() => {});
   const processReferenceRecording = useCallback(
     async (result: Recording) => {
       if (refProcessingRef.current) return;
@@ -143,6 +144,9 @@ export default function App() {
           voiceToken: cloneRes.voiceToken,
           source: cloneRes.source === "elevenlabs" ? "live" : "fallback",
         });
+        // Recorded from the model voice screen: say the sentence once more, now
+        // in the learner's voice.
+        if (cloneRes.source === "elevenlabs" && useSession.getState().stage === "golden") askModelRef.current();
       } catch {
         session.setClone({ voiceId: "demo-fallback", source: "fallback" });
       } finally {
@@ -174,14 +178,6 @@ export default function App() {
   }, []);
 
   const onStartRecording = useCallback(async () => {
-    // Defense-in-depth: IdleStage disables the mic when no clone exists
-    // and routes the click here only after a clone is set, but a stale
-    // keyboard shortcut (Space) could still fire on first paint. Bounce
-    // to reference instead of recording into the void.
-    if (!session.clone) {
-      setMode("reference");
-      return;
-    }
     if (startingRef.current) return;
     startingRef.current = true;
     releasedEarlyRef.current = false;
@@ -430,16 +426,22 @@ export default function App() {
     [requestTutorExplanation]
   );
 
-  const onDiagnosisContinue = useCallback(() => {
-    const { targetRecording, goldenError, charCoveragePct, lastTranscript } = useSession.getState();
-    session.goto("golden");
-    if (goldenError && targetRecording) {
-      // It failed while the diagnosis was on screen; ask once more.
-      session.setGoldenError(null);
-      const { hanzi } = activeSentence(useSession.getState());
-      void prepareModel(targetRecording.url, charCoveragePct ?? 0, comparePronunciation(hanzi, lastTranscript).present);
-    }
+  /** Asks for the model voice again, for the same attempt. */
+  const askModel = useCallback(() => {
+    const { targetRecording, charCoveragePct, lastTranscript } = useSession.getState();
+    if (!targetRecording) return;
+    session.setGolden(null);
+    session.setGoldenError(null);
+    const { hanzi } = activeSentence(useSession.getState());
+    void prepareModel(targetRecording.url, charCoveragePct ?? 0, comparePronunciation(hanzi, lastTranscript).present);
   }, [session, prepareModel]);
+  askModelRef.current = askModel;
+
+  const onDiagnosisContinue = useCallback(() => {
+    session.goto("golden");
+    // It failed while the diagnosis was on screen; ask once more.
+    if (useSession.getState().goldenError) askModel();
+  }, [session, askModel]);
 
   const onGoldenContinue = useCallback(() => session.goto("mirror"), [session]);
 
@@ -633,7 +635,7 @@ export default function App() {
           </StageView>
         ) : session.stage === "golden" ? (
           <StageView stageKey="golden" variant="scan">
-            <GoldenStage onContinue={onGoldenContinue} onRetry={resetAttempt} />
+            <GoldenStage onContinue={onGoldenContinue} onRetry={resetAttempt} onOwnVoice={onStartReference} />
           </StageView>
         ) : session.stage === "mirror" ? (
           <StageView stageKey="mirror" variant="fade">

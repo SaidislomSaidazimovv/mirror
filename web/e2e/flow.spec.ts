@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { correctTone } from "../src/lib/voice";
 
 const HERO = "我喜欢学中文";
 
@@ -12,6 +13,8 @@ interface Options {
   micDenied?: boolean;
   /** What the microphone picks up, as base64 WAV. */
   spoken?: string;
+  /** The same for later recordings, in order. */
+  takes?: string[];
   synth?: Record<string, unknown>;
 }
 
@@ -28,11 +31,12 @@ async function open(page: Page, o: Options): Promise<Call[]> {
       if (o.micDenied) throw new DOMException("denied", "NotAllowedError");
       if (o.micDelayMs) await new Promise((r) => setTimeout(r, o.micDelayMs));
       let s = await real(c);
-      if (o.spoken && c?.audio) {
+      const spoken = c?.audio ? (streams.length && o.takes?.[streams.length - 1]) || o.spoken : null;
+      if (spoken) {
         const ctx = new AudioContext();
         const out = ctx.createMediaStreamDestination();
         const node = ctx.createBufferSource();
-        const bytes = await (await fetch(`data:audio/wav;base64,${o.spoken}`)).arrayBuffer();
+        const bytes = await (await fetch(`data:audio/wav;base64,${spoken}`)).arrayBuffer();
         node.buffer = await ctx.decodeAudioData(bytes);
         node.connect(out);
         node.start(ctx.currentTime + 0.3);
@@ -89,7 +93,7 @@ const liveMics = (page: Page) =>
   page.evaluate(() => (window as unknown as { __liveMics: () => number }).__liveMics());
 
 async function useDemoVoice(page: Page) {
-  await page.getByLabel("Capture reference first").click();
+  await page.getByRole("button", { name: "Record my voice" }).click();
   await page.getByText("Skip and use a stock voice").click();
   await expect(mic(page)).toBeVisible();
 }
@@ -180,7 +184,7 @@ test("the stock voice is never presented as the learner's own", async ({ page })
   await expect(page.getByText("SYLLABLES MATCH")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByText("MODEL VOICE · STOCK SPEAKER")).toBeVisible();
-  await expect(page.getByText(/YOUR VOICE|clone of your/i)).toHaveCount(0);
+  await expect(page.getByText(/^Your voice,|copy of your voice$/i)).toHaveCount(0);
 });
 
 test("the content policy blocks nothing the app loads", async ({ page }) => {
@@ -253,7 +257,7 @@ test("a silent speech engine does not stall the result", async ({ page }) => {
 
 test("a denied microphone is explained", async ({ page }) => {
   await open(page, { heard: HERO, micDenied: true });
-  await page.getByLabel("Capture reference first").click();
+  await page.getByRole("button", { name: "Record my voice" }).click();
   await expect(page.getByLabel("Start reference capture")).toBeDisabled();
   await page.getByRole("checkbox").check();
   await page.getByLabel("Start reference capture").click();
@@ -277,7 +281,7 @@ test("the chosen tutor language is kept for the next attempt", async ({ page }) 
 
 test("a cloned voice is used and released with its token", async ({ page }) => {
   const calls = await open(page, { heard: HERO });
-  await page.getByLabel("Capture reference first").click();
+  await page.getByRole("button", { name: "Record my voice" }).click();
   await expect(page.getByLabel("Start reference capture")).toBeDisabled();
   await page.getByRole("checkbox").check();
   await page.getByLabel("Start reference capture").click();
@@ -309,7 +313,7 @@ for (const [width, language] of [[320, "uz"], [320, "ru"], [768, "ru"], [1024, "
     await open(page, { heard: "他的飞机晚点了两个小时" });
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(await overflow()).toBe(0);
-    await page.locator("main button.rounded-full").click();
+    await page.locator("main .clinical-card button").last().click();
     expect(await overflow()).toBe(0);
     await page.locator("main button.underline").click();
     await page.keyboard.down("Space");
@@ -352,7 +356,7 @@ test("the camera opens straight from the first screen and closes back to it", as
   const playing = () => page.locator("video").evaluate((v: HTMLVideoElement) => !v.paused && v.videoWidth > 0);
   await expect.poll(playing).toBe(true);
   await page.getByRole("button", { name: "Close camera" }).click();
-  await expect(page.getByLabel("Capture reference first")).toBeVisible();
+  await expect(mic(page)).toBeVisible();
 });
 
 test("without browser recognition the server gets a WAV of the recording", async ({ page }) => {
@@ -518,4 +522,61 @@ test("damaged saved results do not break the app", async ({ page }) => {
   await open(page, { heard: HERO });
   await expect(page.getByText("2 measured")).toBeVisible();
   await expect(page.getByText("I like learning Chinese.")).toBeVisible();
+});
+
+test("the first thing one can do is speak; the voice copy comes after the result", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 }); // iPhone 13 with Safari's bars
+  const calls = await open(page, { heard: HERO, synth: modelVoice });
+  const box = (await mic(page).boundingBox())!;
+  expect(box.y + box.height).toBeLessThan(664);
+  await record(page);
+  await expect(page.getByText("SYLLABLES MATCH")).toBeVisible();
+  await page.getByRole("button", { name: "Hear the model voice" }).click();
+  await expect(page.getByText("MODEL VOICE · STOCK SPEAKER")).toBeVisible();
+
+  // From here the copy is made, and the same sentence comes back in it.
+  await page.getByRole("button", { name: "Record my voice" }).click();
+  await page.getByRole("checkbox").check();
+  await page.getByLabel("Start reference capture").click();
+  await page.waitForTimeout(600);
+  await page.getByText(/Stop & clone/).click();
+  await expect(page.getByText("MODEL VOICE · STOCK SPEAKER")).toHaveCount(0);
+  await expect.poll(() => calls.filter((c) => c.path === "synth").map((c) => c.body.voiceId).pop()).toBe("LiveVoice0000000");
+  await expect(page.getByRole("button", { name: "Record my voice" })).toHaveCount(0);
+});
+
+test("a wrong tone is heard set right, and only that syllable is said again", async ({ page }) => {
+  const wav = readFileSync(new URL("./voices/learner.wav", import.meta.url));
+  const sound = Float32Array.from({ length: (wav.length - 44) >> 1 }, (_, i) => wav.readInt16LE(44 + i * 2) / 32768);
+  const span = [1.72, 1.86] as const; // 大, said falling
+  /** The syllable alone, with silence round it. */
+  const alone = (x: Float32Array) => {
+    const cut = Buffer.alloc(44 + 2 * 24_000);
+    wav.copy(cut, 0, 0, 44);
+    cut.writeUInt32LE(cut.length - 8, 4);
+    cut.writeUInt32LE(cut.length - 44, 40);
+    x.slice(span[0] * 16_000, span[1] * 16_000).forEach((v, i) => cut.writeInt16LE(Math.round(v * 32000), 44 + 2 * (6000 + i)));
+    return cut.toString("base64");
+  };
+  const rising = correctTone(sound, sound, 16_000, span, 2)!.sound;
+  await open(page, { heard: MEANT, spoken: voice("learner"), takes: [alone(sound), alone(rising)], synth: modelVoice });
+  await choose(page, MEANT);
+  await recordFor(page, 3000);
+  const work = page.getByRole("region", { name: "Work on 达" });
+  await expect(work.getByRole("button", { name: "Set right" })).toBeEnabled();
+  await work.getByRole("button", { name: "Set right" }).click();
+
+  const say = async () => {
+    await work.getByRole("button", { name: "Say only 达 again" }).click();
+    await page.waitForTimeout(1900);
+    await work.getByRole("button", { name: "Finish" }).click();
+  };
+  await say();
+  await expect(work.getByText("Not yet: sounded falling.")).toBeVisible();
+  await say();
+  await expect(work.getByText("达 came out right.")).toBeVisible();
+  await work.getByRole("button", { name: "Before and now" }).click();
+  await page.keyboard.press("Enter"); // belongs to the button, not to the next step
+  await expect(work).toBeVisible();
+  expect(await liveMics(page)).toBe(0);
 });

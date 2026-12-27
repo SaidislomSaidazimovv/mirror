@@ -17,10 +17,10 @@ export interface Dictionary {
   steps: Record<"label" | "speak" | "diagnose" | "golden" | "mirror", string>;
   mic: Record<"denied" | "failed" | "help", string>;
   idle: Record<
-    | "start" | "captureFirst" | "press" | "toSpeak" | "capture" | "recapture" | "camera"
+    | "start" | "tap" | "press" | "toSpeak" | "capture" | "recapture" | "camera"
     | "yourL1" | "bodyNeeded" | "bodyFailed" | "bodyStock" | "bodyOwn" | "how",
     string
-  > & { voice: Record<"failed" | "stock" | "own", string>; howSteps: Pair[] };
+  > & { voice: Record<"none" | "failed" | "stock" | "own", string>; howSteps: Pair[] };
   sentence: Record<"yours" | "toDefaults" | "previous" | "next", string> & { sandhi: (char: string) => string };
   library: Record<"open" | "title" | "intro" | "all" | "custom" | "mine" | "remove", string> & {
     topics: Record<Topic, string>;
@@ -65,9 +65,11 @@ export interface Dictionary {
     summary: (ok: number, of: number) => string;
     unavailable: Record<"mismatch" | "quiet" | "offline", string>;
   };
+  work: Record<"mine" | "right" | "both" | "tooShort" | "line" | "hint" | "stop" | "unsure" | "quiet" | "again" | "compare", string> &
+    Record<"title" | "say" | "listening" | "good" | "off" | "next", (x: string) => string>;
   tutor: Record<"guide" | "ai" | "library" | "languages" | "working" | "tryThis" | "none", string>;
   golden: Record<
-    | "own" | "stock" | "missing" | "synthesizing" | "playing" | "ready" | "waitOwn" | "waitStock"
+    | "own" | "offer" | "stock" | "missing" | "synthesizing" | "playing" | "ready" | "waitOwn" | "waitStock"
     | "speed" | "unavailable" | "unavailableBody" | "play" | "pause" | "replay" | "retry" | "mirror",
     string
   > & {

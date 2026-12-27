@@ -4,6 +4,7 @@ import { sounds, tones, type Nets } from "@/lib/nets";
 import type { PitchPoint } from "@/lib/pitch";
 import { toSyllables, type Syllable } from "@/lib/pronunciation";
 import { unitsOf } from "@/lib/units";
+import { joinTake } from "@/lib/voice";
 
 /**
  * Scores the tone of every syllable from the sound itself. One small network
@@ -43,10 +44,13 @@ const OFF = [0, 0.05, 0.04, 0.035, 0.065];
  *  syllables lined up, the missing ones squeezed to the least there is. */
 const SQUEEZED = 0.065;
 
+const verdictOf = (odds: number[], tone: number): Verdict => (odds[tone] >= GOOD ? "good" : odds[tone] < OFF[tone] ? "off" : "unsure");
+const likeliest = (odds: number[]) => odds.indexOf(Math.max(...odds));
+
 /** Syllables of a known sentence in a recording. */
-export function locate(nets: Nets, sound: Float32Array, units: number[][]) {
+export function locate(nets: Nets, sound: Float32Array, units: number[][], voiced?: number) {
   const { mel, melody } = hear(sound);
-  if (mel.rows < units.length * 6 || clarity(melody) < VOICE) return null;
+  if (mel.rows < units.length * 6 || clarity(melody, voiced) < VOICE) return null;
   const spans = lineUp(sounds(nets, mel), units);
   return spans && { spans, melody };
 }
@@ -72,12 +76,11 @@ export function scoreTones(
   if (said && you.spans[said - 1][1] > yourSound.length / 16_000 - 0.03) said--; // cut in the middle
   return {
     results: syllables.map((syllable, i) => {
-      const p = odds[i][syllable.spoken];
       const missing = present[i] === false || i >= said;
       return {
         syllable,
-        heard: missing ? null : odds[i].indexOf(Math.max(...odds[i])),
-        verdict: syllable.spoken === 0 ? null : missing ? "unsure" : p >= GOOD ? "good" : p < OFF[syllable.spoken] ? "off" : "unsure",
+        heard: missing ? null : likeliest(odds[i]),
+        verdict: syllable.spoken === 0 ? null : missing ? "unsure" : verdictOf(odds[i], syllable.spoken),
         you: you.spans[i],
         model: model ? model.spans[i] : null,
       };
@@ -87,6 +90,38 @@ export function scoreTones(
       edges: model.spans.flatMap(([a, b], i): Span[] => [[a, you.spans[i][0]], [b, you.spans[i][1]]]),
     },
   };
+}
+
+/** Seconds on either side of the loudest moment of a take. */
+const AROUND = 0.7;
+
+/** One syllable said again: its verdict and where it lies in the new take. */
+export type TakeResult = { verdict: Verdict; heard: number; span: Span } | "quiet";
+
+/** Judges a syllable said on its own. It is heard after the attempt it belongs
+ *  to, because a tone is high or low only against the rest of the voice. */
+export function scoreTake(
+  nets: Nets,
+  hanzi: string,
+  index: number,
+  spans: Span[],
+  attempt: Float32Array,
+  take: Float32Array
+): TakeResult {
+  const syllable = toSyllables(hanzi)[index];
+  const units = syllable && unitsOf(syllable);
+  // One syllable is a small part of a take of seconds: look around its loudest
+  // moment, and ask for the voice of a syllable, not of a sentence.
+  let peak = 0;
+  take.forEach((v, i) => Math.abs(v) > Math.abs(take[peak]) && (peak = i));
+  const from = Math.max(0, peak - AROUND * 16_000);
+  const near = take.slice(from, peak + AROUND * 16_000);
+  const found = units && locate(nets, near, [units], 8);
+  if (!found) return "quiet";
+  const [a, b] = found.spans[0];
+  const joined = joinTake(attempt, near, [a, b], 16_000);
+  const odds = tones(nets, hear(joined.sound).melody, [...spans, joined.span])[spans.length];
+  return { verdict: verdictOf(odds, syllable.spoken), heard: likeliest(odds), span: [a + from / 16_000, b + from / 16_000] };
 }
 
 /** Judged syllables and how many of them were good. "Unsure" counts in neither. */

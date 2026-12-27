@@ -6,6 +6,7 @@ import { useSession } from "@/store/session";
 import { Badge } from "@/components/ui/badge";
 import { ToneStaff } from "@/components/ToneStaff";
 import { sentenceCells } from "@/lib/tones";
+import { cn } from "@/lib/utils";
 
 /**
  * Sentence the user is about to read. Two sources can fill this slot:
@@ -45,7 +46,7 @@ export function SentencePrompt({ allowSwitch = true }: { allowSwitch?: boolean }
 
   return (
     <div className="text-center">
-      <div className="flex items-center justify-center gap-2 mb-6">
+      <div className={cn("flex items-center sm:justify-center gap-2 mb-6 h-9 sm:h-auto", !allowSwitch && "justify-center")}>
         {isCustom ? (
           <>
             <Badge variant="signal">{t.sentence.yours}</Badge>
@@ -59,22 +60,19 @@ export function SentencePrompt({ allowSwitch = true }: { allowSwitch?: boolean }
             </button>
           </>
         ) : (
-          <Badge variant="default">
-            {(idx + 1).toString().padStart(2, "0")} / {DEMO_SENTENCES.length}
-          </Badge>
+          <>
+            {/* On a phone the arrows stand here and leave the width to the sentence. */}
+            {showChevrons && <Arrow to="previous" onClick={prev} className="sm:hidden" />}
+            <Badge variant="default">
+              {(idx + 1).toString().padStart(2, "0")} / {DEMO_SENTENCES.length}
+            </Badge>
+            {showChevrons && <Arrow to="next" onClick={next} className="sm:hidden" />}
+          </>
         )}
       </div>
 
       <div className="flex items-center justify-center gap-1 sm:gap-6">
-        {showChevrons && (
-          <button
-            onClick={prev}
-            className="text-fg/60 hover:text-fg/80 transition-colors p-2 md:p-1"
-            aria-label={t.sentence.previous}
-          >
-            <ChevronLeft className="h-6 w-6" />
-          </button>
-        )}
+        {showChevrons && <Arrow to="previous" onClick={prev} className="hidden sm:block" />}
 
         <div className="flex-1 min-w-0">
           <ToneStaff key={sentence.hanzi} hanzi={sentence.hanzi} size={allowSwitch ? "hero" : "compact"} />
@@ -86,16 +84,18 @@ export function SentencePrompt({ allowSwitch = true }: { allowSwitch?: boolean }
           )}
         </div>
 
-        {showChevrons && (
-          <button
-            onClick={next}
-            className="text-fg/60 hover:text-fg/80 transition-colors p-2 md:p-1"
-            aria-label={t.sentence.next}
-          >
-            <ChevronRight className="h-6 w-6" />
-          </button>
-        )}
+        {showChevrons && <Arrow to="next" onClick={next} className="hidden sm:block" />}
       </div>
     </div>
+  );
+}
+
+function Arrow({ to, onClick, className }: { to: "previous" | "next"; onClick: () => void; className: string }) {
+  const t = useT().sentence;
+  const Icon = to === "previous" ? ChevronLeft : ChevronRight;
+  return (
+    <button type="button" onClick={onClick} aria-label={t[to]} className={cn("text-fg/60 hover:text-fg/80 transition-colors p-2 md:p-1", className)}>
+      <Icon className="h-6 w-6" />
+    </button>
   );
 }

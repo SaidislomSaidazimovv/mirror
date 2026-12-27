@@ -95,6 +95,9 @@ export function useKeyboardShortcuts({
         return;
       }
 
+      // Buttons that belong to an exercise keep their own Enter.
+      if (e.code === "Enter" && document.activeElement?.closest("[data-own-keys]")) return;
+
       if (e.code === "Enter" && onAdvance) {
         e.preventDefault();
         onAdvance();
