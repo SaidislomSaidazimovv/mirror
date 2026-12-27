@@ -91,7 +91,7 @@ export interface Dictionary {
     string
   > & { waiting: (n: number) => string; back: (days: number) => string };
   profile: Record<
-    | "title" | "account" | "accountBody" | "notYet" | "results" | "sentences" | "tones" | "hard" | "none" | "settings"
+    | "title" | "signIn" | "closed" | "account" | "notYet" | "results" | "sentences" | "tones" | "hard" | "none" | "settings"
     | "interface" | "tutor" | "voice" | "voiceNow" | "voiceReady"
     | "why" | "stored" | "google" | "mail" | "send" | "failed" | "unreachable" | "retry" | "saved" | "saving" | "notSaved"
     | "signOut" | "remove" | "removeSure" | "removeNote" | "forgetAccount",

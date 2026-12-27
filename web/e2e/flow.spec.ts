@@ -677,13 +677,24 @@ test("the profile shows measured results, and its settings are kept", async ({ p
     localStorage.setItem("mirror-progress", JSON.stringify({ state, version: 1 }));
   });
   await open(page, { heard: HERO });
-  await accounts(page, { google: false });
-  await page.getByRole("button", { name: "Profile" }).click();
+  const server: Server = { google: false };
+  await accounts(page, server);
   const results = page.getByRole("region", { name: "Your results" });
+  // Without signing in there is no profile: no results, no settings, only the way in.
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("Signing in is not open yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(results).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Settings" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete results and recordings" })).toHaveCount(0);
+  server.google = true;
+  await page.reload();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
   await expect(results).toContainText("75%");
   await expect(results).toContainText("of the last 4 measured");
   await expect(results).toContainText("1 due today");
-  await expect(page.getByRole("region", { name: "Account" })).toContainText("Not available yet.");
+  await expect(page.getByRole("region", { name: "Account" })).toContainText("learner-a@example.com");
 
   await page.getByRole("group", { name: "Tutor's language" }).getByRole("button", { name: "Русский" }).click();
   await page.getByRole("group", { name: "Interface language" }).getByRole("button", { name: "O'zbek" }).click();
@@ -771,7 +782,7 @@ test("signing in joins the results of two devices, and a deletion reaches both",
   await accounts(page, server);
   // Nobody who has no account talks to the account server.
   expect(server.requests).toEqual([]);
-  await page.getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "Continue with Google" }).click();
 
   const account = page.getByRole("region", { name: "Account" });
@@ -787,7 +798,7 @@ test("signing in joins the results of two devices, and a deletion reaches both",
   const other = await (await browser.newContext({ locale: "en-US" })).newPage();
   await open(other, { heard: HERO });
   await accounts(other, server);
-  await other.getByRole("button", { name: "Profile" }).click();
+  await other.getByRole("button", { name: "Sign in" }).click();
   await other.getByRole("button", { name: "Continue with Google" }).click();
   await expect(other.getByRole("region", { name: "Your results" })).toContainText("of the last 4 measured");
 
@@ -807,11 +818,11 @@ test("results of one learner never reach another's account on a shared device", 
   await seed(page, measured({ 1: [1, 1] }, 2000));
   await open(page, { heard: HERO });
   await accounts(page, server);
-  await page.getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "Continue with Google" }).click();
   await expect(page.getByText("Your results are saved in your account.")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("region", { name: "Your results" })).toContainText("of the last 2 measured");
+  await expect(page.getByRole("region", { name: "Your results" })).toHaveCount(0);
 
   server.who = "learner-b";
   await page.getByRole("button", { name: "Continue with Google" }).click();
@@ -825,7 +836,8 @@ test("results of one learner never reach another's account on a shared device", 
   await page.getByRole("button", { name: "Yes, delete the account" }).click();
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   expect(Object.keys(server.rows!)).toEqual(["learner-a"]);
-  await expect(page.getByRole("region", { name: "Your results" })).toContainText("of the last 1 measured");
+  await expect(page.getByRole("region", { name: "Your results" })).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mirror-progress")!).state.tones[3])).toEqual([1]);
 });
 
 test("the account says when the server is out of reach, and a link can come by e-mail", async ({ page }) => {
@@ -833,7 +845,7 @@ test("the account says when the server is out of reach, and a link can come by e
   const server: Server = { down: true, google: false, mail: true };
   await open(page, { heard: HERO });
   await accounts(page, server);
-  await page.getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("The server did not answer.")).toBeVisible();
   server.down = false;
   await page.getByRole("button", { name: "Try again" }).click();

@@ -3,19 +3,23 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import { deleteAccount, signOut, sync, useAccount, ways, withGoogle, withMail, type Ways } from "@/lib/account";
 
-/** Signing in, which is optional, and what the account holds. */
-export function AccountCard() {
+/** All that someone without an account sees in place of the profile. */
+export function SignIn() {
   const p = useT().profile;
-  const signedIn = useAccount((s) => s.signedIn);
   return (
-    <section className="clinical-card p-5 sm:p-8 mt-4" aria-label={p.account}>
-      <h2 className="font-stamp text-xl sm:text-2xl">{p.account}</h2>
-      {signedIn ? <SignedIn /> : <SignIn />}
-    </section>
+    <div className="container py-8 sm:py-12">
+      <div className="max-w-xl mx-auto">
+        <h1 className="font-stamp text-3xl sm:text-5xl leading-tight">{p.signIn}</h1>
+        <section className="clinical-card p-5 sm:p-8 mt-6 sm:mt-8" aria-label={p.signIn}>
+          <p className="leading-relaxed">{p.why}</p>
+          <SignInWays />
+        </section>
+      </div>
+    </div>
   );
 }
 
-function SignIn() {
+function SignInWays() {
   const p = useT().profile;
   const [open, setOpen] = useState<Ways | "asking" | "unreachable">("asking");
   const [email, setEmail] = useState("");
@@ -38,28 +42,21 @@ function SignIn() {
     run(() => withMail(email.trim()), "sent");
   };
 
-  if (open === "asking") return <p className="mt-3 text-sm text-fg/60">{p.accountBody}</p>;
+  if (open === "asking") return null;
   if (open === "unreachable")
     return (
       <>
-        <p className="mt-3 text-sm">{p.unreachable}</p>
-        <p className="mt-1 text-sm text-fg/60">{p.accountBody}</p>
+        <p className="mt-4 text-sm font-semibold">{p.unreachable}</p>
         <Button variant="outline" size="sm" className="mt-4" onClick={ask}>
           {p.retry}
         </Button>
       </>
     );
   if (!open.google && !open.mail)
-    return (
-      <>
-        <p className="mt-3 text-sm font-semibold">{p.notYet}</p>
-        <p className="mt-1 text-sm text-fg/60">{p.accountBody}</p>
-      </>
-    );
+    return <p className="mt-4 text-sm font-semibold">{p.closed}</p>;
   return (
     <>
-      <p className="mt-3 leading-relaxed">{p.why}</p>
-      <p className="mt-1 text-sm text-fg/60 leading-relaxed">{p.stored}</p>
+      <p className="mt-2 text-sm text-fg/60 leading-relaxed">{p.stored}</p>
       <div className="mt-5 flex flex-col gap-5">
         {open.google && (
           <Button className="self-start" disabled={state === "busy"} onClick={() => run(withGoogle, "busy")}>
@@ -95,7 +92,8 @@ function SignIn() {
   );
 }
 
-function SignedIn() {
+/** Whose account this is and what it holds. */
+export function AccountCard() {
   const t = useT();
   const p = t.profile;
   const { email, sync: state } = useAccount();
@@ -108,7 +106,8 @@ function SignedIn() {
     job().catch(() => setFailed(true)).finally(() => setBusy(false));
   };
   return (
-    <>
+    <section className="clinical-card p-5 sm:p-8 mt-4" aria-label={p.account}>
+      <h2 className="font-stamp text-xl sm:text-2xl">{p.account}</h2>
       <p className="mt-3 font-semibold break-words">{email}</p>
       <p role="status" className="mt-1 text-sm text-fg/60">
         {state === "saved" ? p.saved : state === "saving" ? p.saving : p.notSaved}
@@ -146,6 +145,6 @@ function SignedIn() {
         )}
       </div>
       {failed && <p role="alert" className="mt-4 text-sm">{p.unreachable}</p>}
-    </>
+    </section>
   );
 }

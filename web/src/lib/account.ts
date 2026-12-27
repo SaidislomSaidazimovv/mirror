@@ -22,13 +22,13 @@ export interface Ways {
 interface Account {
   email: string | null;
   signedIn: boolean;
+  /** An earlier sign-in is still being picked up, so it is not known yet. */
+  checking: boolean;
   /** Whether what is on this device has reached the account. */
   sync: "saving" | "saved" | "failed";
   /** Coming back from Google or from the link in the mail did not work. */
   failed: boolean;
 }
-
-export const useAccount = create<Account>(() => ({ email: null, signedIn: false, sync: "saving", failed: false }));
 
 /** The learner has just come back from Google or from the link in the mail. */
 const query = new URLSearchParams(window.location.search);
@@ -36,6 +36,18 @@ export const returning = query.has("code") || query.has("error_description");
 
 type AuthClient = InstanceType<typeof Client>;
 let client: Promise<AuthClient> | null = null;
+
+function known(): boolean {
+  try {
+    return localStorage.getItem(SESSION) !== null;
+  } catch {
+    return false; // storage is blocked in this browser
+  }
+}
+
+export const useAccount = create<Account>(() => ({
+  email: null, signedIn: false, checking: returning || known(), sync: "saving", failed: false,
+}));
 
 function auth(): Promise<AuthClient> {
   client ??= import("@supabase/auth-js").then(({ AuthClient }) => {
@@ -152,18 +164,10 @@ async function once(): Promise<void> {
 let user: string | null = null;
 
 function entered(session: Session | null) {
-  useAccount.setState({ signedIn: !!session, email: session?.user.email ?? null });
+  useAccount.setState({ signedIn: !!session, checking: false, email: session?.user.email ?? null });
   const next = session?.user.id ?? null;
   if (next && next !== user) void sync();
   user = next;
-}
-
-function known(): boolean {
-  try {
-    return localStorage.getItem(SESSION) !== null;
-  } catch {
-    return false; // storage is blocked in this browser
-  }
 }
 
 /** Picks up an earlier sign-in. Loads nothing for those who have no account. */
@@ -177,7 +181,7 @@ export function startAccount(): () => void {
         // Neither the one-time code nor the error should stay in the address.
         window.history.replaceState(null, "", "/");
       })
-      .catch(() => useAccount.setState({ failed: returning }));
+      .catch(() => useAccount.setState({ failed: returning, checking: false }));
 
   let timer = 0;
   const later = (ms: number) => {

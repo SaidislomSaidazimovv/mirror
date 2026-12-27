@@ -251,8 +251,8 @@ export const en: Dictionary = {
   },
   profile: {
     title: "Profile", account: "Account", notYet: "Not available yet.",
-    accountBody: "Your results are kept on this device only.",
-    why: "Sign in to see the same results on your phone and computer. Everything also works without it.",
+    signIn: "Sign in", closed: "Signing in is not open yet.",
+    why: "Your profile, results and settings open once you sign in. The results are the same on your phone and computer. You can practise without signing in.",
     stored: "The account holds your e-mail address and your results. Voice recordings are not sent there.",
     google: "Continue with Google", mail: "Sign in by e-mail", send: "Send a link",
     sent: (email) => `We sent a link to ${email}. Open it in this browser.`,

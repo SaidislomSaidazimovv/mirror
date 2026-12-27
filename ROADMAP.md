@@ -17,7 +17,7 @@ Bunga bog'liq emas, hozir ham ishlaydi: tuzatilgan tonni o'z yozuvida eshitish.
 
 ## Navbatdagi ishlar
 
-- [x] Profil: natijalar bir joyda
+- [x] Profil: natijalar bir joyda; faqat hisobga kirgandan keyin ko'rinadi
 - [x] Sozlamalar: tillar, yozuvlarni saqlash roziligi, hammasini o'chirish
 - [x] Supabase'ni ulash (`mirror` loyihasi, Frankfurt; jadval `supabase/migrations` da)
 - [x] Kirish kodi, natijalarni qurilmalar orasida birlashtirish, chiqish, hisobni o'chirish
@@ -28,7 +28,7 @@ Bunga bog'liq emas, hozir ham ishlaydi: tuzatilgan tonni o'z yozuvida eshitish.
 
 ## Kirishni yoqish
 
-Kod tayyor. Quyidagilar qilinmaguncha profil sahifasi "Hali mavjud emas" deb turadi. Kalitlar faqat Supabase sahifasiga yoziladi.
+Kod tayyor. Quyidagilar qilinmaguncha kirish sahifasi "Kirish hali ochilmagan" deb turadi. Kalitlar faqat Supabase sahifasiga yoziladi.
 
 **1. Manzil.** Supabase → `mirror` → Authentication → URL Configuration:
 

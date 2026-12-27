@@ -1,6 +1,7 @@
 import { UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { StepIndicator } from "@/components/StepIndicator";
+import { useAccount } from "@/lib/account";
 import { useSession, type TutorLanguage } from "@/store/session";
 import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,8 @@ export function Header({ at, onGo }: { at: Place | null; onGo: (to: Place) => vo
   const uiLanguage = useSession((s) => s.uiLanguage);
   const setUiLanguage = useSession((s) => s.setUiLanguage);
   const stage = useSession((s) => s.stage);
+  const inside = useAccount((s) => s.signedIn || s.checking);
+  const profile = inside ? t.profile.title : t.profile.signIn;
 
   return (
     <header className="border-b border-line">
@@ -79,15 +82,17 @@ export function Header({ at, onGo }: { at: Place | null; onGo: (to: Place) => vo
           {at && (
             <button
               type="button"
-              aria-label={t.profile.title}
+              aria-label={profile}
               aria-current={at === "profile" ? "page" : undefined}
               onClick={() => at !== "profile" && onGo("profile")}
               className={cn(
-                "grid place-items-center h-9 w-9 border transition-colors",
+                "flex items-center justify-center gap-2 h-9 border text-sm transition-colors",
+                inside ? "w-9" : "w-9 sm:w-auto sm:px-3",
                 at === "profile" ? "bg-fg text-bg border-fg" : "border-line text-fg/70 hover:text-fg hover:border-fg/30"
               )}
             >
               <UserRound className="h-4 w-4" />
+              {!inside && <span className="hidden sm:inline">{profile}</span>}
             </button>
           )}
         </div>

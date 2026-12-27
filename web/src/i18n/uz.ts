@@ -251,8 +251,8 @@ export const uz: Dictionary = {
   },
   profile: {
     title: "Profil", account: "Hisob", notYet: "Hali mavjud emas.",
-    accountBody: "Natijalaringiz faqat shu qurilmada saqlanadi.",
-    why: "Kirsangiz, natijalaringiz telefon va kompyuterda bir xil turadi. Kirmasangiz ham hammasi ishlaydi.",
+    signIn: "Kirish", closed: "Kirish hali ochilmagan.",
+    why: "Profil, natijalar va sozlamalar kirganingizdan keyin ochiladi. Natijalar telefon va kompyuterda bir xil turadi. Mashq qilish uchun kirish shart emas.",
     stored: "Hisobda pochtangiz va natijalaringiz saqlanadi. Ovoz yozuvlari u yerga yuborilmaydi.",
     google: "Google orqali kirish", mail: "Pochta orqali kirish", send: "Havola yuborish",
     sent: (email) => `${email} manziliga havola yubordik. Uni shu brauzerda oching.`,
