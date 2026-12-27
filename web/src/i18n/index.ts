@@ -83,6 +83,7 @@ export interface Dictionary {
     | "match" | "trace" | "modelOpening" | "yours",
     string
   >;
+  mouth: Record<"title" | "palate" | "tongue" | "play" | "stop" | "whole" | "listen", string> & { cues: Record<string, string> };
   resolved: Record<"over" | "seal" | "note" | "next" | "again" | "save", string> & {
     loop: (n: string) => string;
     rows: Record<"speak" | "diagnose" | "tones" | "golden" | "mirror", Pair>;

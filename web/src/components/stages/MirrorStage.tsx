@@ -1,14 +1,19 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, CheckCircle2, ArrowRight, X, Loader2 } from "lucide-react";
+import { Camera, CheckCircle2, ArrowRight, Play, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { MouthView } from "@/components/MouthView";
 import { OpeningTrace } from "@/components/OpeningTrace";
 import { MatchScore } from "@/components/MatchScore";
 import { SyntheticAvatar } from "@/components/SyntheticAvatar";
 import { useSession } from "@/store/session";
 import { useActiveSentence } from "@/lib/activeSentence";
 import { useLipTracker } from "@/hooks/useLipTracker";
-import { buildVisemeTrack, jawOpenAt, trackDuration } from "@/lib/pinyinToVisemes";
+import { mouthSteps } from "@/lib/mouth";
+import { outcomeOf } from "@/lib/outcome";
+import { buildVisemeTrack, jawOpenAt, syllableTrack, trackDuration } from "@/lib/pinyinToVisemes";
+import { playSlices } from "@/lib/playSlice";
+import { toSyllables, type Syllable } from "@/lib/pronunciation";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n";
 
@@ -28,6 +33,15 @@ function supportsWebGL2(): boolean {
   }
 }
 
+/** Seconds one syllable takes when it is shown slowly. */
+const SLOW = 1.8;
+
+/** Where to begin when no recording has shown a weak syllable: the first one
+ *  with a sound that many languages lack. */
+function firstHard(syllables: Syllable[]): number {
+  return Math.max(0, syllables.findIndex((s) => /^(zh|ch|sh|r|j|q|x)$/.test(s.initial) || /^[üv]/.test(s.final)));
+}
+
 interface Props {
   onDone: () => void;
   onSkip: () => void;
@@ -45,6 +59,10 @@ interface Props {
  *      and draw it on a canvas overlaid on the video element.
  *   4. Score how closely the mouth follows the avatar's movement.
  *
+ * One syllable at a time, slowly, the weakest first; the whole sentence at
+ * speaking pace is one press away. What a camera cannot see, the tongue, is
+ * drawn from the side in step with the avatar.
+ *
  * If the model fails to load (offline, no WebGL), the stage degrades
  * to a static SVG target and a "model unavailable" badge — the loop
  * still completes via the Skip button.
@@ -58,7 +76,8 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
   const streamRef = useRef<MediaStream | null>(null);
 
   const t = useT();
-  const [status, setStatus] = useState<"loading" | "ready" | "denied" | "matched">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "denied">("loading");
+  const [matched, setMatched] = useState(false);
   // v02 §6.7 lock beat — single 180ms flash when match crosses 95%.
   const [lockBeat, setLockBeat] = useState(false);
 
@@ -71,10 +90,41 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
 
   // The score follows the same track the 3D avatar plays, so it cannot be
   // earned by holding one pose. The 2D drawing has its own timing: no score.
-  const track = useMemo(() => buildVisemeTrack(sentence?.hanzi ?? ""), [sentence?.hanzi]);
+  const syllables = useMemo(() => toSyllables(sentence.hanzi), [sentence.hanzi]);
+  const tones = useSession((s) => s.tones);
+  const mismatch = useSession((s) => s.mismatch);
+  const golden = useSession((s) => s.golden);
+  // Null is the whole sentence.
+  const [focus, setFocus] = useState<number | null>(() => {
+    const at = (standalone ? undefined : outcomeOf(mismatch, tones).index) ?? firstHard(syllables);
+    return syllables[at] && mouthSteps(syllables[at]).length ? at : null;
+  });
+  const syllable = focus === null ? null : syllables[focus];
+  const track = useMemo(
+    () => (syllable ? syllableTrack(syllable, SLOW) : buildVisemeTrack(sentence.hanzi)),
+    [syllable, sentence.hanzi]
+  );
   const targetAt = (t: number) => (has3D ? jawOpenAt(track, t) : 0);
   const windowSec = Math.max(3, trackDuration(track));
   const tracker = useLipTracker({ targetAt, windowSec });
+
+  const { samples } = tracker;
+  const show = (at: number | null) => {
+    setFocus(at);
+    // What was copied before says nothing about the new movement.
+    samples.current = [];
+    setMatched(false);
+  };
+
+  const stripRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    stripRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [focus]);
+
+  // The model voice, once it has been made: this syllable cut out of it.
+  const report = tones && typeof tones !== "string" ? tones : null;
+  const span = focus === null ? (report?.model ? ([0, report.model.seconds] as [number, number]) : null) : report?.results[focus]?.model;
+  const listen = golden && span ? () => void playSlices([{ url: golden.url, span }]).catch(() => undefined) : null;
 
   const displayedAlignment = Math.round(tracker.alignment);
 
@@ -181,6 +231,8 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
       return { x: (1 - visX) * w, y: visY * h };
     };
 
+    // Drawn for a card 400 px wide; finer on a phone.
+    const fine = Math.min(1, w / 400);
     const drawPoly = (
       pts: { x: number; y: number }[],
       stroke: string,
@@ -201,7 +253,7 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
         ctx.fillStyle = fill;
         ctx.fill();
       }
-      ctx.lineWidth = lineWidth;
+      ctx.lineWidth = lineWidth * fine;
       ctx.strokeStyle = stroke;
       ctx.stroke();
     };
@@ -215,7 +267,7 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
       for (const p of pts) {
         const t = tx(p);
         ctx.beginPath();
-        ctx.arc(t.x, t.y, radius, 0, Math.PI * 2);
+        ctx.arc(t.x, t.y, radius * fine, 0, Math.PI * 2);
         ctx.fill();
       }
     };
@@ -242,9 +294,8 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
 
   // 3. When alignment crosses the threshold, mark matched.
   useEffect(() => {
-    if (status !== "ready") return;
-    if (displayedAlignment >= 75) setStatus("matched");
-  }, [displayedAlignment, status]);
+    if (displayedAlignment >= 75) setMatched(true);
+  }, [displayedAlignment]);
 
   // 3b. The best score so far goes into the RESOLVED report. Each score
   // already covers a whole pass of the sentence, so one lucky frame cannot
@@ -279,60 +330,86 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
 
   return (
     <div className="container py-6 sm:py-8">
-      <div className="max-w-5xl mx-auto">
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <Badge variant="gold">
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-gold animate-pulse" />
-            {t.mirror.badge}
-          </Badge>
+      <div className="max-w-6xl mx-auto">
+        <div className="flex items-center justify-between gap-3 mb-3">
+          {listen ? (
+            <Button data-own-keys variant="gold" size="sm" onClick={listen}>
+              <Play className="h-4 w-4" /> {t.mouth.listen}
+            </Button>
+          ) : (
+            <Badge variant="gold">{t.mirror.badge}</Badge>
+          )}
           <Button variant="ghost" size="sm" onClick={onSkip}>
             <X className="h-4 w-4" /> {standalone ? t.mirror.close : t.mirror.skip}
           </Button>
         </div>
 
-        {/* v02 §6.7 split layout — left = synthetic Mandarin avatar,
-            right = live webcam tracking. Both square cards, 400×400
-            target, gap 48px on desktop. The 2-column variant only
-            engages when the viewport has BOTH ≥640px width AND
-            ≥640px height (via the `tall-screen` custom variant) so
-            landscape phones — wide enough to satisfy `sm:` but only
-            ~400px tall — stay single-column. Desktop and tablets
-            still get the side-by-side layout. Lock beat: when match
-            crosses 95%, both cards pulse a single 180ms gold ring. */}
-        <div className="grid sm:tall-screen:grid-cols-2 lg:grid-cols-2 gap-5 sm:gap-8 md:gap-12 mb-8">
+        <div ref={stripRef} data-own-keys className="flex items-stretch gap-2 mb-4 overflow-x-auto pb-1" role="group" aria-label={sentence.hanzi}>
+          {syllables.map((q, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-pressed={i === focus}
+              onClick={() => show(i)}
+              disabled={!mouthSteps(q).length}
+              className={cn(
+                "shrink-0 min-w-12 px-2 py-1.5 border text-center transition-colors",
+                i === focus ? "border-fg bg-fg text-bg" : "border-line hover:border-fg/40"
+              )}
+            >
+              <span className="block font-cjk text-xl leading-tight">{q.char}</span>
+              <span className={cn("block font-data text-xs", i === focus ? "text-bg/70" : "text-fg/60")}>{q.pinyin}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-pressed={focus === null}
+            onClick={() => show(null)}
+            className={cn(
+              "shrink-0 px-4 border text-sm transition-colors",
+              focus === null ? "border-fg bg-fg text-bg" : "border-line text-fg/70 hover:border-fg/40"
+            )}
+          >
+            {t.mouth.whole}
+          </button>
+        </div>
+
+        {/* The model and the camera stay side by side at every width, so that
+            both mouths are in sight at once. */}
+        <div className={cn("grid grid-cols-2 gap-3 sm:gap-6 mb-6", syllable && "lg:grid-cols-3")}>
           {/* LEFT — YOUR AVATAR */}
-          <div className="flex flex-col items-center gap-3">
+          <div className="flex flex-col items-center gap-2 min-w-0">
             <div
               className={cn(
-                "relative w-full aspect-square clinical-card overflow-hidden transition-shadow duration-200 ease-out",
+                "relative w-full aspect-[4/5] sm:aspect-square clinical-card overflow-hidden transition-shadow duration-200 ease-out",
                 lockBeat &&
                   "ring-2 ring-gold shadow-[0_0_32px_rgba(200,147,46,0.4)]"
               )}
             >
               {has3D ? (
                 <Suspense
-                  fallback={<SyntheticAvatar speaking sentenceId={sentence?.id} />}
+                  fallback={<SyntheticAvatar speaking sentenceId={sentence.id} />}
                 >
                   <Avatar3DViseme
-                    hanzi={sentence?.hanzi}
+                    track={track}
                     speaking
                     className="w-full h-full block"
                   />
                 </Suspense>
               ) : (
-                <SyntheticAvatar speaking sentenceId={sentence?.id} />
+                <SyntheticAvatar speaking sentenceId={sentence.id} />
               )}
             </div>
-            <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
+            <div className="text-sm text-center text-fg/60">
               {has3D ? t.mirror.modelFollow : t.mirror.model}
             </div>
           </div>
 
           {/* RIGHT — YOUR FACE (live tracking) */}
-          <div className="flex flex-col items-center gap-3">
+          <div className="flex flex-col items-center gap-2 min-w-0">
             <div
               className={cn(
-                "relative w-full aspect-square clinical-card overflow-hidden transition-shadow duration-200 ease-out",
+                "relative w-full aspect-[4/5] sm:aspect-square clinical-card overflow-hidden transition-shadow duration-200 ease-out",
                 lockBeat &&
                   "ring-2 ring-gold shadow-[0_0_32px_rgba(200,147,46,0.4)]"
               )}
@@ -401,10 +478,16 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
                 />
               </div>
             </div>
-            <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
+            <div className="text-sm text-center text-fg/60">
               {tracker.ready && !tracker.frame ? t.mirror.notFound : t.mirror.you}
             </div>
           </div>
+
+          {syllable && (
+            <div className="col-span-2 lg:col-span-1">
+              <MouthView syllable={syllable} seconds={SLOW} pause={trackDuration(track) - SLOW} />
+            </div>
+          )}
         </div>
 
         {/* Hero match score — large mono number, counts up smoothly,
@@ -424,21 +507,13 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
           )}
         </div>
 
-        {/* Compact stats row + sentence reference + continue button. */}
-        <div className="grid md:grid-cols-[1fr_auto] gap-6 items-center">
-          <div className="clinical-card p-4 flex items-center gap-6">
-            <div className="flex-1">
-              <div className="font-cjk text-xl">{sentence?.hanzi}</div>
-              <div className="font-data text-xs text-fg/50 mt-0.5">{sentence?.pinyin}</div>
-            </div>
-          </div>
-
+        <div className="flex justify-center">
           <Button
-            variant={status === "matched" ? "gold" : "outline"}
+            variant={matched ? "gold" : "outline"}
             size="lg"
             onClick={onDone}
           >
-            {status === "matched" ? (
+            {matched ? (
               <>
                 <CheckCircle2 className="h-4 w-4" />
                 {t.mirror.matched}

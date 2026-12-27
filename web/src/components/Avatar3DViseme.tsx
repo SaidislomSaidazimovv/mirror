@@ -1,11 +1,11 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Bounds, Center } from "@react-three/drei";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { Group, Mesh, Object3D } from "three";
-import { buildVisemeTrack, sampleVisemeTrack, trackDuration as loopDuration, type VisemeFrame } from "@/lib/pinyinToVisemes";
+import { sampleVisemeTrack, trackDuration as loopDuration, type VisemeFrame } from "@/lib/pinyinToVisemes";
 import { ARKIT_VISEME_WEIGHTS, applyMixedWeights } from "@/lib/arkitVisemeMap";
 
 /**
@@ -23,7 +23,7 @@ import { ARKIT_VISEME_WEIGHTS, applyMixedWeights } from "@/lib/arkitVisemeMap";
  */
 
 interface Props {
-  hanzi?: string;
+  track: VisemeFrame[];
   /** When false, the mouth holds the neutral "sil" shape. */
   speaking?: boolean;
   className?: string;
@@ -32,13 +32,8 @@ interface Props {
 const GLB_URL = "/avatars/facecap.glb";
 const BASIS_PATH = "/basis/";
 
-export default function Avatar3DViseme({ hanzi, speaking = true, className }: Props) {
+export default function Avatar3DViseme({ track, speaking = true, className }: Props) {
   const [webglFailed, setWebglFailed] = useState(false);
-
-  const track = useMemo<VisemeFrame[]>(() => {
-    if (!hanzi) return [{ t: 0, viseme: "sil" }];
-    return buildVisemeTrack(hanzi);
-  }, [hanzi]);
 
   const trackDuration = loopDuration(track);
 

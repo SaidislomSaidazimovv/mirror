@@ -6,14 +6,15 @@ import { readNets } from "../src/lib/nets";
 import { outcomeOf } from "../src/lib/outcome";
 import { cutSyllable, onClip, scoreTake, scoreTones, warpToModel, type ToneReport, type Verdict } from "../src/lib/toneScore";
 import { correctTone } from "../src/lib/voice";
-import { unitsOf } from "../src/lib/units";
+import { UNITS, unitsOf } from "../src/lib/units";
 import { SENTENCES } from "../src/data/sentences";
 import { DICTIONARIES } from "../src/i18n";
 import { getInstantTutor } from "../src/lib/tutorFallback";
 import { sentenceCells } from "../src/lib/tones";
 import { expect, test } from "@playwright/test";
 import { movementMatch } from "../src/lib/movementMatch";
-import { buildVisemeTrack, jawOpenAt } from "../src/lib/pinyinToVisemes";
+import { mouthSteps, stepStarts } from "../src/lib/mouth";
+import { buildVisemeTrack, jawOpenAt, syllableTrack } from "../src/lib/pinyinToVisemes";
 import { pitchContour } from "../src/lib/pitch";
 import { comparePronunciation, mismatchPhoneme, toSyllables } from "../src/lib/pronunciation";
 
@@ -283,4 +284,27 @@ test("the recogniser and the measured tones give one answer", () => {
   expect(outcomeOf(sound, good)).toMatchObject({ kind: "off", mismatch: sound });
   expect(heardAs("窝喜欢学中问")?.kind).toBe("tone");
   expect(heardAs("窝喜欢学东文")).toMatchObject({ kind: "initial", index: 4 });
+});
+
+test("every syllable of pinyin can be shown from the side and from the front", () => {
+  // One character for every vowel, and every consonant somewhere among them.
+  const said = toSyllables("爸坡的儿白飞高头半很忙冷中衣家写小秋天心强星熊五花国快水短春黄女学全军是字日人才四期吃");
+  const covered = new Set<number>();
+  for (const s of said) {
+    const steps = mouthSteps(s);
+    expect(steps.length, s.pinyin).toBeGreaterThan(0);
+    unitsOf(s)!.forEach((u) => covered.add(u));
+    // What is written under the drawing is the syllable itself, tone aside.
+    const spelled = steps.map((q) => q.letters).join("");
+    if (/^[^yw]/.test(s.initial) && !/ü|v/.test(s.final)) expect(spelled).toBe(s.initial + s.final.replace(/^v/, "ü"));
+    for (const words of Object.values(DICTIONARIES)) {
+      for (const q of steps) expect(words.mouth.cues[q.cue] ?? words.diagnosis.initials[q.cue], `${s.pinyin} ${q.cue}`).toBeTruthy();
+    }
+    const starts = stepStarts(steps, s);
+    expect(starts[0]).toBe(0);
+    expect([...starts].sort((a, b) => a - b)).toEqual(starts);
+    const track = syllableTrack(s, 2);
+    expect(track[track.length - 1]).toEqual({ t: 2, viseme: "sil" });
+  }
+  expect(UNITS.slice(1).filter((_, i) => !covered.has(i + 1))).toEqual([]);
 });

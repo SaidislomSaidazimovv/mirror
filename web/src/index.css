@@ -342,3 +342,16 @@ html {
   outline-offset: 3px;
   border-radius: 4px;
 }
+
+/* Air leaving the mouth in components/MouthView.tsx. */
+.mouth-air {
+  stroke-dasharray: 26 14;
+  animation: mouth-air 0.9s linear infinite;
+}
+@keyframes mouth-air {
+  from { stroke-dashoffset: 40; }
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mouth-air { animation: none; }
+}

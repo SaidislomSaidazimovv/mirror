@@ -1,4 +1,6 @@
 import { pinyin } from "pinyin-pro";
+import { mouthSteps, stepStarts } from "./mouth";
+import type { Syllable } from "./pronunciation";
 import { VISEME_SHAPES, finalToViseme, initialToViseme, type Viseme } from "./visemeMap";
 
 /**
@@ -72,6 +74,24 @@ export function buildVisemeTrack(
   // Trailing silence so the mouth closes after the last syllable.
   frames.push({ t: cursor / 1000, viseme: "sil" });
   return frames;
+}
+
+/** The mouth, from the front, for the sounds that lib/mouth.ts shows from the side. */
+const SEEN: Record<string, Viseme> = {
+  a: "aa", o: "O", e: "E", E: "E", ə: "E", i: "I", u: "U", ü: "U", j: "I", q: "I", x: "I",
+  "-n": "DD", "-ng": "kk", "-r": "E", "ɨr": "CH", "ɨz": "SS",
+};
+
+/** One syllable said slowly, every shape held long enough to be copied. */
+export function syllableTrack(syllable: Syllable, seconds: number): VisemeFrame[] {
+  const steps = mouthSteps(syllable);
+  const starts = stepStarts(steps, syllable);
+  const frames = steps.flatMap(({ cue }, i): VisemeFrame[] => {
+    const viseme = SEEN[cue] ?? initialToViseme(cue) ?? "sil";
+    const [from, to] = [starts[i], starts[i + 1] ?? 1];
+    return [from, from + (to - from) * 0.7].map((at) => ({ t: at * seconds, viseme }));
+  });
+  return [...frames, { t: seconds, viseme: "sil" }];
 }
 
 /**

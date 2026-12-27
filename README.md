@@ -10,7 +10,7 @@ Mandarin pronunciation practice for Russian and Uzbek speakers. Say a sentence, 
 2. **Diagnose.** Get one answer: which syllable to work on, or that no mistakes were found. Below it, each tone: good, off or unclear.
    **Fix.** Hear your own recording with the wrong tone set right, then say only that syllable again.
 3. **Golden voice.** Hear the sentence in your cloned voice, with your pitch drawn over the model's.
-4. **Mirror.** Follow a 3D mouth on camera and get a movement score.
+4. **Mirror.** One syllable at a time, slowly: a 3D mouth beside your camera, and the tongue drawn from the side. You get a movement score. The drawing follows textbook phonetics; it does not measure your tongue.
 
 You can speak at once; cloning is optional, needs your consent, and until then the model is a stock voice. Setting a tone right needs no clone and happens in your browser. There are 48 sentences by topic and level, and you can add your own. Mirror remembers which tones give you trouble and picks sentences that practise them. The interface is in Uzbek, Russian and English.
 

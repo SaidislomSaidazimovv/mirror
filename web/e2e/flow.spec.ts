@@ -355,6 +355,20 @@ test("the camera opens straight from the first screen and closes back to it", as
   await expect(page.getByText("Your face")).toBeVisible();
   const playing = () => page.locator("video").evaluate((v: HTMLVideoElement) => !v.paused && v.videoWidth > 0);
   await expect.poll(playing).toBe(true);
+  // The first hard syllable is shown slowly, with the tongue from the side.
+  const drawing = page.getByRole("img", { name: /^Where the tongue is/ });
+  await expect(page.getByRole("button", { name: "喜 xǐ" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "x", exact: true }).click();
+  await expect(drawing).toHaveAccessibleName(/xǐ, x\. /);
+  await page.getByRole("button", { name: "中 zhōng" }).click();
+  await expect(drawing).toHaveAccessibleName(/zhōng/);
+  await page.getByRole("button", { name: "Whole sentence" }).click();
+  await expect(drawing).toHaveCount(0);
+  // On a phone both mouths stay side by side, above the fold.
+  await page.setViewportSize({ width: 390, height: 664 });
+  const [model, you] = await Promise.all([page.locator("canvas").first().boundingBox(), page.locator("video").boundingBox()]);
+  expect(Math.abs(model!.y - you!.y)).toBeLessThan(4);
+  expect(you!.y + you!.height).toBeLessThan(664);
   await page.getByRole("button", { name: "Close camera" }).click();
   await expect(mic(page)).toBeVisible();
 });
