@@ -1,8 +1,7 @@
 import { useCallback, useState } from "react";
 import { motion } from "motion/react";
-import { Camera, Mic, AlertCircle, ArrowRight, BookOpen } from "lucide-react";
+import { Camera, Mic, ArrowRight, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { MicError } from "@/components/MicError";
 import { SentencePrompt } from "@/components/SentencePrompt";
@@ -14,6 +13,7 @@ import { useT } from "@/i18n";
 import { useProgress } from "@/lib/progress";
 import { useSession } from "@/store/session";
 import { BrushRing } from "@/components/Brush";
+import { cn } from "@/lib/utils";
 import { ease } from "@/motion/presets";
 
 interface Props {
@@ -123,22 +123,13 @@ export function IdleStage({ onStartRecording, onStartReference, onOpenCamera, mi
             </motion.button>
           </div>
 
-          <div className="text-center max-w-xs sm:max-w-none">
-            {micEnabled ? (
-              <div className="font-data text-[11px] uppercase tracking-[0.22em] text-fg/60 leading-relaxed">
-                {/* Full clause on tablets+; mobile drops the
-                    "hold to record" middle clause so the line keeps
-                    the keyboard hint legible at 288px width. */}
-                {t.idle.press} <kbd className="px-1.5 py-0.5 border border-line text-fg/60 font-data text-[11px]">SPACE</kbd> {t.idle.toSpeak}
-                <span className="hidden sm:inline">{t.idle.hold}</span>
-                <span>{t.idle.autoStop}</span>
-              </div>
-            ) : (
-              <div className="font-data text-[11px] uppercase tracking-[0.22em] text-signal leading-relaxed">
-                {t.idle.required}
-              </div>
-            )}
-          </div>
+          {micEnabled ? (
+            <div className="hidden md:block font-data text-[11px] uppercase tracking-[0.22em] text-fg/60">
+              {t.idle.press} <kbd className="px-1.5 py-0.5 border border-line text-fg/60 font-data text-[11px]">SPACE</kbd> {t.idle.toSpeak}
+            </div>
+          ) : (
+            <p className="text-center text-fg/70 max-w-md leading-relaxed">{t.idle.bodyNeeded}</p>
+          )}
 
           <MicError fault={micError} />
 
@@ -161,14 +152,10 @@ export function IdleStage({ onStartRecording, onStartReference, onOpenCamera, mi
 
         <div className="mt-14 max-w-4xl mx-auto">
           <div className="hairline mb-6" />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <ReferenceCard
-              hasClone={!!clone}
-              usingDemoVoice={usingDemoVoice}
-              cloneFailed={cloneFailed}
-              onStart={onStartReference}
-            />
-            {practised ? <PracticeCard /> : <BeliefCard />}
+          <div className={cn("grid grid-cols-1 gap-6", clone && practised ? "md:grid-cols-2" : "max-w-xl mx-auto")}>
+            {clone && <ReferenceCard usingDemoVoice={usingDemoVoice} cloneFailed={cloneFailed} onStart={onStartReference} />}
+            {/* The steps are for the first visit; later their place is taken by results. */}
+            {practised ? <PracticeCard /> : !clone && <BeliefCard />}
           </div>
         </div>
       </div>
@@ -184,38 +171,24 @@ export function IdleStage({ onStartRecording, onStartReference, onOpenCamera, mi
 }
 
 interface ReferenceCardProps {
-  hasClone: boolean;
   usingDemoVoice: boolean;
   cloneFailed: boolean;
   onStart: () => void;
 }
 
-function ReferenceCard({ hasClone, usingDemoVoice, cloneFailed, onStart }: ReferenceCardProps) {
+function ReferenceCard({ usingDemoVoice, cloneFailed, onStart }: ReferenceCardProps) {
   const t = useT().idle;
-  // Four-state badge logic:
-  //   - hasClone && !usingDemoVoice → user's live clone, the honest path
-  //   - cloneFailed                 → reference recorded but /api/clone
-  //     came back as "demo-fallback". We don't pretend the user skipped;
-  //     we explicitly invite them to retry.
-  //   - hasClone &&  usingDemoVoice → judge took the Skip route, demo
-  //     voice is in use (we name it explicitly so the user knows what
-  //     Golden Voice will play)
-  //   - !hasClone                   → mandatory pre-flight state
-  const badgeVariant: "default" | "signal" = hasClone && !cloneFailed ? "default" : "signal";
-  const state = !hasClone ? "required" : cloneFailed ? "failed" : usingDemoVoice ? "stock" : "own";
-  const heading = !hasClone || cloneFailed ? t.headingNeeded : t.headingReady;
-  const body = { required: t.bodyNeeded, failed: t.bodyFailed, stock: t.bodyStock, own: t.bodyOwn }[state];
+  // Own clone, a clone that failed, or a stock voice the learner chose: each
+  // is named for what it is.
+  const state = cloneFailed ? "failed" : usingDemoVoice ? "stock" : "own";
+  const body = { failed: t.bodyFailed, stock: t.bodyStock, own: t.bodyOwn }[state];
 
   return (
     <div className="clinical-card clinical-card-interactive p-5">
-      <div className="flex items-center justify-between mb-3">
-        <span className="font-data text-[11px] uppercase tracking-[0.2em] text-fg/60">{t.step0}</span>
-        <Badge variant={badgeVariant}>{t.badge[state]}</Badge>
-      </div>
-      <div className="font-stamp text-2xl leading-tight mb-2">{heading}</div>
-      <p className="text-fg/50 text-sm font-data leading-relaxed mb-4">{body}</p>
+      <div className="font-stamp text-2xl leading-tight mb-2">{t.voice[state]}</div>
+      <p className="text-fg/60 text-sm font-data leading-relaxed mb-4">{body}</p>
       <Button variant={cloneFailed ? "signal" : "outline"} size="sm" onClick={onStart}>
-        {hasClone ? t.recapture : t.capture}
+        {state === "own" ? t.recapture : t.capture}
       </Button>
     </div>
   );
@@ -225,12 +198,7 @@ function BeliefCard() {
   const t = useT().idle;
   return (
     <div className="clinical-card clinical-card-interactive p-5">
-      <div className="flex items-center justify-between mb-3">
-        <span className="font-data text-[11px] uppercase tracking-[0.2em] text-fg/60">{t.how}</span>
-        <span className="text-fg/60 inline-flex items-center gap-1">
-          <AlertCircle className="h-3 w-3" /> <span className="font-data text-[11px] uppercase tracking-[0.18em]">{t.howCount}</span>
-        </span>
-      </div>
+      <h2 className="font-data text-[11px] uppercase tracking-[0.2em] text-fg/60 mb-3">{t.how}</h2>
       <ol className="space-y-2 text-sm font-data text-fg/60 leading-relaxed">
         {t.howSteps.map(([name, what], i) => (
           <li key={name} className="flex gap-3">

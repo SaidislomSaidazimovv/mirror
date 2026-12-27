@@ -1,11 +1,12 @@
 import { useMemo } from "react";
 import { motion } from "motion/react";
-import { Check, Loader2, Minus, X } from "lucide-react";
+import { Check, Minus, X } from "lucide-react";
 import { useT } from "@/i18n";
 import { ease } from "@/motion/presets";
 import { GOLD } from "@/lib/ink";
 import { playSlices } from "@/lib/playSlice";
 import { cutSyllable, tally, type ToneResult, type Verdict } from "@/lib/toneScore";
+import { Hint } from "@/components/Hint";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/store/session";
 import { VoiceInk, useContour } from "@/components/VoiceInk";
@@ -36,24 +37,20 @@ export function ToneReportCard() {
       })),
     [report, you, model]
   );
-  const score = report && tally(report.results);
+  // The card above says when there is nothing to show, and why.
+  if (!report) return null;
+  const score = tally(report.results);
 
   return (
     <section className="w-full max-w-260 mx-auto mt-6 clinical-card p-5 sm:p-8" aria-label={t.title}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h2 className="font-stamp text-xl sm:text-2xl">{t.title}</h2>
-        {score && score.of > 0 && <span className="text-sm text-fg/70">{t.summary(score.ok, score.of)}</span>}
-      </div>
-
-      {!tones && (
-        <div className="mt-5 flex items-center gap-3 text-sm text-fg/60" role="status">
-          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} /> {t.measuring}
-        </div>
-      )}
-      {typeof tones === "string" && <p className="mt-4 text-sm text-fg/60">{t.unavailable[tones]}</p>}
+      <Hint
+        title={<h2 className="font-stamp text-xl sm:text-2xl">{t.title}</h2>}
+        aside={score.of > 0 && <span className="text-sm text-fg/70">{t.summary(score.ok, score.of)}</span>}
+      >
+        {t.note}
+      </Hint>
 
       {cells && (
-        <>
           <ul className="mt-6 grid gap-x-3 gap-y-6 grid-cols-[repeat(auto-fit,minmax(6.25rem,1fr))]">
             {cells.map(({ r, strokes }, i) => (
               <motion.li
@@ -89,8 +86,6 @@ export function ToneReportCard() {
               </motion.li>
             ))}
           </ul>
-          <p className="mt-6 text-sm text-fg/60 leading-relaxed max-w-3xl">{t.note}</p>
-        </>
       )}
     </section>
   );

@@ -5,8 +5,8 @@ import { useSession } from "@/store/session";
 import { useActiveSentence } from "@/lib/activeSentence";
 import { useT } from "@/i18n";
 
-/** Target syllables while recognition runs; the differing one is marked as
- *  soon as the result is in. */
+/** Target syllables while recognition runs; a different sound is marked as
+ *  soon as it is known. Tones are judged after this. */
 export function AnalyzingStage() {
   const t = useT();
   const mismatch = useSession((s) => s.mismatch);
@@ -19,12 +19,9 @@ export function AnalyzingStage() {
       <div className="w-full max-w-4xl">
         <div className="flex items-center justify-between mb-12">
           <Badge variant="default">{t.analyzing.badge}</Badge>
-          <span className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-            {t.analyzing.provider[asrProvider]}
-          </span>
         </div>
         <div className="relative overflow-hidden py-4 mb-8">
-          <ToneStaff hanzi={sentence.hanzi} size="compact" flagged={done ? mismatch?.index : undefined} />
+          <ToneStaff hanzi={sentence.hanzi} size="compact" flagged={done && mismatch?.kind !== "tone" ? mismatch?.index : undefined} />
           {!done && (
             <span
               className="absolute inset-y-0 left-0 w-full border-r-2 border-signal animate-sweep"

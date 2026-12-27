@@ -7,7 +7,7 @@ Mandarin pronunciation practice for Russian and Uzbek speakers. Say a sentence, 
 ## How it works
 
 1. **Speak.** Read a sentence into the mic. Your pitch is drawn as ink while you talk.
-2. **Diagnose.** See the first syllable that differed, and how each tone came out: good, off or unclear.
+2. **Diagnose.** Get one answer: which syllable to work on, or that no mistakes were found. Below it, each tone: good, off or unclear.
 3. **Golden voice.** Hear the sentence in your cloned voice, with your pitch drawn over the model's.
 4. **Mirror.** Follow a 3D mouth on camera and get a movement score.
 

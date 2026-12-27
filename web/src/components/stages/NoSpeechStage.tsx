@@ -1,5 +1,4 @@
-import { ArrowLeft, Mic, AlertTriangle } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Mic, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/store/session";
 import { useT } from "@/i18n";
@@ -31,25 +30,10 @@ export function NoSpeechStage({ onRetry }: Props) {
           <AlertTriangle className="h-8 w-8 text-signal" strokeWidth={1.5} />
         </div>
 
-        <Badge variant="signal" className="mb-4">{t.noSpeech.badge}</Badge>
-
         <h1 className="font-stamp text-4xl md:text-5xl tracking-tight">
           {t.noSpeech.title}
         </h1>
-        <p className="text-fg/50 font-data text-sm mt-4 leading-relaxed">
-          {t.noSpeech.body}
-        </p>
-
-        {reason && (
-          <div className="mt-6 inline-block font-data text-[11px] uppercase tracking-[0.18em] text-fg/60 border border-line px-3 py-2">
-            {t.noSpeech.engine} · {reason}
-          </div>
-        )}
-
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <Button variant="outline" size="lg" onClick={onRetry}>
-            <ArrowLeft className="h-4 w-4" /> {t.noSpeech.back}
-          </Button>
           <Button variant="signal" size="lg" onClick={onRetry}>
             <Mic className="h-4 w-4" /> {t.noSpeech.retry}
           </Button>
@@ -60,6 +44,13 @@ export function NoSpeechStage({ onRetry }: Props) {
             <Tip key={label} label={label} value={value} />
           ))}
         </div>
+
+        {reason && (
+          <details className="mt-10 text-sm text-fg/60">
+            <summary className="cursor-pointer">{t.noSpeech.engine}</summary>
+            <span className="font-data">{reason}</span>
+          </details>
+        )}
       </div>
     </div>
   );

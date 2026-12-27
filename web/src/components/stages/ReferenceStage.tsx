@@ -148,14 +148,8 @@ export function ReferenceStage({
 
         {/* v02 §6.1 heading. */}
         <motion.div variants={itemVariants} className="text-center mb-10">
-          <div className="font-stamp text-title leading-tight tracking-tighter mb-3">
+          <div className="font-stamp text-title leading-tight tracking-tighter">
             {t.reference.title}
-          </div>
-          <div className="font-stamp text-2xl text-fg/60 tracking-tight">
-            {t.reference.subtitle}
-          </div>
-          <div className="font-data text-micro text-fg/60 uppercase tracking-[0.22em] mt-3">
-            {t.reference.only}
           </div>
         </motion.div>
 
@@ -169,9 +163,6 @@ export function ReferenceStage({
             "p-5 sm:p-8 md:p-12"
           )}
         >
-          <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mb-4">
-            {t.reference.script} · {L1_LABELS[l1]}
-          </div>
           {/* v02 §5.3 text-body-lg (20px / 1.5) — PP Neue Montreal /
               Switzer for the passage body. */}
           <p className="text-fg text-body-lg leading-relaxed">{script}</p>
@@ -216,11 +207,8 @@ export function ReferenceStage({
                   {t.reference.cloning}
                 </div>
                 <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/50 mt-2 tabular-nums">
-                  ElevenLabs IVC · {cloneElapsed.toFixed(1)}s · {t.reference.usually}
+                  {cloneElapsed.toFixed(1)}s · {t.reference.usually}
                 </div>
-              </div>
-              <div className="font-data text-micro text-fg/60 leading-relaxed max-w-md text-center">
-                {t.reference.once}
               </div>
             </div>
           ) : !recording ? (
@@ -277,9 +265,6 @@ export function ReferenceStage({
             variants={itemVariants}
             className="mt-14 pt-6 border-t border-line/60 text-center"
           >
-            <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 mb-2">
-              {t.reference.hurry}
-            </div>
             <button
               type="button"
               onClick={onSkipWithDemoVoice}

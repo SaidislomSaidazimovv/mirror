@@ -8,16 +8,12 @@ export function Header() {
   const uiLanguage = useSession((s) => s.uiLanguage);
   const setUiLanguage = useSession((s) => s.setUiLanguage);
   const stage = useSession((s) => s.stage);
-  const attempts = useSession((s) => s.attemptsThisSession);
 
   return (
     <header className="border-b border-line">
       <div className="container flex items-center justify-between h-14 gap-2 sm:gap-4 md:gap-6">
         <div className="flex items-center gap-3 md:gap-4 shrink-0 min-w-0">
           <Wordmark />
-          <span className="font-data text-[11px] text-fg/60 tracking-[0.22em] uppercase hidden xl:inline">
-            {t.common.place}
-          </span>
         </div>
         {/* v02 §6.2 step indicator — persists across stages so the
             viewer always knows where they are in the 4-step loop.
@@ -26,7 +22,9 @@ export function Header() {
           <StepIndicator />
         </div>
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* The steps beside it say the same on a wide screen. */}
           <Badge
+            className="lg:hidden"
             variant={
               stage === "recording"
                 ? "live"
@@ -40,11 +38,6 @@ export function Header() {
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-current" />
             {t.stage[stage]}
           </Badge>
-          {/* Loops counter is a clinical accent — hide it on narrow
-              phones so the badge has breathing room. */}
-          <span className="font-data text-[11px] text-fg/60 tracking-[0.18em] uppercase hidden md:inline whitespace-nowrap">
-            {t.steps.loops} · {attempts.toString().padStart(2, "0")}
-          </span>
           <select
             value={uiLanguage}
             onChange={(e) => setUiLanguage(e.target.value as TutorLanguage)}

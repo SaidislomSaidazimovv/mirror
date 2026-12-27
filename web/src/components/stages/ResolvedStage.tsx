@@ -6,6 +6,7 @@ import { DEMO_SENTENCES } from "@/lib/demoData";
 import { useT } from "@/i18n";
 import { nextSentence, useProgress } from "@/lib/progress";
 import { onClip, tally, warpToModel } from "@/lib/toneScore";
+import { outcomeOf } from "@/lib/outcome";
 import { useActiveSentence } from "@/lib/activeSentence";
 import { ease } from "@/motion/presets";
 import { cn } from "@/lib/utils";
@@ -28,7 +29,6 @@ interface Props {
 
 interface StepRow {
   key: string;
-  num: string;
   words: [label: string, note: string];
   value: number | null;
   /** In place of a percentage, when there are too few to speak of one. */
@@ -44,6 +44,7 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
 
   const mismatch = useSession((s) => s.mismatch);
   const tones = useSession((s) => s.tones);
+  const outcome = outcomeOf(mismatch, tones);
   const report = tones && typeof tones !== "string" ? tones : null;
   const raw = useContour(useSession((s) => s.targetRecording)?.url);
   const you = useMemo(() => (raw && report ? warpToModel(raw, report) : raw), [raw, report]);
@@ -71,11 +72,11 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
   const score = report && tally(report.results);
 
   const rows: StepRow[] = [
-    { key: "speak", num: "01", words: t.resolved.rows.speak, value: heardPct },
-    { key: "diagnose", num: "02", words: t.resolved.rows.diagnose, value: charCoveragePct },
-    { key: "tones", num: "", words: t.resolved.rows.tones, value: score?.of ? (score.ok / score.of) * 100 : null, shown: `${score?.ok}/${score?.of}` },
-    { key: "golden", num: "03", words: t.resolved.rows.golden, value: goldenListenedPct },
-    { key: "mirror", num: "04", words: t.resolved.rows.mirror, value: peakMirrorAlignmentPct },
+    { key: "speak", words: t.resolved.rows.speak, value: heardPct },
+    { key: "diagnose", words: t.resolved.rows.diagnose, value: charCoveragePct },
+    { key: "tones", words: t.resolved.rows.tones, value: score?.of ? (score.ok / score.of) * 100 : null, shown: `${score?.ok}/${score?.of}` },
+    { key: "golden", words: t.resolved.rows.golden, value: goldenListenedPct },
+    { key: "mirror", words: t.resolved.rows.mirror, value: peakMirrorAlignmentPct },
   ];
 
   // Sequential reveal — 120ms between rows (top of v02 §7.3 range)
@@ -113,7 +114,7 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
         {/* The loop as a signed sheet: sentence, both strokes, seal. */}
         {sentence && (
           <div className="relative bg-white shadow-4 px-5 pt-9 pb-7 sm:px-10">
-            <ToneStaff hanzi={sentence.hanzi} size="compact" flagged={mismatch?.index} />
+            <ToneStaff hanzi={sentence.hanzi} size="compact" flagged={outcome.kind === "off" ? outcome.index : undefined} />
             <VoiceInk strokes={strokes} label={t.resolved.over} className="h-44 sm:h-52 mt-8" />
             <div className="mt-6 flex items-end justify-between gap-4 text-left">
               <div className="text-sm text-fg/70 space-y-1">
@@ -133,7 +134,7 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
         <div>
         {/* Per-step report. On mobile we collapse the "note" cell
             into the label column (label on top, note underneath) so
-            the row keeps three real columns instead of four cramped
+            the row keeps two real columns instead of three cramped
             ones at 311px usable width. */}
         <div className="flex flex-col items-stretch gap-3 sm:gap-4 mb-8 text-left">
           {rows.map((row, i) => (
@@ -142,11 +143,8 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
               initial={{ opacity: 0, y: 12 }}
               animate={revealed > i ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
               transition={{ duration: 0.4, ease: ease.out }}
-              className="grid grid-cols-[2.25rem_1fr_auto] sm:grid-cols-[2.5rem_1fr_auto_4.5rem] items-baseline gap-3 sm:gap-4 border-b border-line/60 pb-3"
+              className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_auto_4.5rem] items-baseline gap-3 sm:gap-4 border-b border-line/60 pb-3"
             >
-              <span className="font-data text-micro tracking-[0.22em] text-fg/60 tabular-nums">
-                {row.num}
-              </span>
               <div className="flex flex-col sm:contents min-w-0">
                 <span className="font-stamp text-lg sm:text-xl text-fg wrap-break-word">
                   {row.words[0]}

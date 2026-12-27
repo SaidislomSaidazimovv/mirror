@@ -20,7 +20,6 @@ export function RecordingStage({ liveVoice, elapsed, maxSeconds, onStop }: Props
   // Most readings take 2-4 s, so the sheet starts at 4 s and widens if needed.
   const span = Math.min(maxSeconds, Math.max(4, elapsed * 1.05));
   const strokes = useMemo(() => [{ points: liveContour(liveVoice, span) }], [liveVoice, span]);
-  const remaining = Math.max(0, maxSeconds - elapsed);
 
   return (
     <div className="container py-6 sm:py-10 grid place-items-center grid-cols-[minmax(0,1fr)]">
@@ -33,8 +32,6 @@ export function RecordingStage({ liveVoice, elapsed, maxSeconds, onStop }: Props
           <div className="font-data text-xs text-fg/60 uppercase tracking-[0.2em]">
             <span className="text-signal">{formatSeconds(elapsed)}</span>
             <span className="text-fg/60"> / {formatSeconds(maxSeconds)}</span>
-            <span className="text-fg/60 mx-2">·</span>
-            <span>−{formatSeconds(remaining)}</span>
           </div>
         </div>
 
@@ -69,7 +66,7 @@ export function RecordingStage({ liveVoice, elapsed, maxSeconds, onStop }: Props
           <Button variant="outline" size="lg" onClick={onStop}>
             <Square className="h-4 w-4" fill="currentColor" /> {t.recording.stop}
           </Button>
-          <div className="font-data text-[11px] uppercase tracking-[0.22em] text-fg/60">
+          <div className="hidden md:block font-data text-[11px] uppercase tracking-[0.22em] text-fg/60">
             {t.recording.release} <kbd className="px-1.5 py-0.5 border border-line text-fg/60 font-data">SPACE</kbd> {t.recording.toStop}
           </div>
         </div>

@@ -33,17 +33,8 @@ export function AITutorPanel() {
     setTutorLanguage(code);
   };
 
-  // Header label tracks the actual provider that produced the
-  // current explanation. Defaults to OpenAI — the primary path
-  // in /api/explain.py — so the header doesn't lie during loading or
-  // before the first response. Switches to Gemini's label only when
-  // the OpenAI primary failed and the silent backup took over.
-  const providerLabel =
-    tutor?.source === "gemini"
-      ? "Gemini Flash"
-      : tutor?.source === "fallback"
-        ? t.tutor.library
-        : "OpenAI";
+  const title =
+    tutor?.source === "guide" ? t.tutor.guide : tutor?.source === "fallback" ? t.tutor.library : t.tutor.ai;
 
   return (
     <div className="w-full max-w-2xl mx-auto mt-10">
@@ -59,7 +50,7 @@ export function AITutorPanel() {
           <div className="flex items-center gap-2">
             <Sparkles className="h-3.5 w-3.5 text-fg/60 shrink-0" strokeWidth={1.5} />
             <span className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-              {tutor?.source === "guide" ? t.tutor.guide : `${t.tutor.ai} · ${providerLabel}`}
+              {title}
             </span>
           </div>
 
@@ -110,18 +101,6 @@ export function AITutorPanel() {
               <p className="font-sans text-sm text-fg/70 leading-relaxed">{tutor.tip}</p>
             </div>
 
-            <div className="mt-5 flex items-center justify-between font-data text-micro uppercase tracking-[0.2em] text-fg/60">
-              <span>
-                {tutor.source === "openai"
-                  ? `OpenAI · ${t.tutor.live}`
-                  : tutor.source === "gemini"
-                    ? `Gemini · ${t.tutor.live}`
-                    : tutor.source === "guide"
-                      ? t.tutor.written
-                    : t.tutor.offline}
-              </span>
-              <span>{t.tutor.lang} · {tutor.language.toUpperCase()}</span>
-            </div>
           </>
         ) : (
           <div className="font-data text-sm text-fg/60 py-2">
