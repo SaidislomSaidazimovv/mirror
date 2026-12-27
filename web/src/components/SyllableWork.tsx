@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Loader2, Mic, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MicError } from "@/components/MicError";
+import { KeepVoice } from "@/components/KeepVoice";
 import { VoiceInk, useContour } from "@/components/VoiceInk";
 import { useRecorder } from "@/hooks/useRecorder";
 import { useT } from "@/i18n";
 import { useActiveSentence } from "@/lib/activeSentence";
+import { keepClips } from "@/lib/clips";
 import { correctAttempt, measureTake } from "@/lib/ear";
 import { GOLD } from "@/lib/ink";
 import type { Outcome } from "@/lib/outcome";
@@ -66,6 +68,7 @@ export function SyllableWork({ outcome, report, attemptUrl }: { outcome: Outcome
         onRight={() => setDone((d) => [...d.filter((i) => i !== at), at])}
         next={done.includes(at) && next !== undefined ? { char: report.results[next].syllable.char, go: () => setAt(next) } : null}
       />
+      <KeepVoice className="mt-6 pt-5 border-t border-line" onKeep={() => keepClips(report.results, attemptUrl)} />
     </section>
   );
 }

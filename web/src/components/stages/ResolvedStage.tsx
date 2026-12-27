@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { useSession } from "@/store/session";
 import { DEMO_SENTENCES } from "@/lib/demoData";
 import { useT } from "@/i18n";
-import { nextSentence, useProgress } from "@/lib/progress";
+import { dueSentence, nextSentence, useProgress } from "@/lib/progress";
 import { onClip, tally, warpToModel } from "@/lib/toneScore";
 import { outcomeOf } from "@/lib/outcome";
 import { useActiveSentence } from "@/lib/activeSentence";
@@ -99,7 +99,8 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
   }, []);
 
   const handleNext = () => {
-    setSentenceId(nextSentence(DEMO_SENTENCES, useProgress.getState(), sentenceId).id);
+    const progress = useProgress.getState();
+    setSentenceId((dueSentence(DEMO_SENTENCES, progress.syllables) ?? nextSentence(DEMO_SENTENCES, progress, sentenceId)).id);
     onNext();
   };
 

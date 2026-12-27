@@ -44,7 +44,8 @@ function isTextInputFocused(): boolean {
   const el = document.activeElement;
   if (!el) return false;
   const tag = el.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (tag === "INPUT") return (el as HTMLInputElement).type !== "checkbox";
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
   return (el as HTMLElement).isContentEditable;
 }
 

@@ -237,6 +237,17 @@ export const uz: Dictionary = {
       "ɨz": "Til uchini tishlar oldida qoldiring va ovoz qo'shing.",
     },
   },
+  nav: { label: "Asosiy menyu", practice: "Mashq", mirror: "Ko'zgu", change: "O'zgarish" },
+  change: {
+    title: "O'zgarishingiz", today: "Bugun", start: "Boshlash",
+    waiting: (n) => `${n} ta bo'g'inni qayta aytish vaqti keldi`,
+    restToday: "Bugungi mashq tugadi.", back: (days) => (days <= 0 ? "bugun" : days === 1 ? "ertaga" : `${days} kundan keyin`),
+    empty: "Bitta gap o'qing. Sizga qiyin bo'g'inlar shu yerda yig'iladi va to'g'ri chiqadigan bo'lguncha qaytib turadi.", emptyGo: "Gap o'qish",
+    syllables: "Sizga qiyin bo'g'inlar", before: "Avval", now: "Hozir", right: "to'g'ri", wrong: "to'g'ri emas", dueToday: "Qaytadi",
+    keep: "Qiyin bo'g'inlarim yozuvi shu qurilmada saqlansin",
+    keepNote: "Shunda avvalgi va hozirgi talaffuzingizni eshitib solishtirasiz. Yozuvlar hech qayerga yuborilmaydi.",
+    forget: "Natija va yozuvlarni o'chirish", forgetSure: "Hammasini o'chirish", cancel: "Bekor qilish",
+  },
   resolved: {
     loop: (n) => `${n}-urinish · natija`,
     rows: { speak: ["Aniqlik", "tanish ishonchi"], diagnose: ["Bo'g'inlar", "mos keldi"], tones: ["Tonlar", "to'g'ri chiqdi"], golden: ["Namuna ovoz", "tinglandi"], mirror: ["Ko'zgu", "eng yaxshisi"] },

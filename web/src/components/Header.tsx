@@ -2,8 +2,14 @@ import { Badge } from "@/components/ui/badge";
 import { StepIndicator } from "@/components/StepIndicator";
 import { useSession, type TutorLanguage } from "@/store/session";
 import { useT } from "@/i18n";
+import { cn } from "@/lib/utils";
 
-export function Header() {
+export type Place = "practice" | "mirror" | "change";
+const PLACES: Place[] = ["practice", "mirror", "change"];
+
+/** `at`: which part of the app is open; null inside an exercise, where the
+ *  header shows its steps instead of the menu. */
+export function Header({ at, onGo }: { at: Place | null; onGo: (to: Place) => void }) {
   const t = useT();
   const uiLanguage = useSession((s) => s.uiLanguage);
   const setUiLanguage = useSession((s) => s.setUiLanguage);
@@ -18,13 +24,33 @@ export function Header() {
         {/* v02 §6.2 step indicator — persists across stages so the
             viewer always knows where they are in the 4-step loop.
             It needs ~990px beside the badge, hence lg and not md. */}
-        <div className="hidden lg:flex">
-          <StepIndicator />
-        </div>
+        {at ? (
+          <nav className="flex self-stretch max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-40 max-sm:bg-bg max-sm:border-t max-sm:border-line max-sm:pb-[env(safe-area-inset-bottom)]" aria-label={t.nav.label}>
+            {PLACES.map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-current={p === at ? "page" : undefined}
+                onClick={() => p !== at && onGo(p)}
+                className={cn(
+                  "relative px-4 text-sm transition-colors max-sm:flex-1 max-sm:h-14",
+                  p === at ? "text-fg font-semibold" : "text-fg/60 hover:text-fg"
+                )}
+              >
+                {t.nav[p]}
+                {p === at && <span className="absolute inset-x-4 bottom-0 max-sm:bottom-auto max-sm:top-0 h-0.5 bg-fg" aria-hidden />}
+              </button>
+            ))}
+          </nav>
+        ) : (
+          <div className="hidden lg:flex">
+            <StepIndicator />
+          </div>
+        )}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* The steps beside it say the same on a wide screen. */}
           <Badge
-            className="lg:hidden"
+            className={at ? "hidden" : "lg:hidden"}
             variant={
               stage === "recording"
                 ? "live"

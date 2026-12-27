@@ -7,6 +7,7 @@ import { AnalyzingStage } from "@/components/stages/AnalyzingStage";
 import { DiagnosisStage } from "@/components/stages/DiagnosisStage";
 import { NoSpeechStage } from "@/components/stages/NoSpeechStage";
 import { GoldenStage } from "@/components/stages/GoldenStage";
+import { ChangeStage } from "@/components/stages/ChangeStage";
 import { MirrorStage } from "@/components/stages/MirrorStage";
 import { ResolvedStage } from "@/components/stages/ResolvedStage";
 import { ReferenceStage } from "@/components/stages/ReferenceStage";
@@ -18,10 +19,11 @@ import { outcomeOf } from "@/lib/outcome";
 import { comparePronunciation, mismatchPhoneme, toneName } from "@/lib/pronunciation";
 import { activeSentence } from "@/lib/activeSentence";
 import { measureTones, warmEar } from "@/lib/ear";
+import { keepClips } from "@/lib/clips";
 import { useProgress } from "@/lib/progress";
 import { useT } from "@/i18n";
 import { DEMO_USER } from "@/data/demoUser";
-import { sleep } from "@/lib/utils";
+import { cn, sleep } from "@/lib/utils";
 import { getInstantTutor, isTone } from "@/lib/tutorFallback";
 import {
   isSpeechRecognitionSupported,
@@ -42,7 +44,7 @@ import type { Recording } from "@/lib/audio";
 const MAIN_MAX_SECONDS = 8;
 const REF_MAX_SECONDS = 10;
 
-type Mode = "main" | "reference";
+type Mode = "main" | "reference" | "change";
 
 interface ModelClip {
   url: string;
@@ -404,8 +406,11 @@ export default function App() {
         report = matchPct < 50 ? "mismatch" : await measureTones(hanzi, attemptUrl, null, present).catch(() => "offline" as const);
         if (attemptRef.current !== attempt) return;
         session.setTones(report);
-        if (typeof report !== "string") useProgress.getState().record(hanzi, report.results);
         const { mismatch, tutorLanguage } = useSession.getState();
+        if (typeof report !== "string") {
+          useProgress.getState().record(hanzi, report.results, mismatch && mismatch.kind !== "tone" ? mismatch.index : undefined);
+          void keepClips(report.results, attemptUrl).catch(() => undefined);
+        }
         const outcome = outcomeOf(mismatch, report);
         // Advice on another sound is already on its way.
         if (outcome.kind === "off" && (!outcome.mismatch || outcome.mismatch.kind === "tone")) {
@@ -584,10 +589,29 @@ export default function App() {
   }, []);
 
   /* ----------- Render ----------- */
+  // The menu is there between exercises, not during one.
+  const place =
+    mode === "change"
+      ? "change"
+      : mode === "reference"
+        ? null
+        : session.stage === "idle"
+          ? "practice"
+          : session.stage === "mirror" && !session.targetRecording
+            ? "mirror"
+            : null;
   return (
     <div className="min-h-screen flex flex-col bg-bg text-fg">
-      <Header />
-      <main className="flex-1 relative">
+      <Header
+        at={place}
+        onGo={(to) => {
+          resetAttempt();
+          setMode(to === "change" ? "change" : "main");
+          if (to === "mirror") session.goto("mirror");
+          window.scrollTo(0, 0);
+        }}
+      />
+      <main className={cn("flex-1 relative", place && "max-sm:pb-14")}>
         {mode === "reference" ? (
           <StageView stageKey="reference" variant="slide">
             <ReferenceStage
@@ -602,6 +626,10 @@ export default function App() {
               onSkipWithDemoVoice={onSkipWithDemoVoice}
               hasExistingClone={!!session.clone}
             />
+          </StageView>
+        ) : mode === "change" ? (
+          <StageView stageKey="change" variant="fade">
+            <ChangeStage onPractise={() => setMode("main")} />
           </StageView>
         ) : session.stage === "idle" ? (
           <StageView stageKey="idle" variant="slide">

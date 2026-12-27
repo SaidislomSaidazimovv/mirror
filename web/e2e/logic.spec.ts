@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { DEMO_SENTENCES } from "../src/lib/demoData";
-import { nextSentence, weakestTone } from "../src/lib/progress";
+import { daysLeft, dueKeys, dueSentence, keyOf, nextSentence, useProgress, weakestTone } from "../src/lib/progress";
 import { hear } from "../src/lib/hearing";
 import { readNets } from "../src/lib/nets";
 import { outcomeOf } from "../src/lib/outcome";
@@ -307,4 +307,33 @@ test("every syllable of pinyin can be shown from the side and from the front", (
     expect(track[track.length - 1]).toEqual({ t: 2, viseme: "sil" });
   }
   expect(UNITS.slice(1).filter((_, i) => !covered.has(i + 1))).toEqual([]);
+});
+
+test("a hard syllable comes back the next day, then later and later", () => {
+  const { record, clear } = useProgress.getState();
+  const day = (n: number) => new Date(2026, 0, 1 + n, 12).getTime();
+  const read = (n: number, verdict: Verdict, misheard?: number) =>
+    record("学", toSyllables("学").map((syllable) => ({ syllable, verdict, heard: 2, you: [0, 1], model: null })), misheard, day(n));
+  const saved = () => useProgress.getState().syllables;
+  const key = keyOf(toSyllables("学")[0]);
+  clear();
+  read(0, "good"); // never wrong: nothing to work on
+  read(0, "unsure");
+  expect(saved()).toEqual({});
+  read(0, "good", 0); // right tone, but the sound was taken for another
+  expect(dueKeys(saved(), day(0))).toEqual([]);
+  expect(dueKeys(saved(), day(1))).toEqual([key]);
+  for (const [at, pause] of [[1, 1], [2, 3], [5, 7], [12, 21], [33, 21]]) {
+    read(at, "good");
+    expect(daysLeft(saved()[key], day(at))).toBe(pause);
+  }
+  read(54, "good");
+  read(54, "off"); // the last word of a day counts
+  expect(daysLeft(saved()[key], day(54))).toBe(1);
+  for (let n = 60; n < 90; n++) read(n, "good");
+  expect(saved()[key].list).toHaveLength(12);
+  expect(saved()[key].list[0]).toEqual({ at: day(0), ok: false });
+  expect(dueSentence(DEMO_SENTENCES, saved(), day(200))!.hanzi).toContain("学");
+  expect(dueSentence(DEMO_SENTENCES, saved(), day(89))).toBeNull();
+  clear();
 });

@@ -84,6 +84,12 @@ export interface Dictionary {
     string
   >;
   mouth: Record<"title" | "palate" | "tongue" | "play" | "stop" | "whole" | "listen", string> & { cues: Record<string, string> };
+  nav: Record<"label" | "practice" | "mirror" | "change", string>;
+  change: Record<
+    | "title" | "today" | "start" | "restToday" | "empty" | "emptyGo" | "syllables" | "before" | "now" | "right" | "wrong"
+    | "dueToday" | "keep" | "keepNote" | "forget" | "forgetSure" | "cancel",
+    string
+  > & { waiting: (n: number) => string; back: (days: number) => string };
   resolved: Record<"over" | "seal" | "note" | "next" | "again" | "save", string> & {
     loop: (n: string) => string;
     rows: Record<"speak" | "diagnose" | "tones" | "golden" | "mirror", Pair>;

@@ -594,3 +594,44 @@ test("a wrong tone is heard set right, and only that syllable is said again", as
   await expect(work).toBeVisible();
   expect(await liveMics(page)).toBe(0);
 });
+
+test("a hard syllable is due the next day and can be heard before and now", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 4, 10, 12));
+  await open(page, { heard: MEANT, spoken: voice("learner"), synth: modelVoice });
+  await choose(page, MEANT);
+  await recordFor(page, 3000);
+  const consent = page.getByRole("checkbox", { name: /Keep my hard syllables on this device/ });
+  await expect(consent).not.toBeChecked(); // nothing is kept unasked
+  await consent.check();
+  await page.keyboard.press("Escape");
+
+  const menu = page.getByRole("navigation", { name: "Main menu" });
+  await menu.getByRole("button", { name: "Change" }).click();
+  await expect(page.getByText("Done for today.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Now, / })).toHaveCount(1);
+
+  await page.clock.setFixedTime(new Date(2026, 4, 11, 12));
+  await menu.getByRole("button", { name: "Practice" }).click();
+  await menu.getByRole("button", { name: "Change" }).click();
+  await expect(page.getByText("1 syllable is due")).toBeVisible();
+  await page.getByRole("button", { name: "Start" }).click();
+  await recordFor(page, 3000); // the sentence with that syllable is already chosen
+  await expect(page.getByRole("region", { name: "Work on 达" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await menu.getByRole("button", { name: "Change" }).click();
+  await expect(page.getByRole("button", { name: /^Before, May 10/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Now, May 11/ })).toBeVisible();
+
+  // Taking consent back deletes the recordings, not the results.
+  await consent.uncheck();
+  await expect(page.getByRole("button", { name: /^Before, / })).toHaveCount(0);
+  await consent.check();
+  await page.reload();
+  await menu.getByRole("button", { name: "Change" }).click();
+  await expect(page.getByText("Before, May 10")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Before, / })).toHaveCount(0);
+  await page.getByRole("button", { name: "Delete results and recordings" }).click();
+  await page.getByRole("button", { name: "Delete everything" }).click();
+  await expect(page.getByRole("button", { name: "Read a sentence" })).toBeVisible();
+  await expect(consent).not.toBeChecked();
+});

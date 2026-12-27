@@ -237,6 +237,17 @@ export const en: Dictionary = {
       "ɨz": "Keep the tongue tip at the teeth and add the voice.",
     },
   },
+  nav: { label: "Main menu", practice: "Practice", mirror: "Mirror", change: "Change" },
+  change: {
+    title: "Your change", today: "Today", start: "Start",
+    waiting: (n) => (n === 1 ? "1 syllable is due" : `${n} syllables are due`),
+    restToday: "Done for today.", back: (days) => (days <= 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`),
+    empty: "Read a sentence. The syllables you find hard will gather here and come back until they stay right.", emptyGo: "Read a sentence",
+    syllables: "Your hard syllables", before: "Before", now: "Now", right: "right", wrong: "not right", dueToday: "Again",
+    keep: "Keep my hard syllables on this device",
+    keepNote: "So that you can hear yourself before and now. The recordings are never sent anywhere.",
+    forget: "Delete results and recordings", forgetSure: "Delete everything", cancel: "Cancel",
+  },
   resolved: {
     loop: (n) => `Loop ${n} · resolved`,
     rows: { speak: ["Clarity", "engine confidence"], diagnose: ["Syllables", "matched"], tones: ["Tones", "came out right"], golden: ["Model voice", "listened"], mirror: ["Mirror", "best match"] },

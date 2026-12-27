@@ -100,6 +100,21 @@ python judge.py $W $W/s1.pkl $W/t3.pkl $W/t4.pkl
 python swap.py $W $W/s1.pkl $W/t3.pkl $W/t4.pkl
 ```
 
+## Setting a tone right, and one syllable said again
+
+`web/src/lib/voice.ts` on recordings of the 12 held-out learners, where most
+teachers called the syllable wrong. The networks judge both, so this shows that
+the tone changed as meant, not how natural it sounds; that needs listeners.
+
+| | share |
+|---|---|
+| wrong syllables that could be changed (165 of 191) | 86% |
+| accepted as right before / after | 16% / 96% |
+
+`scoreTake` in `web/src/lib/toneScore.ts`, with the same syllable cut out and
+judged as a take of its own: 82% of 176 right ones are accepted and 3% called
+wrong; of only 15 wrong ones 13% are accepted and 47% called wrong.
+
 `make.py`, `line_up.py` and `resing.py` take a part number, so several can run
 at once. Training takes a few hours on four processor cores.
 
