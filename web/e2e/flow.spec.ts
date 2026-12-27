@@ -16,6 +16,8 @@ interface Options {
   /** The same for later recordings, in order. */
   takes?: string[];
   synth?: Record<string, unknown>;
+  /** Whether the server copies voices; on unless a test says otherwise. */
+  cloning?: boolean;
 }
 
 type Call = { path: string; body: Record<string, unknown> };
@@ -73,6 +75,7 @@ async function open(page: Page, o: Options): Promise<Call[]> {
     }
     calls.push({ path, body });
     const reply: Record<string, unknown> = {
+      health: { ok: true, cloning: o.cloning ?? true },
       asr: { transcript: o.whisper ?? "", source: "huggingface" },
       clone: { voiceId: "LiveVoice0000000", voiceToken: "TOKEN", source: "elevenlabs" },
       synth: o.synth ?? { audioBase64: "", source: "prerendered" },
@@ -219,7 +222,7 @@ test("Escape while recording releases the mic for good", async ({ page }) => {
   expect(await liveMics(page)).toBe(0);
   await page.waitForTimeout(9000); // past the 8 s auto-stop
   await expect(mic(page)).toBeVisible();
-  expect(calls).toEqual([]);
+  expect(calls.filter((c) => c.path !== "health")).toEqual([]);
 });
 
 test("Escape while analyzing does not jump to a diagnosis later", async ({ page }) => {
@@ -651,4 +654,45 @@ test("a hard syllable is due the next day and can be heard before and now", asyn
   await page.getByRole("button", { name: "Delete everything" }).click();
   await expect(page.getByRole("button", { name: "Read a sentence" })).toBeVisible();
   await expect(consent).not.toBeChecked();
+});
+
+test("while voices cannot be copied the site says so and asks for none", async ({ page }) => {
+  const calls = await open(page, { heard: HERO, synth: modelVoice, cloning: false });
+  await expect.poll(() => calls.some((c) => c.path === "health")).toBe(true);
+  await expect(page.getByText("Not available yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record my voice" })).toHaveCount(0);
+  await record(page);
+  await page.getByRole("button", { name: "Hear the model voice" }).click();
+  await expect(page.getByText("MODEL VOICE · STOCK SPEAKER")).toBeVisible();
+  await expect(page.getByText("Hear this in your own voice?")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Record my voice" })).toHaveCount(0);
+});
+
+test("the profile shows measured results, and its settings are kept", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addInitScript(() => {
+    if (localStorage.getItem("mirror-progress")) return;
+    const syllables = { "学 xué 2": { char: "学", pinyin: "xué", tone: 2, list: [{ at: 1, ok: false }] } };
+    const state = { tones: { 1: [1, 1], 2: [0, 1], 3: [], 4: [] }, sentences: { 我喜欢学中文: { ok: 3, of: 4, at: 1 } }, syllables, keepVoice: false };
+    localStorage.setItem("mirror-progress", JSON.stringify({ state, version: 1 }));
+  });
+  await open(page, { heard: HERO });
+  await page.getByRole("button", { name: "Profile" }).click();
+  const results = page.getByRole("region", { name: "Your results" });
+  await expect(results).toContainText("75%");
+  await expect(results).toContainText("of the last 4 measured");
+  await expect(results).toContainText("1 due today");
+  await expect(page.getByRole("region", { name: "Account" })).toContainText("Not available yet.");
+
+  await page.getByRole("group", { name: "Tutor's language" }).getByRole("button", { name: "Русский" }).click();
+  await page.getByRole("group", { name: "Interface language" }).getByRole("button", { name: "O'zbek" }).click();
+  await expect(page.getByRole("heading", { name: "Sozlamalar" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Profil" }).click();
+  await expect(page.getByRole("group", { name: "Sayt tili" }).getByRole("button", { name: "O'zbek" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Natija va yozuvlarni o'chirish" }).click();
+  await page.getByRole("button", { name: "Hammasini o'chirish" }).click();
+  await expect(page.getByText("Hali o'lchov yo'q.")).toBeVisible();
 });

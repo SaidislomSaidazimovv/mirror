@@ -249,6 +249,15 @@ export const en: Dictionary = {
     keepNote: "So that you can hear yourself before and now. The recordings are never sent anywhere.",
     forget: "Delete results and recordings", forgetSure: "Delete everything", cancel: "Cancel",
   },
+  profile: {
+    title: "Profile", account: "Account", notYet: "Not available yet.",
+    accountBody: "Your results are kept on this device only.",
+    results: "Your results", sentences: "sentences practised", tones: "tones right", tonesOf: (n) => `of the last ${n} measured`,
+    hard: "hard syllables", due: (n) => `${n} due today`, none: "Nothing measured yet. Read a sentence and the numbers will appear here.",
+    settings: "Settings", interface: "Interface language", tutor: "Tutor's language",
+    voice: "The model in your voice", voiceReady: "Ready to use. Record your voice on the practice page.",
+    voiceNow: "A tone set right can already be heard in your own recording, right after your result.",
+  },
   resolved: {
     loop: (n) => `Loop ${n} · resolved`,
     rows: { speak: ["Clarity", "engine confidence"], diagnose: ["Syllables", "matched"], tones: ["Tones", "came out right"], golden: ["Model voice", "listened"], mirror: ["Mirror", "best match"] },

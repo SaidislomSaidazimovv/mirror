@@ -8,6 +8,7 @@ import { DiagnosisStage } from "@/components/stages/DiagnosisStage";
 import { NoSpeechStage } from "@/components/stages/NoSpeechStage";
 import { GoldenStage } from "@/components/stages/GoldenStage";
 import { ChangeStage } from "@/components/stages/ChangeStage";
+import { ProfileStage } from "@/components/stages/ProfileStage";
 import { MirrorStage } from "@/components/stages/MirrorStage";
 import { ResolvedStage } from "@/components/stages/ResolvedStage";
 import { ReferenceStage } from "@/components/stages/ReferenceStage";
@@ -44,7 +45,7 @@ import type { Recording } from "@/lib/audio";
 const MAIN_MAX_SECONDS = 8;
 const REF_MAX_SECONDS = 10;
 
-type Mode = "main" | "reference" | "change";
+type Mode = "main" | "reference" | "change" | "profile";
 
 interface ModelClip {
   url: string;
@@ -75,6 +76,10 @@ export default function App() {
     document.documentElement.lang = session.uiLanguage;
   }, [session.uiLanguage]);
   const [mode, setMode] = useState<Mode>("main");
+  const { setCanClone } = session;
+  useEffect(() => {
+    api.canClone().then(setCanClone, () => undefined);
+  }, [setCanClone]);
 
   /* ----------- Main loop transitions ----------- */
 
@@ -591,8 +596,8 @@ export default function App() {
   /* ----------- Render ----------- */
   // The menu is there between exercises, not during one.
   const place =
-    mode === "change"
-      ? "change"
+    mode === "change" || mode === "profile"
+      ? mode
       : mode === "reference"
         ? null
         : session.stage === "idle"
@@ -606,7 +611,7 @@ export default function App() {
         at={place}
         onGo={(to) => {
           resetAttempt();
-          setMode(to === "change" ? "change" : "main");
+          setMode(to === "change" || to === "profile" ? to : "main");
           if (to === "mirror") session.goto("mirror");
           window.scrollTo(0, 0);
         }}
@@ -630,6 +635,10 @@ export default function App() {
         ) : mode === "change" ? (
           <StageView stageKey="change" variant="fade">
             <ChangeStage onPractise={() => setMode("main")} />
+          </StageView>
+        ) : mode === "profile" ? (
+          <StageView stageKey="profile" variant="fade">
+            <ProfileStage />
           </StageView>
         ) : session.stage === "idle" ? (
           <StageView stageKey="idle" variant="slide">

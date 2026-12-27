@@ -249,6 +249,15 @@ export const uz: Dictionary = {
     keepNote: "Shunda avvalgi va hozirgi talaffuzingizni eshitib solishtirasiz. Yozuvlar hech qayerga yuborilmaydi.",
     forget: "Natija va yozuvlarni o'chirish", forgetSure: "Hammasini o'chirish", cancel: "Bekor qilish",
   },
+  profile: {
+    title: "Profil", account: "Hisob", notYet: "Hali mavjud emas.",
+    accountBody: "Natijalaringiz faqat shu qurilmada saqlanadi.",
+    results: "Natijalaringiz", sentences: "mashq qilingan gap", tones: "to'g'ri ton", tonesOf: (n) => `oxirgi ${n} ta o'lchovdan`,
+    hard: "qiyin bo'g'in", due: (n) => `bugun ${n} tasi qaytadi`, none: "Hali o'lchov yo'q. Bitta gap o'qing, raqamlar shu yerda chiqadi.",
+    settings: "Sozlamalar", interface: "Sayt tili", tutor: "Ustoz tili",
+    voice: "Namuna o'z ovozingizda", voiceReady: "Ishlatishga tayyor. Ovozingizni «Mashq» sahifasida yozing.",
+    voiceNow: "Tuzatilgan tonni o'z yozuvingizda hozir ham eshitasiz: u natijadan keyin chiqadi.",
+  },
   resolved: {
     loop: (n) => `${n}-urinish · natija`,
     rows: { speak: ["Aniqlik", "tanish ishonchi"], diagnose: ["Bo'g'inlar", "mos keldi"], tones: ["Tonlar", "to'g'ri chiqdi"], golden: ["Namuna ovoz", "tinglandi"], mirror: ["Ko'zgu", "eng yaxshisi"] },

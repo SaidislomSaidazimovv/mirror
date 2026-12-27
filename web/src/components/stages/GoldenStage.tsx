@@ -41,6 +41,7 @@ export function GoldenStage({ onContinue, onRetry, onOwnVoice }: Props) {
   const clone = useSession((s) => s.clone);
   const attempt = useSession((s) => s.targetRecording);
   const ownVoice = clone?.source === "live";
+  const canClone = useSession((s) => s.canClone);
   const sentence = useActiveSentence();
   const setGoldenListenedPct = useSession((s) => s.setGoldenListenedPct);
 
@@ -524,7 +525,7 @@ export function GoldenStage({ onContinue, onRetry, onOwnVoice }: Props) {
           </div>
         )}
 
-        {!ownVoice && (
+        {!ownVoice && canClone && (
           <div className="mt-5 clinical-card p-5 flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="flex-1">
               <div className="font-stamp text-lg leading-snug">{t.golden.offer}</div>

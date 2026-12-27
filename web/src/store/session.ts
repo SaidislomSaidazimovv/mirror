@@ -98,6 +98,10 @@ interface SessionState {
   reference: ReferenceClip | null;
   setReference: (r: ReferenceClip | null) => void;
 
+  /** Whether voices can be copied at present; false until the server says so. */
+  canClone: boolean;
+  setCanClone: (v: boolean) => void;
+
   clone: VoiceClone | null;
   setClone: (c: VoiceClone | null) => void;
 
@@ -222,6 +226,9 @@ export const useSession = create<SessionState>()(
 
   reference: null,
   setReference: (reference) => set({ reference }),
+
+  canClone: false,
+  setCanClone: (canClone) => set({ canClone }),
 
   clone: null,
   setClone: (clone) => set({ clone }),

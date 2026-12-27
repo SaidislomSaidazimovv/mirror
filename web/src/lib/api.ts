@@ -97,6 +97,12 @@ async function postWithTimeout<T>(path: string, body: FormData | object, timeout
 }
 
 export const api = {
+  /** Whether the server copies voices at present. */
+  async canClone(): Promise<boolean> {
+    const res = await fetch(`${BASE}/api/health`);
+    return res.ok && ((await res.json()) as { cloning?: boolean }).cloning === true;
+  },
+
   /**
    * Server-side speech recognition (OpenAI, then HuggingFace Whisper).
    * Used as a fallback when the browser's Web Speech API is unavailable

@@ -1,11 +1,13 @@
+import { UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { StepIndicator } from "@/components/StepIndicator";
 import { useSession, type TutorLanguage } from "@/store/session";
 import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 
-export type Place = "practice" | "mirror" | "change";
-const PLACES: Place[] = ["practice", "mirror", "change"];
+export type Place = "practice" | "mirror" | "change" | "profile";
+/** The profile has its own button beside the language. */
+const PLACES: Exclude<Place, "profile">[] = ["practice", "mirror", "change"];
 
 /** `at`: which part of the app is open; null inside an exercise, where the
  *  header shows its steps instead of the menu. */
@@ -74,6 +76,20 @@ export function Header({ at, onGo }: { at: Place | null; onGo: (to: Place) => vo
             <option value="ru" title="Русский">RU</option>
             <option value="en" title="English">EN</option>
           </select>
+          {at && (
+            <button
+              type="button"
+              aria-label={t.profile.title}
+              aria-current={at === "profile" ? "page" : undefined}
+              onClick={() => at !== "profile" && onGo("profile")}
+              className={cn(
+                "grid place-items-center h-9 w-9 border transition-colors",
+                at === "profile" ? "bg-fg text-bg border-fg" : "border-line text-fg/70 hover:text-fg hover:border-fg/30"
+              )}
+            >
+              <UserRound className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
     </header>

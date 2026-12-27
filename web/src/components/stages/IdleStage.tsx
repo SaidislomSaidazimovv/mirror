@@ -33,6 +33,7 @@ export function IdleStage({ onStartRecording, onStartReference, onOpenCamera, mi
   const t = useT();
   const practised = useProgress((s) => Object.values(s.tones).some((l) => l.length > 0));
   const clone = useSession((s) => s.clone);
+  const canClone = useSession((s) => s.canClone);
   const setCustomSentence = useSession((s) => s.setCustomSentence);
   // Own clone, a clone that failed, a stock voice the learner chose, or
   // nothing yet: each is named for what it is.
@@ -116,7 +117,7 @@ export function IdleStage({ onStartRecording, onStartReference, onOpenCamera, mi
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             {/* The steps are for the first visit; later their place is taken by results. */}
             {practised ? <PracticeCard /> : <BeliefCard />}
-            <ReferenceCard state={voice} onStart={onStartReference} />
+            {canClone ? <ReferenceCard state={voice} onStart={onStartReference} /> : <OwnVoiceLater />}
           </div>
         </div>
       </div>
@@ -147,6 +148,18 @@ function ReferenceCard({ state, onStart }: ReferenceCardProps) {
       <Button variant={state === "failed" ? "signal" : "outline"} size="sm" onClick={onStart}>
         {state === "own" ? t.recapture : t.capture}
       </Button>
+    </div>
+  );
+}
+
+/** While voices cannot be copied: said plainly, with what works instead. */
+function OwnVoiceLater() {
+  const t = useT();
+  return (
+    <div className="clinical-card p-5">
+      <div className="font-stamp text-2xl leading-tight mb-2">{t.idle.voice.none}</div>
+      <p className="text-sm font-semibold mb-2">{t.profile.notYet}</p>
+      <p className="text-fg/60 text-sm font-data leading-relaxed">{t.profile.voiceNow}</p>
     </div>
   );
 }
