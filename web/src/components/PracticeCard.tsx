@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToneLine } from "@/components/ToneStaff";
 import { useT } from "@/i18n";
+import { clearClips } from "@/lib/clips";
 import { DEMO_SENTENCES } from "@/lib/demoData";
 import { nextSentence, useProgress, weakestTone } from "@/lib/progress";
 import { toneShape } from "@/lib/tones";
@@ -61,7 +62,10 @@ export function PracticeCard() {
         </Button>
         <button
           type="button"
-          onClick={progress.clear}
+          onClick={() => {
+            progress.clear();
+            void clearClips().catch(() => undefined);
+          }}
           title={t.practice.private}
           className="text-sm text-fg/60 hover:text-fg underline underline-offset-4 decoration-line"
         >

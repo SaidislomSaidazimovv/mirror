@@ -68,3 +68,46 @@ export function lineUp(heard: Float32Array[], units: number[][]): Span[] | null 
   }
   return spans.map(([a, b]): Span => [a / 100, b / 100]);
 }
+
+/** Decibels under the loudest moment of a syllable at which it is over. */
+const FADED = 26;
+/** Decibels a sound has to stand above the noise of the room. */
+const ABOVE_NOISE = 8;
+
+/** Loudness in decibels, every 10 ms, evened out over 30 ms. */
+export function loudness(sound: Float32Array, rate = 16_000): number[] {
+  const hop = rate / 100;
+  const power = Array.from({ length: Math.floor(sound.length / hop) }, (_, t) => {
+    let sum = 0;
+    for (let i = t * hop; i < (t + 1) * hop; i++) sum += sound[i] * sound[i];
+    return sum / hop;
+  });
+  return power.map((p, t) => 10 * Math.log10((p + (power[t - 1] ?? p) + (power[t + 1] ?? p)) / 3 + 1e-9));
+}
+
+/**
+ * Syllables to their full length. In slow and careful speech the aligner takes
+ * the end of a long vowel, or a soft beginning, for a pause; to see, hear and
+ * correct a syllable all of it is needed. Each end moves outwards while there
+ * is still sound, and two neighbours meet at the quietest moment between them.
+ */
+export function widen(spans: Span[], level: number[]): Span[] {
+  const noise = [...level].sort((a, b) => a - b)[Math.floor(level.length * 0.05)] ?? 0;
+  const at = spans.map(([a, b]): [number, number] => [Math.round(a * 100), Math.round(b * 100)]);
+  const floor = at.map(([a, b]) => {
+    const top = level.slice(a, b).reduce((m, v) => Math.max(m, v), -90);
+    // Someone who starts at once leaves no silence to measure the room by.
+    return Math.max(top - FADED, Math.min(noise + ABOVE_NOISE, top - 10));
+  });
+  const meet = at.slice(1).map(([next], i) => {
+    let low = at[i][1];
+    for (let t = low; t < next; t++) if (level[t] < level[low]) low = t;
+    return low;
+  });
+  return at.map(([a, b], i): Span => {
+    const [least, most] = [meet[i - 1] ?? 0, meet[i] ?? level.length];
+    while (a > least && level[a - 1] > floor[i]) a--;
+    while (b < most && level[b] > floor[i]) b++;
+    return [a / 100, b / 100];
+  });
+}

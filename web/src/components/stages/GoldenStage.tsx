@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Play, ArrowRight, RotateCcw, AlertTriangle, Pause, Gauge, Loader2 } from "lucide-react";
+import { Play, ArrowRight, RotateCcw, AlertTriangle, Pause, Gauge, Loader2, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useSession } from "@/store/session";
@@ -19,6 +19,7 @@ type PlaybackRate = (typeof PLAYBACK_RATES)[number];
 interface Props {
   onContinue: () => void;
   onRetry: () => void;
+  onOwnVoice: () => void;
 }
 
 /**
@@ -33,7 +34,7 @@ interface Props {
  *     gold waveform so the UI doesn't look frozen. We do NOT pretend
  *     the audio is playing.
  */
-export function GoldenStage({ onContinue, onRetry }: Props) {
+export function GoldenStage({ onContinue, onRetry, onOwnVoice }: Props) {
   const t = useT();
   const golden = useSession((s) => s.golden);
   const goldenError = useSession((s) => s.goldenError);
@@ -520,6 +521,18 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
                 <strong className="text-fg">{t.golden.unavailable}</strong> {t.golden.unavailableBody}
               </div>
             </div>
+          </div>
+        )}
+
+        {!ownVoice && (
+          <div className="mt-5 clinical-card p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+            <div className="flex-1">
+              <div className="font-stamp text-lg leading-snug">{t.golden.offer}</div>
+              <p className="mt-1 text-sm text-fg/60">{clone?.voiceId === "demo-fallback" ? t.idle.voice.failed : t.idle.bodyNeeded}</p>
+            </div>
+            <Button variant="outline" onClick={onOwnVoice} className="shrink-0">
+              <Mic className="h-4 w-4" /> {t.idle.capture}
+            </Button>
           </div>
         )}
 

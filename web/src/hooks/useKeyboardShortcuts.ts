@@ -44,7 +44,8 @@ function isTextInputFocused(): boolean {
   const el = document.activeElement;
   if (!el) return false;
   const tag = el.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (tag === "INPUT") return (el as HTMLInputElement).type !== "checkbox";
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
   return (el as HTMLElement).isContentEditable;
 }
 
@@ -94,6 +95,9 @@ export function useKeyboardShortcuts({
         }
         return;
       }
+
+      // Buttons that belong to an exercise keep their own Enter.
+      if (e.code === "Enter" && document.activeElement?.closest("[data-own-keys]")) return;
 
       if (e.code === "Enter" && onAdvance) {
         e.preventDefault();

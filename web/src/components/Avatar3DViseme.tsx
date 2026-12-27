@@ -1,11 +1,12 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Bounds, Center } from "@react-three/drei";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { Group, Mesh, Object3D } from "three";
-import { buildVisemeTrack, sampleVisemeTrack, trackDuration as loopDuration, type VisemeFrame } from "@/lib/pinyinToVisemes";
+import { useT } from "@/i18n";
+import { sampleVisemeTrack, trackDuration as loopDuration, type VisemeFrame } from "@/lib/pinyinToVisemes";
 import { ARKIT_VISEME_WEIGHTS, applyMixedWeights } from "@/lib/arkitVisemeMap";
 
 /**
@@ -23,7 +24,9 @@ import { ARKIT_VISEME_WEIGHTS, applyMixedWeights } from "@/lib/arkitVisemeMap";
  */
 
 interface Props {
-  hanzi?: string;
+  track: VisemeFrame[];
+  /** Shown until the head itself is loaded. */
+  loading?: ReactNode;
   /** When false, the mouth holds the neutral "sil" shape. */
   speaking?: boolean;
   className?: string;
@@ -32,27 +35,22 @@ interface Props {
 const GLB_URL = "/avatars/facecap.glb";
 const BASIS_PATH = "/basis/";
 
-export default function Avatar3DViseme({ hanzi, speaking = true, className }: Props) {
+export default function Avatar3DViseme({ track, loading, speaking = true, className }: Props) {
+  const t = useT();
   const [webglFailed, setWebglFailed] = useState(false);
-
-  const track = useMemo<VisemeFrame[]>(() => {
-    if (!hanzi) return [{ t: 0, viseme: "sil" }];
-    return buildVisemeTrack(hanzi);
-  }, [hanzi]);
+  const [ready, setReady] = useState(false);
 
   const trackDuration = loopDuration(track);
 
   if (webglFailed) {
     return (
-      <div className={className ?? "w-full h-full grid place-items-center"}>
-        <div className="text-center font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-          3D avatar unavailable
-        </div>
-      </div>
+      <div className="w-full h-full grid place-items-center p-4 text-center text-sm text-fg/60">{t.mirror.no3d}</div>
     );
   }
 
   return (
+    <>
+    {!ready && loading}
     <Canvas
       className={className}
       camera={{ position: [0, 0, 3], fov: 35, near: 0.01, far: 100 }}
@@ -76,21 +74,24 @@ export default function Avatar3DViseme({ hanzi, speaking = true, className }: Pr
             at world origin, which is what Bounds expects. */}
         <Bounds fit clip margin={1.15}>
           <Center>
-            <FacecapRig track={track} duration={trackDuration} speaking={speaking} />
+            <FacecapRig onReady={() => setReady(true)} onFail={() => setWebglFailed(true)} track={track} duration={trackDuration} speaking={speaking} />
           </Center>
         </Bounds>
       </Suspense>
     </Canvas>
+    </>
   );
 }
 
 interface RigProps {
+  onReady: () => void;
+  onFail: () => void;
   track: VisemeFrame[];
   duration: number;
   speaking: boolean;
 }
 
-function FacecapRig({ track, duration, speaking }: RigProps) {
+function FacecapRig({ onReady, onFail, track, duration, speaking }: RigProps) {
   const { gl } = useThree();
   const [root, setRoot] = useState<Group | null>(null);
   // The mesh whose morph targets drive the visemes — facecap.glb's
@@ -136,18 +137,20 @@ function FacecapRig({ track, duration, speaking }: RigProps) {
           targetWeightsRef.current = new Float32Array(count);
         }
         setRoot(scene as Group);
+        onReady();
       },
       undefined,
       (err) => {
-        // Loader errors bubble up to onError on the Canvas via
-        // exception — but we also log here for visibility.
         console.error("[Avatar3DViseme] GLB load failed:", err);
+        if (!cancelled) onFail();
       },
     );
     return () => {
       cancelled = true;
       ktx2.dispose();
     };
+    // The callbacks only set state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl]);
 
   useFrame((_, delta) => {

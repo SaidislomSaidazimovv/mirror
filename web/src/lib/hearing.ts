@@ -178,14 +178,15 @@ export function hear(sound: Float32Array): { mel: Grid; melody: Grid } {
 /** Below this clarity nobody is speaking. */
 export const VOICE = 0.09;
 
-/** How well the clearest tenth of a recording fits some pitch. */
-export function clarity({ rows, cols, v }: Grid): number {
+/** How well the clearest tenth of a recording, or that many frames of it, fits
+ *  some pitch. */
+export function clarity({ rows, cols, v }: Grid, frames = Math.ceil(rows * 0.1)): number {
   const tops = Array.from({ length: rows }, (_, t) => {
     let top = 0;
     for (let i = t * cols + 1; i < (t + 1) * cols; i++) top = Math.max(top, v[i]);
     return top;
   }).sort((a, b) => a - b);
-  return tops[Math.floor(rows * 0.9)] ?? 0;
+  return tops[rows - frames] ?? 0;
 }
 
 /** Takes the average of the recording out of the first columns. */

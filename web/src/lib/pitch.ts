@@ -82,6 +82,8 @@ const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length
 export interface PitchTrack {
   /** Semitones from the speaker's median; null while no voice is heard. */
   st: (number | null)[];
+  /** That median, in Hz. */
+  middle: number;
   /** 0..1 against the loudest frame. */
   amp: number[];
 }
@@ -90,7 +92,7 @@ export interface PitchTrack {
  *  at the whole recording at once finds a voice in noise where frame by frame
  *  there is too little of it. */
 export function pitchTrack(samples: Float32Array): PitchTrack {
-  const none: PitchTrack = { st: [], amp: [] };
+  const none: PitchTrack = { st: [], middle: 0, amp: [] };
   const { melody } = hear(samples);
   const n = melody.rows;
   const rows = Array.from({ length: n }, (_, t) => melody.v.subarray(t * MELODY + 1, (t + 1) * MELODY));
@@ -142,7 +144,7 @@ export function pitchTrack(samples: Float32Array): PitchTrack {
     return Math.sqrt(part.reduce((e, v) => e + v * v, 0) / WINDOW);
   });
   const peak = rms.reduce((a, b) => Math.max(a, b), 1e-9);
-  return { st: step.map((v) => (v === null ? null : (v - mid) / 2)), amp: rms.map((v) => v / peak) };
+  return { st: step.map((v) => (v === null ? null : (v - mid) / 2)), middle: 65 * 2 ** (mid / 24), amp: rms.map((v) => v / peak) };
 }
 
 export function pitchContour(samples: Float32Array): PitchPoint[] {
@@ -206,11 +208,11 @@ export function contourFromUrl(url: string): Promise<PitchPoint[]> {
   return result;
 }
 
-/** The recording as 16 kHz mono samples. */
-export async function decodeMono(url: string): Promise<Float32Array> {
+/** The recording as mono samples, 16 kHz unless asked otherwise. */
+export async function decodeMono(url: string, rate = RATE): Promise<Float32Array> {
   const bytes = await (await fetch(url)).arrayBuffer();
   // An offline context decodes and resamples to its own rate in one step.
-  const ctx = new OfflineAudioContext(1, 1, RATE);
+  const ctx = new OfflineAudioContext(1, 1, rate);
   const audio = await ctx.decodeAudioData(bytes);
   const mono = new Float32Array(audio.length);
   for (let c = 0; c < audio.numberOfChannels; c++) {

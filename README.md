@@ -8,18 +8,19 @@ Mandarin pronunciation practice for Russian and Uzbek speakers. Say a sentence, 
 
 1. **Speak.** Read a sentence into the mic. Your pitch is drawn as ink while you talk.
 2. **Diagnose.** Get one answer: which syllable to work on, or that no mistakes were found. Below it, each tone: good, off or unclear.
+   **Fix.** Hear your own recording with the wrong tone set right, then say only that syllable again.
 3. **Golden voice.** Hear the sentence in your cloned voice, with your pitch drawn over the model's.
-4. **Mirror.** Follow a 3D mouth on camera and get a movement score.
+4. **Mirror.** One syllable at a time, slowly: a 3D mouth beside your camera, and the tongue drawn from the side. You get a movement score. The drawing follows textbook phonetics; it does not measure your tongue.
 
-Cloning needs your consent and can be skipped for a stock voice. There are 48 sentences by topic and level, and you can add your own. Mirror remembers which tones give you trouble and picks sentences that practise them. The interface is in Uzbek, Russian and English.
+You can speak at once; cloning is optional, needs your consent, and until then the model is a stock voice. Setting a tone right needs no clone and happens in your browser. There are 48 sentences by topic and level, and you can add your own. Mirror remembers which tones give you trouble and picks sentences that practise them. Under **Change**, syllables that went wrong come back the next day and then after longer pauses, and you can hear yourself before and now. The interface is in Uzbek, Russian and English.
 
 ## What it can and cannot tell you
 
-Every number on screen is measured, and anything unmeasured shows a dash. Speech recognition guesses the likeliest sentence, so it can miss a weak tone; tones are therefore also measured from pitch, by small neural networks that run in your browser, also in noise, and say "unclear" when they cannot tell. Compared with teachers on 12 French learners, they find as many wrong tones as one teacher does, with somewhat more false alarms ([numbers](tools/train-tones/README.md)). This is practice, not an assessment.
+Every number on screen is measured, and anything unmeasured shows a dash. Speech recognition guesses the likeliest sentence, so it can miss a weak tone; tones are therefore also measured from pitch, by small neural networks that run in your browser, also in noise, and say "unclear" when they cannot tell. Compared with teachers on 12 French learners, they find as many wrong tones as one teacher does, with somewhat more false alarms ([numbers](tools/train-tones/README.md)). A tone set right in your own recording is accepted by the same networks in 90% of cases, against 14% before; no listeners have judged yet how natural it sounds. This is practice, not an assessment.
 
 ## Privacy
 
-Mirror stores no audio itself. Recordings go to the speech services it uses: the browser's own recognition, OpenAI or Hugging Face, and ElevenLabs for cloning. The clone is deleted when you close the page, on a best-effort basis. Camera video and your practice results never leave your device.
+Mirror keeps no audio on a server. If you allow it, the syllables you find hard are kept on your own device, and you can delete them there. Recordings go to the speech services it uses: the browser's own recognition, OpenAI or Hugging Face, and ElevenLabs for cloning. The clone is deleted when you close the page, on a best-effort basis. Camera video and your practice results never leave your device.
 
 ## Run it locally
 

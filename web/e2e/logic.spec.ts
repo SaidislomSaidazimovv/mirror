@@ -1,19 +1,22 @@
 import { readFileSync } from "node:fs";
 import { DEMO_SENTENCES } from "../src/lib/demoData";
-import { nextSentence, weakestTone } from "../src/lib/progress";
+import { daysLeft, dueKeys, dueSentence, keyOf, nextSentence, useProgress, weakestTone } from "../src/lib/progress";
 import { hear } from "../src/lib/hearing";
 import { readNets } from "../src/lib/nets";
 import { outcomeOf } from "../src/lib/outcome";
-import { cutSyllable, onClip, scoreTones, warpToModel, type ToneReport, type Verdict } from "../src/lib/toneScore";
-import { unitsOf } from "../src/lib/units";
+import { cutSyllable, onClip, scoreTake, scoreTones, warpToModel, type ToneReport, type Verdict } from "../src/lib/toneScore";
+import { correctTone } from "../src/lib/voice";
+import { UNITS, unitsOf } from "../src/lib/units";
 import { SENTENCES } from "../src/data/sentences";
 import { DICTIONARIES } from "../src/i18n";
 import { getInstantTutor } from "../src/lib/tutorFallback";
 import { sentenceCells } from "../src/lib/tones";
 import { expect, test } from "@playwright/test";
 import { movementMatch } from "../src/lib/movementMatch";
-import { buildVisemeTrack, jawOpenAt } from "../src/lib/pinyinToVisemes";
-import { pitchContour } from "../src/lib/pitch";
+import { mouthSteps, stepStarts } from "../src/lib/mouth";
+import { buildVisemeTrack, jawOpenAt, syllableTrack } from "../src/lib/pinyinToVisemes";
+import { pitchContour, pitchTrack } from "../src/lib/pitch";
+import { loudness, widen, type Span } from "../src/lib/lineUp";
 import { comparePronunciation, mismatchPhoneme, toSyllables } from "../src/lib/pronunciation";
 
 const HERO = "我喜欢学中文";
@@ -149,6 +152,72 @@ test("a wrong tone is found in a real voice, right ones are left alone", () => {
   expect(judge(SAID, learner.slice(0, 3000))).toBe("quiet");
 });
 
+test("one tone is set right in the learner's own recording", () => {
+  const judge = (text: string, sound: Float32Array) => {
+    const r = scoreTones(nets, text, sound, null);
+    if (typeof r === "string") throw new Error(r);
+    return r.results;
+  };
+  // Meant 达 dá, said dà; meant 假 jiǎ, said jiā.
+  for (const [text, i] of [["下雨时节达家", 4], ["下雨时节大假", 5]] as const) {
+    const before = judge(text, learner);
+    expect(before[i].verdict).toBe("off");
+    const right = correctTone(learner, learner, 16_000, before[i].you, before[i].syllable.spoken)!;
+    const { sound: fixed, line, span } = right;
+    expect(judge(text, fixed).map((r) => r.verdict)).toEqual(Array(6).fill("good"));
+    // The neighbour's last 60 ms and a period slide into it; everything before
+    // that is untouched, and nothing gets louder.
+    const start = Math.floor((before[i].you[0] - 0.08) * 16_000);
+    expect(fixed.slice(0, start)).toEqual(learner.slice(0, start));
+    const loud = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    expect(loud(fixed)).toBeLessThan(loud(learner) * 1.35);
+
+    // Too short for its tone, it is drawn out; what follows is the same, later.
+    const longer = fixed.length - learner.length;
+    expect(longer).toBeGreaterThanOrEqual(0);
+    expect(longer).toBeLessThan(0.15 * 16_000);
+    expect(fixed.slice(-1600)).toEqual(learner.slice(-1600));
+    // The melody that is heard is the one that is drawn, to its very end.
+    const { st, middle } = pitchTrack(fixed);
+    const was = pitchTrack(learner).middle;
+    const off = line.slice(2, -2).flatMap((p) => {
+      const v = st[Math.round(p.t * 100)];
+      return v == null ? [] : [Math.abs(v + 12 * Math.log2(middle / was) - p.st!)];
+    });
+    expect(off.length).toBeGreaterThan(line.length / 2);
+    expect(off.sort((x, y) => x - y)[Math.floor(off.length * 0.8)]).toBeLessThan(1.5);
+
+    // Said again on its own, the syllable is judged against that voice.
+    const again = (x: Float32Array, at: Span) => {
+      const [a, b] = at.map((s) => Math.round(s * 16_000));
+      const take = new Float32Array(48_000); // three seconds with one syllable in them
+      take.set(x.slice(a, b), 20_000);
+      return scoreTake(nets, text, i, before.map((r) => r.you), learner, take);
+    };
+    expect(again(fixed, span)).toMatchObject({ verdict: "good" });
+    expect(again(learner, before[i].you)).toMatchObject({ verdict: "off" });
+  }
+  expect(correctTone(learner, learner, 16_000, [0.5, 0.53], 1)).toBeNull();
+  expect(correctTone(new Float32Array(16_000), new Float32Array(16_000), 16_000, [0.2, 0.6], 1)).toBeNull();
+  expect(scoreTake(nets, SAID, 0, [[0.2, 0.5]], learner, new Float32Array(16_000))).toBe("quiet");
+  expect(scoreTake(nets, SAID, 0, [[0.2, 0.5]], learner, hiss(new Float32Array(48_000), 0.2))).toBe("quiet");
+});
+
+test("a slow syllable is shown and played to its end", () => {
+  // Three tones of 0.8 s with pauses; the aligner found only their middles.
+  const level = loudness(
+    hiss(Float32Array.from({ length: 48_000 }, (_, i) => (i % 16_000 < 12_800 && i > 800 ? 0.3 * Math.sin(i / 12) : 0)), 0.001)
+  );
+  const full = widen([[0.3, 0.5], [1.2, 1.5], [2.3, 2.6]], level);
+  [[0.05, 0.8], [1, 1.8], [2, 2.8]].forEach(([a, b], i) => {
+    expect(Math.abs(full[i][0] - a)).toBeLessThan(0.03);
+    expect(Math.abs(full[i][1] - b)).toBeLessThan(0.03);
+  });
+  // Without a pause neighbours meet, and never overlap.
+  const joined = widen([[0.2, 0.4], [0.5, 0.7]], Array(100).fill(-20));
+  expect(joined[0][1]).toBeLessThanOrEqual(joined[1][0]);
+});
+
 test("the lines are drawn from the sound that was judged", () => {
   const report = scoreTones(nets, SAID, learner, model);
   if (typeof report === "string") throw new Error(report);
@@ -248,4 +317,56 @@ test("the recogniser and the measured tones give one answer", () => {
   expect(outcomeOf(sound, good)).toMatchObject({ kind: "off", mismatch: sound });
   expect(heardAs("窝喜欢学中问")?.kind).toBe("tone");
   expect(heardAs("窝喜欢学东文")).toMatchObject({ kind: "initial", index: 4 });
+});
+
+test("every syllable of pinyin can be shown from the side and from the front", () => {
+  // One character for every vowel, and every consonant somewhere among them.
+  const said = toSyllables("爸坡的儿白飞高头半很忙冷中衣家写小秋天心强星熊五花国快水短春黄女学全军是字日人才四期吃");
+  const covered = new Set<number>();
+  for (const s of said) {
+    const steps = mouthSteps(s);
+    expect(steps.length, s.pinyin).toBeGreaterThan(0);
+    unitsOf(s)!.forEach((u) => covered.add(u));
+    // What is written under the drawing is the syllable itself, tone aside.
+    const spelled = steps.map((q) => q.letters).join("");
+    if (/^[^yw]/.test(s.initial) && !/ü|v/.test(s.final)) expect(spelled).toBe(s.initial + s.final.replace(/^v/, "ü"));
+    for (const words of Object.values(DICTIONARIES)) {
+      for (const q of steps) expect(words.mouth.cues[q.cue] ?? words.diagnosis.initials[q.cue], `${s.pinyin} ${q.cue}`).toBeTruthy();
+    }
+    const starts = stepStarts(steps, s);
+    expect(starts[0]).toBe(0);
+    expect([...starts].sort((a, b) => a - b)).toEqual(starts);
+    const track = syllableTrack(s, 2);
+    expect(track[track.length - 1]).toEqual({ t: 2, viseme: "sil" });
+  }
+  expect(UNITS.slice(1).filter((_, i) => !covered.has(i + 1))).toEqual([]);
+});
+
+test("a hard syllable comes back the next day, then later and later", () => {
+  const { record, clear } = useProgress.getState();
+  const day = (n: number) => new Date(2026, 0, 1 + n, 12).getTime();
+  const read = (n: number, verdict: Verdict, misheard?: number) =>
+    record("学", toSyllables("学").map((syllable) => ({ syllable, verdict, heard: 2, you: [0, 1], model: null })), misheard, day(n));
+  const saved = () => useProgress.getState().syllables;
+  const key = keyOf(toSyllables("学")[0]);
+  clear();
+  read(0, "good"); // never wrong: nothing to work on
+  read(0, "unsure");
+  expect(saved()).toEqual({});
+  read(0, "good", 0); // right tone, but the sound was taken for another
+  expect(dueKeys(saved(), day(0))).toEqual([]);
+  expect(dueKeys(saved(), day(1))).toEqual([key]);
+  for (const [at, pause] of [[1, 1], [2, 3], [5, 7], [12, 21], [33, 21]]) {
+    read(at, "good");
+    expect(daysLeft(saved()[key], day(at))).toBe(pause);
+  }
+  read(54, "good");
+  read(54, "off"); // the last word of a day counts
+  expect(daysLeft(saved()[key], day(54))).toBe(1);
+  for (let n = 60; n < 90; n++) read(n, "good");
+  expect(saved()[key].list).toHaveLength(12);
+  expect(saved()[key].list[0]).toEqual({ at: day(0), ok: false });
+  expect(dueSentence(DEMO_SENTENCES, saved(), day(200))!.hanzi).toContain("学");
+  expect(dueSentence(DEMO_SENTENCES, saved(), day(89))).toBeNull();
+  clear();
 });

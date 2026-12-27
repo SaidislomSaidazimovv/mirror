@@ -1,15 +1,20 @@
 import { readNets, type Nets } from "@/lib/nets";
-import { scoreTones, type NoTones, type ToneReport } from "@/lib/toneScore";
+import { scoreTake, scoreTones, type NoTones, type TakeResult, type ToneReport } from "@/lib/toneScore";
+import { correctTone, type Corrected } from "@/lib/voice";
 
-/** One attempt to score, and its answer, matched by id. */
-export interface EarJob {
-  id: number;
-  hanzi: string;
-  you: Float32Array;
-  model: Float32Array | null;
-  present: boolean[];
+/** What can be asked, and what comes back. */
+export interface EarTasks {
+  /** Every tone of an attempt. */
+  score: { ask: Parameters<typeof scoreTones> extends [unknown, ...infer A] ? A : never; answer: ToneReport | NoTones };
+  /** One syllable said again. */
+  take: { ask: Parameters<typeof scoreTake> extends [unknown, ...infer A] ? A : never; answer: TakeResult };
+  /** The attempt with one tone set right; null when it cannot be done. */
+  correct: { ask: Parameters<typeof correctTone>; answer: Corrected | null };
 }
-export type EarAnswer = { id: number; report?: ToneReport | NoTones; error?: string };
+export type EarTask = keyof EarTasks;
+/** Matched by id. */
+export type EarJob = { [K in EarTask]: { id: number; task: K; ask: EarTasks[K]["ask"] } }[EarTask];
+export type EarAnswer = { id: number; answer?: EarTasks[EarTask]["answer"]; error?: string };
 
 // Listening takes up to a second on a phone; here it does not freeze the page.
 let nets: Promise<Nets> | null = null;
@@ -20,14 +25,23 @@ const load = async () => {
 };
 
 self.onmessage = async ({ data }: MessageEvent<EarJob | "warm">) => {
+  if (data !== "warm" && data.task === "correct") {
+    // Needs no network, so it also works where they did not load.
+    return self.postMessage(await run(data.id, () => correctTone(...data.ask)));
+  }
   nets ??= load();
   nets.catch(() => (nets = null)); // a dropped connection is retried next time
   if (data === "warm") return;
-  let answer: EarAnswer;
-  try {
-    answer = { id: data.id, report: scoreTones(await nets, data.hanzi, data.you, data.model, data.present) };
-  } catch (err) {
-    answer = { id: data.id, error: String(err) };
-  }
-  self.postMessage(answer);
+  const ready = nets;
+  self.postMessage(
+    await run(data.id, async () => (data.task === "take" ? scoreTake(await ready, ...data.ask) : scoreTones(await ready, ...data.ask)))
+  );
 };
+
+async function run(id: number, work: () => EarAnswer["answer"] | Promise<EarAnswer["answer"]>): Promise<EarAnswer> {
+  try {
+    return { id, answer: await work() };
+  } catch (err) {
+    return { id, error: String(err) };
+  }
+}
