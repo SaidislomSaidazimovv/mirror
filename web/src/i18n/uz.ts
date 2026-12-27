@@ -106,6 +106,8 @@ export const uz: Dictionary = {
     unclear: (c) => `Noaniq: ${c}`,
     right: "Xato topilmadi",
     syllablesMatch: "Bo'g'inlar mos keldi",
+    whyUnclear: "Bu xato degani emas: ovozdan tonni ishonch bilan ajratib bo'lmadi. Shu bo'g'inni aniqroq aytib, yana urinib ko'ring.",
+    whyRight: "Hamma bo'g'in va ton to'g'ri eshitildi. Juda kichik xato sezilmay qolishi mumkin.",
     expected: (at, heard) => `Kerak edi: ${at}, eshitildi: ${heard}.`,
     notHeard: (at) => `${at} eshitilmadi.`,
     whole: "Gapni bir nafasda oxirigacha ayting va qayta urinib ko'ring.",

@@ -398,6 +398,7 @@ test("each tone is judged on its own, and practice follows from it", async ({ pa
   // One answer: the large card names the tone that the report below marks.
   await expect(page.getByRole("heading", { name: "Mismatch at 达" })).toBeVisible();
   await expect(page.getByText("达 (dá) sounded falling.")).toBeVisible();
+  await expect(page.getByText("Right sounds, wrong tone. Tone 2 rises; the one heard falls sharply.")).toBeVisible();
   const report = page.getByRole("region", { name: "Tone by tone" });
   await expect(report.getByText("5 of 6 tones came out right")).toBeVisible();
   await expect(report.getByRole("listitem").nth(4)).toContainText("sounded falling");
@@ -437,6 +438,7 @@ test("an unclear tone still says what it came closest to", async ({ page }) => {
   await expect(last).toContainText("Unclear");
   await expect(last).toContainText("closer to falling");
   await expect(page.getByRole("heading", { name: "Unclear: 家" })).toBeVisible();
+  await expect(page.getByText("This does not mean it was wrong")).toBeVisible();
 });
 
 test("the result does not wait for the model voice, and the sound overrules a misheard tone", async ({ page }) => {

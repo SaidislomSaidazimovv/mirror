@@ -106,9 +106,21 @@ export function DiagnosisCard({ outcome, noTones, attemptUrl, hero = true }: Pro
         .filter((r) => r.heard !== null && r.heard !== r.syllable.spoken)
         .map((r) => `${name(r.syllable)} ${heard[r.heard!]}.`);
 
-  // What to do about a tone is the tutor's part, right below.
-  const difference = mismatch && mismatch.kind !== "tone" ? describeMismatch(mismatch, t) : null;
-  const detail = mismatch && mismatch.kind !== "tone" ? (difference?.detail ?? t.whole) : null;
+  // Why it was wrong, or why it is not certain.
+  const difference = mismatch && describeMismatch(mismatch, t);
+  const toneDetail = ({ syllable, heard }: ToneResult) =>
+    heard === null
+      ? null
+      : describeMismatch({ index: 0, kind: "tone", expected: syllable, heard: { ...syllable, spoken: heard } }, t)?.detail;
+  const details = mismatch
+    ? [difference?.detail ?? t.whole]
+    : kind === "off"
+      ? tones.slice(0, SHOWN).map((r) => (tones.length > 1 ? `${r.syllable.char}: ${toneDetail(r)}` : toneDetail(r)))
+      : kind === "unclear"
+        ? [t.whyUnclear]
+        : kind === "right"
+          ? [t.whyRight]
+          : [];
   const note = kind === "measuring" ? all.tones.measuring : noTones && noTones !== "mismatch" ? all.tones.unavailable[noTones] : null;
 
   // The syllable to practise, with its tone against the one that was heard.
@@ -179,17 +191,19 @@ export function DiagnosisCard({ outcome, noTones, attemptUrl, hero = true }: Pro
         </motion.div>
       )}
 
-      {(detail || note) && (
+      {(details.length > 0 || note) && (
         <motion.div
           variants={itemVariantsAt(DELAYS.detail)}
           className={cn("text-fg/60 font-data mt-2", hero ? "text-body-lg" : "text-sm")}
         >
-          {detail && <p>{detail}</p>}
-          {note && <p className={cn(detail && "mt-3 text-base")}>{note}</p>}
+          {details.map((detail) => (
+            <p key={detail}>{detail}</p>
+          ))}
+          {note && <p className={cn(details.length > 0 && "mt-3 text-base")}>{note}</p>}
         </motion.div>
       )}
 
-      {difference && mismatch?.kind !== "syllable" && (
+      {difference && (mismatch?.kind === "initial" || mismatch?.kind === "final") && (
         <motion.div
           variants={itemVariantsAt(DELAYS.phoneme)}
           className="mt-8 bg-muted rounded-md p-6 flex flex-wrap items-center gap-4 text-2xl"

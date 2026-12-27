@@ -106,6 +106,8 @@ export const en: Dictionary = {
     unclear: (c) => `Unclear: ${c}`,
     right: "No mistakes found",
     syllablesMatch: "Syllables match",
+    whyUnclear: "This does not mean it was wrong: the sound did not settle which tone it was. Say that syllable more clearly and try again.",
+    whyRight: "Every syllable and tone sounded right. A very small mistake can still go unnoticed.",
     expected: (at, heard) => `Expected ${at}, heard ${heard}.`,
     notHeard: (at) => `${at} was not heard.`,
     whole: "Say the whole sentence in one go and try again.",

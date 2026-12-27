@@ -40,7 +40,7 @@ export interface Dictionary {
   analyzing: Record<"badge" | "working" | "done", string>;
   noSpeech: Record<"title" | "engine" | "retry", string> & { tips: Pair[] };
   diagnosis: Record<
-    | "right" | "syllablesMatch" | "whole" | "targetHeard" | "target" | "heard" | "recording"
+    | "right" | "syllablesMatch" | "whyUnclear" | "whyRight" | "whole" | "targetHeard" | "target" | "heard" | "recording"
     | "hear" | "press" | "toContinue" | "risesBeforeThird" | "syllableDetail" | "noConsonant"
     | "finalUmlaut" | "finalNg" | "finalN",
     string
