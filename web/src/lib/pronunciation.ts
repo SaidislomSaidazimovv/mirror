@@ -78,7 +78,8 @@ function kindOf(expected: Syllable, heard: Syllable): MismatchKind {
 }
 
 export interface Comparison {
-  /** First place the attempt left the target; null when every syllable matched. */
+  /** First syllable heard with a different sound, else the first with a
+   *  different tone; null when every syllable matched. */
   mismatch: Mismatch | null;
   /** Share of syllables that matched, 0-100. Extra syllables count against it. */
   matchPct: number;
@@ -120,7 +121,8 @@ export function comparePronunciation(target: string, transcript: string): Compar
   }
 
   const matched = e.filter((s, k) => paired[k] && same(s, paired[k]!)).length;
-  const index = e.findIndex((s, k) => !paired[k] || !same(s, paired[k]!));
+  const wrong = e.map((_, k) => k).filter((k) => !paired[k] || !same(e[k], paired[k]!));
+  const index = wrong.find((k) => !paired[k] || !sameSound(e[k], paired[k]!)) ?? wrong[0] ?? -1;
   const heard = index >= 0 ? paired[index] : null;
   return {
     mismatch:

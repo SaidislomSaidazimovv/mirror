@@ -14,6 +14,7 @@ import { useRecorder } from "@/hooks/useRecorder";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useSession, type AsrProvider, type TutorLanguage } from "@/store/session";
 import { api } from "@/lib/api";
+import { outcomeOf } from "@/lib/outcome";
 import { comparePronunciation, mismatchPhoneme, toneName } from "@/lib/pronunciation";
 import { activeSentence } from "@/lib/activeSentence";
 import { measureTones, warmEar } from "@/lib/ear";
@@ -362,7 +363,8 @@ export default function App() {
       session.setMismatch(noSpeech ? null : mismatch);
 
       // Starts before the pause below so the panel is often ready in time.
-      const phoneme = mismatch && !noSpeech ? mismatchPhoneme(mismatch) : null;
+      // A tone waits for the measurement.
+      const phoneme = mismatch && mismatch.kind !== "tone" && !noSpeech ? mismatchPhoneme(mismatch) : null;
       if (phoneme) void requestTutorExplanation(phoneme, transcript, session.tutorLanguage);
 
       // The model voice is needed on the next screen anyway; asking for it now
@@ -383,40 +385,47 @@ export default function App() {
     [requestTutorExplanation]
   );
 
-  /** Fetches the model voice, then measures the attempt, with or without it. */
+  /** Measures the attempt and fetches the model voice at the same time. */
   const prepareModel = useCallback(
     async (attemptUrl: string, matchPct: number, present: boolean[]) => {
       const session = useSession.getState();
       const attempt = attemptRef.current;
       const { hanzi } = activeSentence(session);
       const voiceId = session.clone?.voiceId ?? DEMO_USER.voiceId;
-      let clip: ModelClip | null = null;
       let error = "no_voice_id";
-      if (voiceId && voiceId !== "demo-fallback") {
-        try {
-          clip = await modelClip(voiceId, hanzi, session.clone?.voiceToken);
-        } catch (err) {
-          error = err instanceof Error ? err.message : "synth_failed";
+      const fetched =
+        voiceId && voiceId !== "demo-fallback"
+          ? modelClip(voiceId, hanzi, session.clone?.voiceToken).catch((err: unknown) => {
+              error = err instanceof Error ? err.message : "synth_failed";
+              return null;
+            })
+          : null;
+
+      // The tones need no model voice, so the result does not wait for one.
+      let report = session.tones;
+      if (!report || typeof report === "string") {
+        // Half a different sentence has no syllables to line up.
+        report = matchPct < 50 ? "mismatch" : await measureTones(hanzi, attemptUrl, null, present).catch(() => "offline" as const);
+        if (attemptRef.current !== attempt) return;
+        session.setTones(report);
+        if (typeof report !== "string") useProgress.getState().record(hanzi, report.results);
+        const { mismatch, tutorLanguage } = useSession.getState();
+        const outcome = outcomeOf(mismatch, report);
+        // Advice on another sound is already on its way.
+        if (outcome.kind === "off" && (!outcome.mismatch || outcome.mismatch.kind === "tone")) {
+          void requestTutorExplanation(tutorSubject()!, "", tutorLanguage);
         }
       }
+
+      const clip: ModelClip | null = await fetched;
       if (attemptRef.current !== attempt) return;
       session.setGolden(clip && { url: clip.url, source: clip.source });
       // GoldenStage says so; a different speaker's voice is never substituted.
       if (!clip) session.setGoldenError(error);
-      // Half a different sentence has no syllables to line up.
-      const report =
-        matchPct < 50 ? "mismatch" : await measureTones(hanzi, attemptUrl, clip?.url ?? null, present).catch(() => "offline" as const);
-      if (attemptRef.current !== attempt) return;
-      const before = useSession.getState().tones;
-      session.setTones(report);
-      // Asking again for a voice that failed does not make a second attempt.
-      if (typeof report === "string" || (before && typeof before !== "string")) return;
-      useProgress.getState().record(hanzi, report.results);
-      // Every syllable was recognised, but the melody of one was off.
-      const subject = tutorSubject();
-      if (subject && !useSession.getState().mismatch) {
-        void requestTutorExplanation(subject, "", useSession.getState().tutorLanguage);
-      }
+      if (!clip || typeof report === "string") return;
+      // Once more with the model voice, to lay one line over the other.
+      const both = await measureTones(hanzi, attemptUrl, clip.url, present).catch(() => null);
+      if (attemptRef.current === attempt && both && typeof both !== "string") session.setTones(both);
     },
     [requestTutorExplanation]
   );
@@ -640,7 +649,6 @@ export default function App() {
           </StageView>
         )}
       </main>
-      <Footer />
     </div>
   );
 }
@@ -649,9 +657,9 @@ export default function App() {
  *  the first tone that measured wrong. */
 function tutorSubject(): string | null {
   const { mismatch, tones } = useSession.getState();
-  if (mismatch) return mismatchPhoneme(mismatch);
-  const off = tones && typeof tones !== "string" && tones.results.find((r) => r.verdict === "off");
-  return off ? toneName(off.syllable) : null;
+  const outcome = outcomeOf(mismatch, tones);
+  if (outcome.mismatch) return mismatchPhoneme(outcome.mismatch);
+  return outcome.kind === "off" ? toneName(outcome.tones[0].syllable) : null;
 }
 
 function ErrorView({ message, onReset }: { message: string; onReset: () => void }) {
@@ -664,24 +672,6 @@ function ErrorView({ message, onReset }: { message: string; onReset: () => void 
         {t.common.reset}
       </button>
     </div>
-  );
-}
-
-function Footer() {
-  const t = useT();
-  return (
-    <footer className="border-t border-line/60">
-      <div className="container flex flex-col md:flex-row md:items-center md:justify-between gap-1 md:gap-6 py-3 font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-        <span>Mirror · v1</span>
-        {/* The product's whole identity is this line; we surface it in
-            the footer at micro size so it lives in the build without
-            crowding the hero stages. */}
-        <span className="md:text-center italic normal-case tracking-tight text-fg/60">
-          {t.common.tagline}
-        </span>
-        <span>{t.common.place}</span>
-      </div>
-    </footer>
   );
 }
 

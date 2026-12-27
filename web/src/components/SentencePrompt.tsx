@@ -60,7 +60,7 @@ export function SentencePrompt({ allowSwitch = true }: { allowSwitch?: boolean }
           </>
         ) : (
           <Badge variant="default">
-            {t.sentence.target} · {(idx + 1).toString().padStart(2, "0")} / {DEMO_SENTENCES.length}
+            {(idx + 1).toString().padStart(2, "0")} / {DEMO_SENTENCES.length}
           </Badge>
         )}
       </div>

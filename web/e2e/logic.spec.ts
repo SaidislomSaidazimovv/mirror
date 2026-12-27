@@ -3,7 +3,8 @@ import { DEMO_SENTENCES } from "../src/lib/demoData";
 import { nextSentence, weakestTone } from "../src/lib/progress";
 import { hear } from "../src/lib/hearing";
 import { readNets } from "../src/lib/nets";
-import { cutSyllable, onClip, scoreTones, warpToModel } from "../src/lib/toneScore";
+import { outcomeOf } from "../src/lib/outcome";
+import { cutSyllable, onClip, scoreTones, warpToModel, type ToneReport, type Verdict } from "../src/lib/toneScore";
 import { unitsOf } from "../src/lib/units";
 import { SENTENCES } from "../src/data/sentences";
 import { DICTIONARIES } from "../src/i18n";
@@ -219,4 +220,32 @@ test("no interface text is empty or left in English", () => {
       if (!shared.test(path)) expect(text, `${language}${path}`).not.toBe(en.get(path));
     }
   }
+});
+
+test("the recogniser and the measured tones give one answer", () => {
+  const heardAs = (transcript: string) => comparePronunciation("我喜欢学中文", transcript).mismatch;
+  const report = (verdicts: (Verdict | null)[]): ToneReport => ({
+    results: toSyllables("我喜欢学中文").map((syllable, i) => ({ syllable, verdict: verdicts[i], heard: 4, you: [0, 1], model: null })),
+    model: null,
+  });
+  const good = report(["good", "good", null, "good", "good", "good"]);
+  const off = report(["good", "good", null, "off", "unsure", "good"]);
+  const unclear = report(["good", "good", null, "unsure", "good", "good"]);
+  const tone = heardAs("我喜欢雪中文");
+  const sound = heardAs("我喜欢削中文");
+
+  expect(outcomeOf(null, null).kind).toBe("measuring");
+  expect(outcomeOf(null, good).kind).toBe("right");
+  expect(outcomeOf(null, off)).toMatchObject({ kind: "off", index: 3, mismatch: null });
+  expect(outcomeOf(null, unclear)).toMatchObject({ kind: "unclear", index: 3 });
+  expect(outcomeOf(null, "quiet").kind).toBe("unmeasured");
+  // A tone from the recogniser counts only where the sound settles nothing.
+  expect(outcomeOf(tone, null).kind).toBe("measuring");
+  expect(outcomeOf(tone, good).kind).toBe("right");
+  expect(outcomeOf(tone, unclear)).toMatchObject({ kind: "off", mismatch: tone });
+  expect(outcomeOf(tone, "quiet")).toMatchObject({ kind: "off", mismatch: tone });
+  // A wrong consonant or vowel always counts, and comes before a wrong tone.
+  expect(outcomeOf(sound, good)).toMatchObject({ kind: "off", mismatch: sound });
+  expect(heardAs("窝喜欢学中问")?.kind).toBe("tone");
+  expect(heardAs("窝喜欢学东文")).toMatchObject({ kind: "initial", index: 4 });
 });

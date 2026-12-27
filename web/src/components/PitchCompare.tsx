@@ -1,5 +1,6 @@
 import { useMemo, useState, type PointerEvent } from "react";
 import { VoiceInk, useContour } from "@/components/VoiceInk";
+import { Hint } from "@/components/Hint";
 import { useT } from "@/i18n";
 import { useSession } from "@/store/session";
 import { onClip, warpToModel } from "@/lib/toneScore";
@@ -54,8 +55,7 @@ export function PitchCompare({
 
   return (
     <section className="mt-5 clinical-card p-5" aria-label={t.compare.title}>
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h2 className="font-stamp text-lg">{t.compare.title}</h2>
+      <Hint title={<h2 className="font-stamp text-lg">{t.compare.title}</h2>} aside={
         <div className="flex gap-4 text-sm text-fg/70">
           {([[t.common.you, INK, you], [t.common.model, GOLD, model]] as const).map(([name, color, line]) => (
             <span key={name} className="flex items-center gap-2">
@@ -69,10 +69,11 @@ export function PitchCompare({
             </span>
           ))}
         </div>
-      </div>
+      }>
+        {report ? t.compare.aligned : t.compare.loose}
+      </Hint>
       {usable ? (
-        <>
-          <div className="relative touch-pan-y" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+          <div className={cn("relative mt-3 touch-pan-y", report && "mb-7")} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
             <VoiceInk strokes={strokes} label={t.compare.label} className="h-56" />
             {hover !== null && (
               <span className="absolute inset-y-0 w-px bg-fg/40" style={{ left: `${hover * 100}%` }} aria-hidden />
@@ -101,10 +102,8 @@ export function PitchCompare({
               );
             })}
           </div>
-          <p className={cn("text-sm text-fg/60", report ? "mt-10" : "mt-3")}>{report ? t.compare.aligned : t.compare.loose}</p>
-        </>
       ) : (
-        <p className="text-sm text-fg/60">
+        <p className="mt-3 text-sm text-fg/60">
           {t.compare.quiet}
         </p>
       )}

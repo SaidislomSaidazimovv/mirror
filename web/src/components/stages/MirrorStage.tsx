@@ -357,9 +357,6 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
                       <div className="font-stamp text-sm leading-tight">
                         {t.mirror.loading}
                       </div>
-                      <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/50 mt-0.5">
-                        {t.mirror.landmarks}
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -405,7 +402,7 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
               </div>
             </div>
             <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-              {t.mirror.you}
+              {tracker.ready && !tracker.frame ? t.mirror.notFound : t.mirror.you}
             </div>
           </div>
         </div>
@@ -431,27 +428,8 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
         <div className="grid md:grid-cols-[1fr_auto] gap-6 items-center">
           <div className="clinical-card p-4 flex items-center gap-6">
             <div className="flex-1">
-              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-                {t.mirror.sentence}
-              </div>
-              <div className="font-cjk text-xl mt-1">{sentence?.hanzi}</div>
+              <div className="font-cjk text-xl">{sentence?.hanzi}</div>
               <div className="font-data text-xs text-fg/50 mt-0.5">{sentence?.pinyin}</div>
-            </div>
-            <div className="hidden md:block">
-              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-                {t.mirror.camera}
-              </div>
-              <div className="font-stamp text-lg leading-tight mt-1">
-                {tracker.frame ? t.mirror.found : tracker.ready ? t.mirror.notFound : tracker.error ? t.mirror.offline : t.mirror.initializing}
-              </div>
-            </div>
-            <div className="hidden md:block">
-              <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-                {t.mirror.openness}
-              </div>
-              <div className="font-mono text-lg tabular-nums mt-1">
-                {tracker.frame ? tracker.frame.openness.toFixed(3) : "—"}
-              </div>
             </div>
           </div>
 

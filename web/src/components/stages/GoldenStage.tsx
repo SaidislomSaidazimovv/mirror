@@ -13,7 +13,7 @@ import { useT } from "@/i18n";
 // apart Mandarin consonant clusters at slow rates and quickly
 // confirming match at fast rates. Browsers clamp below ~0.0625;
 // all values here are well within range.
-const PLAYBACK_RATES = [0.1, 0.2, 0.3, 0.4, 0.5, 1, 1.5, 2] as const;
+const PLAYBACK_RATES = [0.3, 0.5, 0.75, 1] as const;
 type PlaybackRate = (typeof PLAYBACK_RATES)[number];
 
 interface Props {
@@ -265,12 +265,6 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
     setBars(new Array(64).fill(0.02));
   }, [playing]);
 
-  const providerLabel =
-    golden?.source === "elevenlabs"
-      ? "ElevenLabs"
-      : golden?.source === "prerendered"
-      ? t.golden.prerendered
-      : t.golden.awaiting;
 
   // Mirror the session's goldenError into the local audioMissing flag
   // — App.tsx flips goldenError when /api/synth fails or the clone
@@ -311,9 +305,6 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-gold animate-pulse" />
             {ownVoice ? t.golden.own : t.golden.stock}
           </Badge>
-          <span className="font-data text-[11px] uppercase tracking-[0.22em] text-fg/60">
-            {providerLabel}
-          </span>
         </div>
 
         {/* v02 §6.6 headline — text-display (80px) is the desktop wow
@@ -345,8 +336,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
               "0 0 0 1px rgba(200,147,46,0.18), 0 12px 32px rgba(200,147,46,0.18), 0 1px 2px rgba(10,10,10,0.04)",
           }}
         >
-          <div className="flex items-center justify-between mb-5 font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-            <span>{t.golden.voiceId} · {clone?.voiceId?.slice(0, 12) ?? "demo-fallback"}</span>
+          <div className="flex justify-end mb-5 font-data text-micro uppercase tracking-[0.22em] text-fg/60">
             <span
               className={
                 audioMissing
@@ -377,7 +367,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
                   {ownVoice ? t.golden.waitOwn : t.golden.waitStock}
                 </div>
                 <div className="font-data text-micro uppercase tracking-[0.22em] text-fg/50 mt-1.5 tabular-nums">
-                  ElevenLabs · {synthElapsed.toFixed(1)}s
+                  {synthElapsed.toFixed(1)}s
                 </div>
               </div>
             </div>
@@ -486,9 +476,8 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
           />
         )}
 
-        {/* Playback speed selector — 0.1× through 2×. Slow rates help
-            isolate Mandarin consonant clusters; fast rates let the user
-            confirm match quickly. Browser handles re-timing natively. */}
+        {/* Playback speed selector — 0.3× to 1×. Slow rates help
+            isolate one syllable. Browser handles re-timing natively. */}
         <div className="mt-5 clinical-card p-3">
           <div className="flex items-center gap-3">
             <Gauge className="h-3.5 w-3.5 text-fg/50 shrink-0 ml-1" strokeWidth={1.5} />
@@ -502,9 +491,7 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
                   type="button"
                   onClick={() => setPlaybackRate(rate)}
                   className={cn(
-                    // 8 rate pills on a narrow viewport — flex-wrap
-                    // handles overflow but each pill still needs to
-                    // be tappable. h-9 (36px) on mobile + h-7 on md
+                    // h-9 (36px) on mobile + h-7 on md
                     // keeps the desktop instrument density intact.
                     "font-data text-[11px] tabular-nums uppercase tracking-widest h-9 md:h-7 min-w-11 px-2.5 md:px-2 border transition-colors duration-150",
                     playbackRate === rate
@@ -519,23 +506,6 @@ export function GoldenStage({ onContinue, onRetry }: Props) {
             </div>
           </div>
         </div>
-
-        {/* "● Same person · 7.2s synthesized" label below the
-            waveform. The duration is real, sourced from the audio element. */}
-        <div className="mt-4 flex items-center justify-center gap-2 font-data text-micro uppercase tracking-[0.22em] text-fg/60">
-          <span
-            className="inline-block w-1.5 h-1.5 rounded-full bg-gold"
-            aria-hidden
-          />
-          <span>
-            {ownVoice ? t.golden.clone : t.golden.stockVoice} ·{" "}
-            {t.golden.seconds(durationSec !== null ? durationSec.toFixed(1) : "—")}
-            {playbackRate !== 1 && (
-              <span className="ml-2 text-gold">· {t.golden.atSpeed(playbackRate)}</span>
-            )}
-          </span>
-        </div>
-
 
         {/* The earlier "Using demo voice" transparent-fallback banner
             was removed — there is no longer a demo MP3 to silently

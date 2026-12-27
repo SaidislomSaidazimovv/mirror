@@ -1,9 +1,11 @@
-/** What the recogniser heard against the target, as one large card. */
-import { useMemo, useState } from "react";
+/** The one result of an attempt: what to work on first, or that nothing was found. */
+import { useMemo } from "react";
 import { motion, type Variants } from "motion/react";
-import { cn, timestamp } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useT } from "@/i18n";
-import { describeMismatch, type Mismatch } from "@/lib/pronunciation";
+import type { Outcome } from "@/lib/outcome";
+import { describeMismatch } from "@/lib/pronunciation";
+import type { NoTones, ToneResult } from "@/lib/toneScore";
 import { ease } from "@/motion/presets";
 import { PracticeSquare } from "@/components/Brush";
 import { ToneLine } from "@/components/ToneStaff";
@@ -11,8 +13,9 @@ import { VoiceInk, useContour } from "@/components/VoiceInk";
 import { toneShape } from "@/lib/tones";
 
 interface Props {
-  /** Where the transcript left the target; null = everything matched. */
-  mismatch: Mismatch | null;
+  outcome: Outcome;
+  /** Why there are no tones, when there are none. */
+  noTones: NoTones | null;
   /** The attempt itself, drawn under the verdict. */
   attemptUrl?: string;
   /** When true, the card is in screen-takeover hero mode. */
@@ -38,7 +41,7 @@ const cardVariants: Variants = {
 /**
  * v02 §6.5 internal stagger — each element gets the same fade+slide
  * variant, but the parent stamps an explicit delay (in seconds) so the
- * timing matches the spec exactly: dot+label 100ms, headline 250ms,
+ * timing matches the spec exactly: headline 250ms,
  * subhead 400ms, detail+phoneme box 500ms, pattern 550ms,
  * hairline+citation 600ms, footer 700ms. Each element itself fades in
  * over 500ms with --ease-out.
@@ -59,7 +62,6 @@ function itemVariantsAt(delaySec: number): Variants {
 // Frozen per-element delays (seconds), keyed by visual order.
 const DELAYS = {
   header: 0.0,
-  dot: 0.1,
   headline: 0.25,
   subhead: 0.4,
   detail: 0.5,
@@ -68,28 +70,62 @@ const DELAYS = {
   footer: 0.7,
 } as const;
 
-export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
-  const t = useT().diagnosis;
-  const [stampedAt] = useState<string>(() => timestamp());
+/** As many syllables as a headline holds. */
+const SHOWN = 3;
+
+const COLOR: Record<Outcome["kind"], [text: string, fill: string]> = {
+  off: ["text-signal-600", "bg-signal"],
+  right: ["text-success", "bg-success"],
+  unclear: ["text-fg", "bg-fg/40"],
+  measuring: ["text-fg", "bg-fg/40"],
+  unmeasured: ["text-fg", "bg-fg/40"],
+};
+
+export function DiagnosisCard({ outcome, noTones, attemptUrl, hero = true }: Props) {
+  const all = useT();
+  const t = all.diagnosis;
   const voice = useContour(attemptUrl);
   const strokes = useMemo(() => [{ points: voice ?? [] }], [voice]);
+  const { kind, mismatch, tones } = outcome;
+  const [text, fill] = COLOR[kind];
+  const name = (s: ToneResult["syllable"]) => `${s.char} (${s.pinyin})`;
+
+  const chars = tones.slice(0, SHOWN).map((r) => r.syllable.char).join(" ") + (tones.length > SHOWN ? " …" : "");
+  const headline = {
+    off: t.headline(mismatch?.expected.char ?? chars),
+    unclear: t.unclear(chars),
+    right: t.right,
+    measuring: t.syllablesMatch,
+    unmeasured: t.syllablesMatch,
+  }[kind];
+  const heard = kind === "off" ? all.tones.soundedLike : all.tones.closerTo;
+  const lines = mismatch
+    ? [mismatch.heard ? t.expected(name(mismatch.expected), name(mismatch.heard)) : t.notHeard(name(mismatch.expected))]
+    : tones
+        .slice(0, SHOWN)
+        .filter((r) => r.heard !== null && r.heard !== r.syllable.spoken)
+        .map((r) => `${name(r.syllable)} ${heard[r.heard!]}.`);
+
+  // Why it was wrong, or why it is not certain.
   const difference = mismatch && describeMismatch(mismatch, t);
-  const at = mismatch ? `${mismatch.expected.char} (${mismatch.expected.pinyin})` : "";
-  const copy = !mismatch
-    ? {
-        label: t.label.none,
-        headline: t.noMismatch,
-        subhead: t.everySyllable,
-        detail: t.caveat,
-      }
-    : {
-        label: t.label[mismatch.kind],
-        headline: t.headline(mismatch.expected.char),
-        subhead: mismatch.heard
-          ? t.expected(at, `${mismatch.heard.char} (${mismatch.heard.pinyin})`)
-          : t.notHeard(at),
-        detail: difference?.detail ?? t.whole,
-      };
+  const toneDetail = ({ syllable, heard }: ToneResult) =>
+    heard === null
+      ? null
+      : describeMismatch({ index: 0, kind: "tone", expected: syllable, heard: { ...syllable, spoken: heard } }, t)?.detail;
+  const details = mismatch
+    ? [difference?.detail ?? t.whole]
+    : kind === "off"
+      ? tones.slice(0, SHOWN).map((r) => (tones.length > 1 ? `${r.syllable.char}: ${toneDetail(r)}` : toneDetail(r)))
+      : kind === "unclear"
+        ? [t.whyUnclear]
+        : kind === "right"
+          ? [t.whyRight]
+          : [];
+  const note = kind === "measuring" ? all.tones.measuring : noTones && noTones !== "mismatch" ? all.tones.unavailable[noTones] : null;
+
+  // The syllable to practise, with its tone against the one that was heard.
+  const first = mismatch?.expected ?? (kind === "off" ? tones[0].syllable : null);
+  const sung = mismatch ? (mismatch.kind === "tone" ? mismatch.heard?.spoken : null) : tones[0]?.heard;
 
   return (
     <motion.div
@@ -112,38 +148,15 @@ export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
       >
         <div className="flex items-center gap-4">
           <CornerMark />
-          <span>{t.header}</span>
+          {kind === "off" && <span className="text-signal-600">{t.label[mismatch?.kind ?? "tone"]}</span>}
         </div>
         <div className="flex items-center gap-4">
           <CornerMark mirrored />
         </div>
       </motion.div>
 
-      <div className={cn(mismatch && "grid md:grid-cols-[minmax(0,1fr)_17rem] gap-8 lg:gap-14 items-start")}>
-      <div className="min-w-0">
-      {/* v02 §6.5 — pulsing red dot + L1 PATTERN DETECTED label. The
-          red dot pulse is the only thing moving once the card lands. */}
-      <motion.div
-        variants={itemVariantsAt(DELAYS.dot)}
-        className="flex items-center gap-3 mb-6"
-      >
-        <span
-          className={cn("inline-block w-2 h-2 rounded-full", mismatch ? "bg-signal" : "bg-success")}
-          style={{
-            animation: "diagnosisPulse 1200ms ease-in-out infinite",
-          }}
-          aria-hidden
-        />
-        <span
-          className={cn(
-            "font-mono text-micro uppercase tracking-[0.22em]",
-            mismatch ? "text-signal-600" : "text-success"
-          )}
-        >
-          {copy.label}
-        </span>
-      </motion.div>
-
+      <div className={cn(first && "grid md:grid-cols-[minmax(0,1fr)_17rem] gap-8 lg:gap-14 items-start")}>
+      <div className="min-w-0" role="status">
       {/* Headline — signal red, heavy condensed.
           v02 §5.3 text-display (80px / 0.95 line / weight 700) on
           desktop. Steps down to 36/48/60 below md so it never
@@ -155,41 +168,42 @@ export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
         variants={itemVariantsAt(DELAYS.headline)}
         className={cn(
           "font-stamp uppercase tracking-tightest wrap-break-word",
-          mismatch ? "text-signal-600" : "text-success",
+          text,
           hero
             ? "text-4xl sm:text-5xl md:text-6xl lg:text-[72px]"
             : "text-3xl md:text-4xl"
         )}
       >
-        {copy.headline}
+        {headline}
       </motion.h1>
 
-      {/* Subhead — clinical descriptor.
-          v02 §5.3 text-title (32px / 1.1 line / weight 500) on
-          desktop, smaller on mobile. */}
-      <motion.div
-        variants={itemVariantsAt(DELAYS.subhead)}
-        className={cn(
-          "font-stamp normal-case text-fg mt-4 wrap-break-word",
-          hero ? "text-xl sm:text-2xl md:text-title" : "text-lg md:text-xl"
-        )}
-      >
-        {copy.subhead}
-      </motion.div>
+      {lines.length > 0 && (
+        <motion.div
+          variants={itemVariantsAt(DELAYS.subhead)}
+          className={cn(
+            "font-stamp normal-case text-fg mt-4 wrap-break-word",
+            hero ? "text-xl sm:text-2xl md:text-title" : "text-lg md:text-xl"
+          )}
+        >
+          {lines.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </motion.div>
+      )}
 
-      {/* Detail — physician-note tone.
-          v02 §5.3 text-body-lg (20px / 1.4 line). */}
-      <motion.p
-        variants={itemVariantsAt(DELAYS.detail)}
-        className={cn(
-          "text-fg/60 font-data mt-2",
-          hero ? "text-body-lg" : "text-sm"
-        )}
-      >
-        {copy.detail}
-      </motion.p>
+      {(details.length > 0 || note) && (
+        <motion.div
+          variants={itemVariantsAt(DELAYS.detail)}
+          className={cn("text-fg/60 font-data mt-2", hero ? "text-body-lg" : "text-sm")}
+        >
+          {details.map((detail) => (
+            <p key={detail}>{detail}</p>
+          ))}
+          {note && <p className={cn(details.length > 0 && "mt-3 text-base")}>{note}</p>}
+        </motion.div>
+      )}
 
-      {difference && (
+      {difference && (mismatch?.kind === "initial" || mismatch?.kind === "final") && (
         <motion.div
           variants={itemVariantsAt(DELAYS.phoneme)}
           className="mt-8 bg-muted rounded-md p-6 flex flex-wrap items-center gap-4 text-2xl"
@@ -204,17 +218,17 @@ export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
       )}
 
       </div>
-      {mismatch && (
+      {first && (
         <motion.div variants={itemVariantsAt(DELAYS.detail)} className="w-full max-w-68 mx-auto">
-          <PracticeSquare char={mismatch.expected.char} />
-          {mismatch.kind === "tone" && mismatch.heard && (
+          <PracticeSquare key={first.char} char={first.char} />
+          {sung !== null && sung !== undefined && (
             <div className="mt-4 grid grid-cols-2 text-center">
               <div>
-                <ToneLine shape={toneShape(mismatch.expected.spoken)} width={6} delay={0.8} className="h-16" />
+                <ToneLine shape={toneShape(first.spoken)} width={6} delay={0.8} className="h-16" />
                 <div className="mt-2 text-sm text-fg/70">{t.target}</div>
               </div>
               <div className="text-signal-600">
-                <ToneLine shape={toneShape(mismatch.heard.spoken)} width={6} delay={1.2} className="h-16" />
+                <ToneLine shape={toneShape(sung)} width={6} delay={1.2} className="h-16" />
                 <div className="mt-2 text-sm">{t.heard}</div>
               </div>
             </div>
@@ -226,7 +240,6 @@ export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
       {strokes[0].points.length > 0 && (
         <motion.figure variants={itemVariantsAt(DELAYS.phoneme)} className="mt-8">
           <VoiceInk strokes={strokes} label={t.recording} className="h-32 sm:h-40" />
-          <figcaption className="mt-2 text-sm text-fg/60">{t.measured}</figcaption>
         </motion.figure>
       )}
 
@@ -236,7 +249,7 @@ export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
         className="relative h-px my-8 overflow-hidden"
       >
         <div className="absolute inset-0 bg-line" />
-        <div className={cn("absolute inset-y-0 left-0 animate-hairline", mismatch ? "bg-signal" : "bg-success")} />
+        <div className={cn("absolute inset-y-0 left-0 animate-hairline", fill)} />
       </motion.div>
 
       {/* Bottom instrument footer — frame closure. */}
@@ -246,10 +259,8 @@ export function DiagnosisCard({ mismatch, attemptUrl, hero = true }: Props) {
       >
         <div className="flex items-center gap-2">
           <CornerMark inverted />
-          <span>{t.recorded} {stampedAt}</span>
         </div>
         <div className="flex items-center gap-2">
-          <span>{t.end}</span>
           <CornerMark inverted mirrored />
         </div>
       </motion.div>

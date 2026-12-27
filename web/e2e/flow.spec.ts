@@ -127,7 +127,7 @@ test("a perfect attempt is not given an error", async ({ page }) => {
   const calls = await open(page, { heard: HERO });
   await useDemoVoice(page);
   await record(page);
-  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+  await expect(page.getByText("SYLLABLES MATCH")).toBeVisible();
   await expect(page.getByText("AI Tutor", { exact: false })).toHaveCount(0);
   expect(calls.some((c) => c.path === "explain")).toBe(false);
 });
@@ -148,7 +148,7 @@ test("a custom sentence is compared with itself", async ({ page }) => {
   await useDemoVoice(page);
   await pickCustomSentence(page);
   await record(page);
-  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+  await expect(page.getByText("SYLLABLES MATCH")).toBeVisible();
   await goToReport(page);
   expect(await row(page, "matched")).toContain("100%");
   expect(await row(page, "engine confidence")).toContain("92%");
@@ -158,7 +158,7 @@ test("server recognition is used when the browser hears nothing", async ({ page 
   await open(page, { heard: "", whisper: HERO });
   await useDemoVoice(page);
   await record(page);
-  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+  await expect(page.getByText("SYLLABLES MATCH")).toBeVisible();
   await goToReport(page);
   expect(await row(page, "matched")).toContain("100%");
   expect(await row(page, "engine confidence")).toContain("—");
@@ -168,7 +168,7 @@ test("an engine that reports confidence 0 shows a dash", async ({ page }) => {
   await open(page, { heard: HERO, confidence: 0 });
   await useDemoVoice(page);
   await record(page);
-  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+  await expect(page.getByText("SYLLABLES MATCH")).toBeVisible();
   await goToReport(page);
   expect(await row(page, "engine confidence")).toContain("—");
 });
@@ -177,7 +177,7 @@ test("the stock voice is never presented as the learner's own", async ({ page })
   await open(page, { heard: HERO });
   await useDemoVoice(page);
   await record(page);
-  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+  await expect(page.getByText("SYLLABLES MATCH")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByText("MODEL VOICE · STOCK SPEAKER")).toBeVisible();
   await expect(page.getByText(/YOUR VOICE|clone of your/i)).toHaveCount(0);
@@ -196,7 +196,7 @@ test("the content policy blocks nothing the app loads", async ({ page }) => {
   await open(page, { heard: HERO });
   await useDemoVoice(page);
   await record(page);
-  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+  await expect(page.getByText("SYLLABLES MATCH")).toBeVisible();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Skip mirror")).toBeVisible();
@@ -241,14 +241,14 @@ test("Space released before the mic opens cancels the recording", async ({ page 
   await page.keyboard.down("Space");
   await page.waitForTimeout(1500);
   await page.keyboard.up("Space");
-  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+  await expect(page.getByText("SYLLABLES MATCH")).toBeVisible();
 });
 
 test("a silent speech engine does not stall the result", async ({ page }) => {
   await open(page, { heard: null, whisper: HERO });
   await useDemoVoice(page);
   await record(page);
-  await expect(page.getByText("NO MISMATCH")).toBeVisible({ timeout: 6000 });
+  await expect(page.getByText("SYLLABLES MATCH")).toBeVisible({ timeout: 6000 });
 });
 
 test("a denied microphone is explained", async ({ page }) => {
@@ -284,7 +284,7 @@ test("a cloned voice is used and released with its token", async ({ page }) => {
   await page.waitForTimeout(600);
   await page.getByText(/Stop & clone/).click();
   await record(page);
-  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+  await expect(page.getByText("SYLLABLES MATCH")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect.poll(() => calls.find((c) => c.path === "synth")?.body).toMatchObject({
     voiceId: "LiveVoice0000000",
@@ -348,7 +348,7 @@ for (const width of [320, 375, 768, 900, 1024]) {
 test("the camera opens straight from the first screen and closes back to it", async ({ page }) => {
   await open(page, { heard: HERO });
   await page.getByRole("button", { name: "Practise lips on camera" }).click();
-  await expect(page.getByText("Your face · live camera")).toBeVisible();
+  await expect(page.getByText("Your face")).toBeVisible();
   const playing = () => page.locator("video").evaluate((v: HTMLVideoElement) => !v.paused && v.videoWidth > 0);
   await expect.poll(playing).toBe(true);
   await page.getByRole("button", { name: "Close camera" }).click();
@@ -363,7 +363,7 @@ test("without browser recognition the server gets a WAV of the recording", async
   const body = (await sent).postDataBuffer()!;
   expect(body.includes('filename="target.wav"')).toBe(true);
   expect(body.subarray(body.indexOf("RIFF")).length).toBeGreaterThan(8000);
-  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+  await expect(page.getByText("SYLLABLES MATCH")).toBeVisible();
 });
 
 /** A real voice that reads 下雨时节大家, and what it is taken to have meant. */
@@ -395,7 +395,10 @@ test("each tone is judged on its own, and practice follows from it", async ({ pa
   await useDemoVoice(page);
   await choose(page, MEANT);
   await recordFor(page, 3000);
-  await expect(page.getByText("NO MISMATCH")).toBeVisible();
+  // One answer: the large card names the tone that the report below marks.
+  await expect(page.getByRole("heading", { name: "Mismatch at 达" })).toBeVisible();
+  await expect(page.getByText("达 (dá) sounded falling.")).toBeVisible();
+  await expect(page.getByText("Right sounds, wrong tone. Tone 2 rises; the one heard falls sharply.")).toBeVisible();
   const report = page.getByRole("region", { name: "Tone by tone" });
   await expect(report.getByText("5 of 6 tones came out right")).toBeVisible();
   await expect(report.getByRole("listitem").nth(4)).toContainText("sounded falling");
@@ -434,6 +437,28 @@ test("an unclear tone still says what it came closest to", async ({ page }) => {
   const last = page.getByRole("region", { name: "Tone by tone" }).getByRole("listitem").nth(5);
   await expect(last).toContainText("Unclear");
   await expect(last).toContainText("closer to falling");
+  await expect(page.getByRole("heading", { name: "Unclear: 家" })).toBeVisible();
+  await expect(page.getByText("This does not mean it was wrong")).toBeVisible();
+});
+
+test("the result does not wait for the model voice, and the sound overrules a misheard tone", async ({ page }) => {
+  // The recogniser writes 达 (dá) for 大 (dà), which was sung right.
+  await open(page, { heard: MEANT, spoken: voice("learner") });
+  let answer = () => {};
+  const asked = new Promise<void>((r) => (answer = r));
+  await page.route("**/api/synth", async (r) => {
+    await asked;
+    await r.fulfill({ json: modelVoice });
+  });
+  await useDemoVoice(page);
+  await choose(page, SAID);
+  await recordFor(page, 3000);
+  await expect(page.getByRole("heading", { name: "No mistakes found" })).toBeVisible();
+  await expect(page.getByText("6 of 6 tones came out right")).toBeVisible();
+  await expect(page.getByText("Tutor")).toHaveCount(0);
+  answer();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Your tones against the model" })).toBeVisible();
 });
 
 test("a tone check that does not load says so", async ({ page }) => {
