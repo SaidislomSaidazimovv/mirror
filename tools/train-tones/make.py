@@ -1,8 +1,9 @@
 """Writes training examples: python make.py <work folder> <name> <part> <count> <source ...>
 A source is a .jsonl with id, units, spans, tones; sounds are in <work>/wav.
 A name that begins with "s" is for the sounds network: no pitches are written,
-more syllables stand alone, some are drawn out a lot, and nothing is learned
-from a syllable whose "sure" is 0 (a teacher heard a wrong sound in it)."""
+more syllables stand alone, some are drawn out a lot. A learner's row has "sure"
+with two marks per syllable, for its consonant and its vowel: 1 all teachers
+heard it right, -1 most heard it wrong, 0 they disagree, so nothing is learned."""
 import glob
 import json
 import sys
@@ -13,7 +14,7 @@ from augment import RATE, Noise, read, spoil, voice
 from front import hear
 
 FRAMES, MOST = 320, 9
-SKIP = 255
+SKIP, WRONG = 255, 100  # a wrong sound is written as 100 + the unit it is not
 
 
 def held_out(row):
@@ -100,9 +101,11 @@ if __name__ == "__main__":
             X[i, :len(f)] = pack(f)[:, :X.shape[2]]
             N[i] = len(f)
             Y[i, :len(f)] = label(spans, units, len(f))
-            for (a, _, b), sure in zip(spans, row.get("sure", [1] * len(row["units"]))[part]):
-                if not sure:
-                    Y[i, max(0, int(a) - 2):int(b) + 2] = SKIP
+            for (a, m, b), sure in zip(spans, row["sure"][part] if "sure" in row else []):
+                for (start, end), mark in zip(((a, m), (m, b)), sure):
+                    at = slice(int(round(start)), int(round(end)))
+                    if mark < 1:
+                        Y[i, at] = Y[i, at] + WRONG if mark else SKIP
             P[i, :len(spans)] = spans[:, [0, 2]]
             T[i, :len(tones)] = tones
             R[i, :len(tones)] = right

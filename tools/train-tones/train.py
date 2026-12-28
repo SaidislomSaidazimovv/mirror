@@ -44,8 +44,11 @@ def loss(p, x, n, y, spans, t, right):
     if what == "sounds":
         lp = jax.nn.log_softmax(nets.sounds(p, mel[..., :40], mask))
         hit = lp.argmax(-1) == y
-        mask = mask * (y < units)  # 255: not to be learned from
-        ce = -jnp.take_along_axis(lp, jnp.minimum(y, units - 1)[..., None].astype(int), -1)[..., 0]
+        wrong = (y >= 100) & (y < 255)
+        mask = mask * (y < 255)  # not to be learned from
+        said = jnp.take_along_axis(lp, jnp.where(wrong, y - 100, jnp.minimum(y, units - 1))[..., None].astype(int), -1)[..., 0]
+        # Teachers say that a sound is wrong, not which one it was.
+        ce = jnp.where(wrong, -jnp.log(1 - 0.98 * jnp.exp(said)), -said)
         return (ce * mask).sum() / mask.sum(), (hit * mask).sum() / mask.sum()
     there = (spans[..., 1] > 0).astype(jnp.float32)
     ok = (t >= 0).astype(jnp.float32)
