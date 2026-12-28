@@ -16,8 +16,9 @@ function load(url: string): Promise<AudioBuffer> {
   return clip;
 }
 
-/** Plays pieces of recordings one after another, a short breath apart. */
-export async function playSlices(slices: { url: string; span: Span }[]): Promise<void> {
+/** Plays pieces of recordings one after another, a short breath apart. Gives
+ *  the seconds until the last one ends. */
+export async function playSlices(slices: { url: string; span: Span }[]): Promise<number> {
   ctx ??= new AudioContext();
   void ctx.resume();
   const clips = await Promise.all(slices.map((s) => load(s.url)));
@@ -40,4 +41,5 @@ export async function playSlices(slices: { url: string; span: Span }[]): Promise
     playing.push(node);
     at += length + 0.3;
   });
+  return at - 0.3 - ctx.currentTime;
 }

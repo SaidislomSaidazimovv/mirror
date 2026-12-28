@@ -13,6 +13,21 @@ export interface MouthSample {
 }
 
 const MIN_MOVEMENT = 0.008;
+/** Seconds: lips take their shape before the voice and let go after it. */
+const AROUND = 0.4;
+
+/** Share of the face height from which lips are parted. */
+const PARTED = 0.02;
+
+/** Whether a voice between two moments can have come from this mouth: it moved,
+ *  or was held open as the model holds it; null when it was not seen. */
+export function mouthMoved(samples: MouthSample[], from: number, to: number): boolean | null {
+  const open = samples.filter((s) => s.t > from - AROUND && s.t < to + AROUND).map((s) => s.open);
+  if (open.length < 5) return null;
+  const mean = open.reduce((a, v) => a + v, 0) / open.length;
+  return mean >= PARTED || Math.sqrt(open.reduce((a, v) => a + (v - mean) ** 2, 0) / open.length) >= MIN_MOVEMENT;
+}
+
 const MAX_LAG = 0.6;
 
 export function movementMatch(samples: MouthSample[], targetAt: (t: number) => number): number {

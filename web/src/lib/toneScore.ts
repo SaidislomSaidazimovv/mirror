@@ -44,7 +44,7 @@ const OFF = [0, 0.05, 0.04, 0.035, 0.065];
  *  syllables lined up, the missing ones squeezed to the least there is. */
 const SQUEEZED = 0.065;
 
-const verdictOf = (odds: number[], tone: number): Verdict => (odds[tone] >= GOOD ? "good" : odds[tone] < OFF[tone] ? "off" : "unsure");
+export const verdictOf = (odds: number[], tone: number): Verdict => (odds[tone] >= GOOD ? "good" : odds[tone] < OFF[tone] ? "off" : "unsure");
 const likeliest = (odds: number[]) => odds.indexOf(Math.max(...odds));
 
 /** Syllables of a known sentence in a recording. */

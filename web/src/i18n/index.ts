@@ -83,6 +83,12 @@ export interface Dictionary {
     | "match" | "trace" | "modelOpening" | "yours",
     string
   >;
+  aloud: Record<
+    | "title" | "on" | "off" | "ask" | "private" | "hearing" | "judging" | "silent" | "needVoice" | "still" | "quiet" | "unsure"
+    | "other" | "otherSentence" | "toneUnsure" | "sentence" | "close",
+    string
+  > &
+    Record<"good" | "said" | "tone" | "repeat", (x: string) => string>;
   mouth: Record<"title" | "palate" | "tongue" | "play" | "stop" | "whole" | "listen", string> & { all: (pinyin: string) => string; cues: Record<string, string> };
   nav: Record<"label" | "practice" | "mirror" | "change", string>;
   change: Record<

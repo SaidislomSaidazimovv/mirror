@@ -30,7 +30,7 @@ def chain(units):
 
 
 def line_up(lp, units):
-    """lp: (frames, units) log chances. Returns (start, end) frames per syllable and the mean score."""
+    """lp: (frames, units) log chances. Returns (start, vowel, end) frames per syllable and the mean score."""
     states, doors = chain(units)
     n, m = len(lp), len(states)
     best = np.full(m, -np.inf)
@@ -53,12 +53,13 @@ def line_up(lp, units):
     score = best[j]
     if not np.isfinite(score):
         return None, -np.inf
-    spans = np.zeros((len(units), 2))
-    spans[:, 0] = n
+    spans = np.zeros((len(units), 3))
+    spans[:, :2] = n
     for t in range(n - 1, -1, -1):
         s = states[j][1]
         if s >= 0:
-            spans[s] = min(spans[s, 0], t), max(spans[s, 1], t + 1)
+            vowel = t if states[j][0] == units[s][-1] else n
+            spans[s] = min(spans[s, 0], t), min(spans[s, 1], vowel), max(spans[s, 2], t + 1)
         j = back[t, j]
     return spans, score / n
 
@@ -100,6 +101,6 @@ if __name__ == "__main__":
             spans, score = line_up(sounds(p, hear(read(path))[:, :40]), row["units"])
             if spans is None:
                 continue
-            row["spans"] = [[a / 100, b / 100, b / 100] for a, b in spans.tolist()]
+            row["spans"] = [[a / 100, m / 100, b / 100] for a, m, b in spans.tolist()]
             row["score"] = float(score)
             f.write(json.dumps(row, ensure_ascii=False) + "\n")

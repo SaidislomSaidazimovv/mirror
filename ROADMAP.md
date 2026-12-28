@@ -21,10 +21,25 @@ Bunga bog'liq emas, hozir ham ishlaydi: tuzatilgan tonni o'z yozuvida eshitish.
 - [x] Sozlamalar: tillar, yozuvlarni saqlash roziligi, hammasini o'chirish
 - [x] Supabase'ni ulash (`mirror` loyihasi, Frankfurt; jadval `supabase/migrations` da)
 - [x] Kirish kodi, natijalarni qurilmalar orasida birlashtirish, chiqish, hisobni o'chirish
-- [ ] Google orqali kirishni yoqish (quyida)
+- [x] Mirror ovozni ham eshitadi: ovozsiz qimirlagan og'iz "mos keldi" bo'lmaydi; ovoz faqat qurilmada tekshiriladi, saqlanmaydi, yuborilmaydi
+- [ ] Mirror ovoz tekshiruvini o'qituvchi darajasiga yetkazish (o'lchovlar `tools/train-tones/README.md` da). Endi o'qitish emas, ko'proq o'quvchi yozuvi kerak, ayniqsa o'zbek va rus tillilar
+- [ ] Google orqali kirishni yoqish (quyida). Egasi keyinroqqa qoldirdi; ungacha profilga hech kim kira olmaydi
 - [ ] Pochta havolasi orqali kirishni yoqish (quyida)
 - [ ] Tuzatilgan ovozning tabiiyligini tinglovchilar bilan tekshirish
 - [ ] Aniqlikni xitoy tili o'qituvchilari bilan tekshirib, ochiq e'lon qilish
+
+## Yangi imkoniyatlar (hali boshlanmagan, tartibini egasi tanlaydi)
+
+- [ ] Kunlik mashq: bugun qaytadigan qiyin bo'g'inlardan tayyor qisqa mashg'ulot
+- [ ] Ton juftliklari: 20 ta juftlikdan qaysi birida ko'p adashilishi va shunga mos mashq
+- [ ] Eshitib farqlash: o'xshash ikki tonni quloq bilan ajratish
+- [ ] O'sish tarixi: har bir ton haftama-hafta
+- [ ] Boshlang'ich tekshiruv: 2 daqiqada kuchli va zaif tonlar
+- [ ] Telefonga ilova qilib o'rnatish va xohlaganga eslatma
+- [ ] Boshqa ona tillari uchun interfeys va maslahatlar
+- [ ] O'qituvchi uchun sahifa: o'quvchilarining natijalari, ularning roziligi bilan
+
+Qo'shilmaydi: ball, yulduzcha, liga, xarita, to'liq kurs.
 
 ## Kirishni yoqish
 

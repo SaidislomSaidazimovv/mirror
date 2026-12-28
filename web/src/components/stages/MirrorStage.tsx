@@ -5,11 +5,14 @@ import { Badge } from "@/components/ui/badge";
 import { MouthView } from "@/components/MouthView";
 import { OpeningTrace } from "@/components/OpeningTrace";
 import { MatchScore } from "@/components/MatchScore";
+import { isRight, VoiceBar, type Answer } from "@/components/VoiceBar";
 import { SyntheticAvatar } from "@/components/SyntheticAvatar";
 import { useSession } from "@/store/session";
 import { useActiveSentence } from "@/lib/activeSentence";
 import { useLipTracker } from "@/hooks/useLipTracker";
+import { useVoiceCheck } from "@/hooks/useVoiceCheck";
 import { mouthSteps } from "@/lib/mouth";
+import { mouthMoved } from "@/lib/movementMatch";
 import { outcomeOf } from "@/lib/outcome";
 import { buildVisemeTrack, jawOpenAt, syllableTrack, trackDuration } from "@/lib/pinyinToVisemes";
 import { playSlices } from "@/lib/playSlice";
@@ -68,6 +71,8 @@ interface Props {
  *   3. Per frame: detect 468 face landmarks, extract the lip outline,
  *      and draw it on a canvas overlaid on the video element.
  *   4. Score how closely the mouth follows the avatar's movement.
+ *   5. If the learner turns the microphone on, check on this device what was
+ *      said. A mouth that moves without a voice is never called matched.
  *
  * One syllable at a time, slowly, the weakest first; the whole sentence at
  * speaking pace is one press away. What a camera cannot see, the tongue, is
@@ -124,7 +129,33 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
     // What was copied before says nothing about the new movement.
     samples.current = [];
     setMatched(false);
+    setAnswer(null);
+    saidAt.current = -Infinity;
   };
+
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const moved = useRef<boolean | null>(null);
+  /** When a voice last ended, and when the last right answer did, in seconds. */
+  const [voiceAt, setVoiceAt] = useState(-Infinity);
+  const saidAt = useRef(-Infinity);
+  const ended = useRef(-Infinity);
+  const voice = useVoiceCheck({
+    hanzi: sentence.hanzi,
+    index: focus,
+    longest: syllable ? 3 : 2 + syllables.length,
+    onVoice: (from, to) => {
+      moved.current = mouthMoved(samples.current, from, to);
+      ended.current = to;
+      setVoiceAt(to);
+    },
+    onSaid: (said) => {
+      const heard = { said, moved: moved.current };
+      if (isRight(heard)) saidAt.current = ended.current;
+      setAnswer(heard);
+    },
+  });
+  /** The movement being scored was made together with the right words. */
+  const spoken = () => performance.now() / 1000 - saidAt.current < windowSec;
 
   const stripRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -134,7 +165,13 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
   // The model voice, once it has been made: this syllable cut out of it.
   const report = tones && typeof tones !== "string" ? tones : null;
   const span = focus === null ? (report?.model ? ([0, report.model.seconds] as [number, number]) : null) : report?.results[focus]?.model;
-  const listen = golden && span ? () => void playSlices([{ url: golden.url, span }]).catch(() => undefined) : null;
+  const listen =
+    golden && span
+      ? () => {
+          voice.mute(span[1] - span[0] + 1); // before the length is known for certain
+          void playSlices([{ url: golden.url, span }]).then(voice.mute, () => voice.mute(0));
+        }
+      : null;
 
   const displayedAlignment = Math.round(tracker.alignment);
 
@@ -302,21 +339,23 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
     drawPoly(frame.inner, "#E5484D", 2, "rgba(229, 72, 77, 0.08)");
   }, [tracker.frame]);
 
-  // 3. When alignment crosses the threshold, mark matched.
+  // 3. Matched means the mouth followed while the right words were said.
+  // Without 3D there is no movement score, so the voice alone decides.
   useEffect(() => {
-    if (displayedAlignment >= 75) setMatched(true);
-  }, [displayedAlignment]);
+    if ((displayedAlignment >= 75 || !has3D) && spoken()) setMatched(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayedAlignment, answer]);
 
   // 3b. The best score so far goes into the RESOLVED report. Each score
   // already covers a whole pass of the sentence, so one lucky frame cannot
   // set it.
   useEffect(() => {
-    if (tracker.frame && has3D && tracker.alignment > (peakSoFar ?? -1)) {
+    if (tracker.frame && has3D && spoken() && tracker.alignment > (peakSoFar ?? -1)) {
       setPeakMirrorAlignmentPct(tracker.alignment);
     }
     // peakSoFar is updated by this same effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tracker.alignment, !!tracker.frame]);
+  }, [tracker.alignment, !!tracker.frame, answer]);
 
   // MIRROR stage: no auto-advance. User watches the synthetic avatar
   // mouth the sentence, mimics it on the right, and clicks "Lock in
@@ -330,13 +369,14 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
   const crossed95Ref = useRef(false);
   useEffect(() => {
     if (crossed95Ref.current) return;
-    if (displayedAlignment >= 90) {
+    if (displayedAlignment >= 90 && spoken()) {
       crossed95Ref.current = true;
       setLockBeat(true);
       const t = window.setTimeout(() => setLockBeat(false), 180);
       return () => window.clearTimeout(t);
     }
-  }, [displayedAlignment]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayedAlignment, answer]);
 
   return (
     <div className="container py-6 sm:py-8">
@@ -383,6 +423,16 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
             {t.mouth.whole}
           </button>
         </div>
+
+        {status !== "denied" && (
+          <VoiceBar
+            voice={voice}
+            answer={answer}
+            syllables={syllables}
+            focus={focus}
+            hint={displayedAlignment >= 75 && performance.now() / 1000 - voiceAt > windowSec}
+          />
+        )}
 
         {/* The model and the camera stay side by side at every width, so that
             both mouths are in sight at once. */}

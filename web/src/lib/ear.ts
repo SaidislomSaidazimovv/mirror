@@ -14,6 +14,8 @@ function ear(): Worker {
 
 /** Fetches the networks while the learner is still reading. */
 export const warmEar = () => ear().postMessage("warm");
+/** And the one that knows which syllable was said, for the camera. */
+export const warmWords = () => ear().postMessage("warm words");
 
 function ask<K extends EarTask>(task: K, args: EarTasks[K]["ask"]): Promise<EarTasks[K]["answer"]> {
   const id = ++last;
@@ -56,6 +58,9 @@ export async function measureTake(hanzi: string, index: number, spans: Span[], a
   const [before, take] = await Promise.all([decodeMono(attemptUrl), decodeMono(takeUrl)]);
   return ask("take", [hanzi, index, spans, before, take]);
 }
+
+/** Judges what is said in front of the camera. The sound is at 16 kHz. */
+export const listenAloud = (hanzi: string, index: number | null, sound: Float32Array) => ask("said", [hanzi, index, sound]);
 
 /** Full enough for a voice; the measuring itself needs 16 kHz. */
 const PLAY_RATE = 48_000;

@@ -44,7 +44,11 @@ def loss(p, x, n, y, spans, t, right):
     if what == "sounds":
         lp = jax.nn.log_softmax(nets.sounds(p, mel[..., :40], mask))
         hit = lp.argmax(-1) == y
-        ce = -jnp.take_along_axis(lp, y[..., None].astype(int), -1)[..., 0]
+        wrong = (y >= 100) & (y < 255)
+        mask = mask * (y < 255)  # not to be learned from
+        said = jnp.take_along_axis(lp, jnp.where(wrong, y - 100, jnp.minimum(y, units - 1))[..., None].astype(int), -1)[..., 0]
+        # Teachers say that a sound is wrong, not which one it was.
+        ce = jnp.where(wrong, -jnp.log(1 - 0.98 * jnp.exp(said)), -said)
         return (ce * mask).sum() / mask.sum(), (hit * mask).sum() / mask.sum()
     there = (spans[..., 1] > 0).astype(jnp.float32)
     ok = (t >= 0).astype(jnp.float32)
@@ -79,7 +83,7 @@ for _ in range(passes):
             spans[..., 1] = np.where(P[q][..., 1] > 0, np.maximum(spans[..., 1], spans[..., 0] + 3), 0)
             y = np.zeros((B, 1), np.uint8)
         top = int(np.ceil(n.max() / 80) * 80)
-        p, state, l, a = step(p, state, x[:, :top], n, y[:, :top], spans, T[q], R[q])
+        p, state, l, a = step(p, state, np.asarray(x[:, :top]), n, y[:, :top], spans, T[q], R[q])
         seen.append((float(l), float(a)))
         k += 1
         if k % 100 == 0:
