@@ -6,13 +6,15 @@ import { readNets } from "../src/lib/nets";
 import { outcomeOf } from "../src/lib/outcome";
 import { cutSyllable, onClip, scoreTake, scoreTones, warpToModel, type ToneReport, type Verdict } from "../src/lib/toneScore";
 import { correctTone } from "../src/lib/voice";
-import { UNITS, unitsOf } from "../src/lib/units";
+import { SYLLABLES, UNITS, unitsOf } from "../src/lib/units";
 import { SENTENCES } from "../src/data/sentences";
 import { DICTIONARIES } from "../src/i18n";
 import { getInstantTutor } from "../src/lib/tutorFallback";
 import { sentenceCells } from "../src/lib/tones";
 import { expect, test } from "@playwright/test";
-import { movementMatch } from "../src/lib/movementMatch";
+import { mouthMoved, movementMatch } from "../src/lib/movementMatch";
+import { listenTo } from "../src/lib/said";
+import { Utterances } from "../src/lib/utterances";
 import { mouthSteps, stepStarts } from "../src/lib/mouth";
 import { buildVisemeTrack, jawOpenAt, syllableTrack } from "../src/lib/pinyinToVisemes";
 import { pitchContour, pitchTrack } from "../src/lib/pitch";
@@ -111,6 +113,7 @@ test("every tone has its own written advice in every language", () => {
 
 // 下雨时节大家 (tones 4 3 2 2 4 1) read by two people from THCHS-30.
 const SAID = "下雨时节大家";
+const MEANT = "下雨时节达家";
 const file = readFileSync("public/models/ear.bin");
 const nets = readNets(new Uint8Array(file).buffer);
 const voice = (name: string) => {
@@ -150,6 +153,67 @@ test("a wrong tone is found in a real voice, right ones are left alone", () => {
   expect(judge(SAID, new Float32Array(32_000))).toBe("quiet");
   expect(judge(SAID, hiss(new Float32Array(32_000), 0.2))).toBe("quiet");
   expect(judge(SAID, learner.slice(0, 3000))).toBe("quiet");
+});
+
+test("before the camera only the syllable asked for is accepted", () => {
+  const heard = (index: number | null, sound: Float32Array, text = SAID) => {
+    const said = listenTo(nets, text, index, sound);
+    return typeof said === "string" ? said : said.map((s) => `${s.sound} ${s.tone}`);
+  };
+  const alone = (from: number, to: number) => {
+    const sound = new Float32Array(24_000);
+    sound.set(learner.slice(from * 16_000, to * 16_000), 6000);
+    return sound;
+  };
+  const [xia, shi, da] = [alone(0.33, 0.55), alone(0.7, 0.95), alone(1.72, 1.86)];
+  expect(heard(0, xia)).toEqual(["good good"]);
+  expect(heard(2, shi)).toEqual(["good good"]);
+  expect(heard(4, da)).toEqual(["good good"]);
+  expect(heard(4, da, MEANT)).toEqual(["good off"]); // dá asked for, dà said
+  for (const [index, sound] of [[2, xia], [4, xia], [0, shi], [4, shi], [0, da], [2, da]] as const) {
+    expect(heard(index, sound)).toEqual(["off null"]);
+  }
+  expect(heard(null, learner)).toEqual(Array(6).fill("good good"));
+  expect(heard(null, learner, "我想喝水")).not.toContain("good good");
+  expect(heard(0, new Float32Array(16_000))).toBe("quiet");
+  expect(heard(0, hiss(new Float32Array(16_000), 0.2))).toBe("quiet");
+  // Whatever can be practised competes with the rest.
+  const known = new Set(SYLLABLES.map(String));
+  const missing = SENTENCES.flatMap(([, , hanzi]) => toSyllables(hanzi)).filter((s) => !known.has(String(unitsOf(s))));
+  expect(missing.map((s) => s.pinyin)).toEqual([]);
+});
+
+test("a running microphone is cut into utterances, and nothing older is held", () => {
+  const cut = new Utterances(16_000, 0.4, 3);
+  const feed = (sound: Float32Array) => {
+    const out = [];
+    for (let i = 0; i + 320 <= sound.length; i += 320) {
+      const done = cut.push(sound.slice(i, i + 320));
+      if (done) out.push(done);
+    }
+    return out;
+  };
+  const quiet = (seconds: number) => hiss(new Float32Array(seconds * 16_000), 0.004);
+  expect(feed(quiet(5))).toEqual([]);
+  const [first, ...more] = [...feed(tone(200, 200, 0.5)), ...feed(quiet(1))];
+  expect(more).toEqual([]);
+  expect(first.voiced).toBeCloseTo(0.5, 1);
+  // The voice, a little before it and the silence that ended it: not the five seconds.
+  expect(first.sound.length / 16_000).toBeLessThan(1.4);
+  expect(first.sound.length / 16_000).toBeGreaterThan(1);
+  // A click is no voice.
+  expect([...feed(tone(200, 200, 0.04)), ...feed(quiet(1))]).toEqual([]);
+  // A machine that starts up is taken for the room after a while.
+  const hum = feed(tone(120, 120, 12));
+  expect(hum.length).toBeLessThanOrEqual(2);
+});
+
+test("a voice belongs to a mouth that moved", () => {
+  const mouth = (open: (t: number) => number) => Array.from({ length: 90 }, (_, i) => ({ t: i / 30, open: open(i / 30) }));
+  expect(mouthMoved(mouth((t) => 0.05 + 0.04 * Math.sin(t * 6)), 1, 1.6)).toBe(true);
+  expect(mouthMoved(mouth(() => 0.05), 1, 1.6)).toBe(false);
+  expect(mouthMoved(mouth((t) => (t < 0.5 ? 0.1 * t : 0)), 1.7, 2.2)).toBe(false); // moved, but earlier
+  expect(mouthMoved([], 1, 1.6)).toBeNull();
 });
 
 test("one tone is set right in the learner's own recording", () => {

@@ -1,4 +1,5 @@
 import { readNets, type Nets } from "@/lib/nets";
+import { listenTo, type Said } from "@/lib/said";
 import { scoreTake, scoreTones, type NoTones, type TakeResult, type ToneReport } from "@/lib/toneScore";
 import { correctTone, type Corrected } from "@/lib/voice";
 
@@ -8,6 +9,8 @@ export interface EarTasks {
   score: { ask: Parameters<typeof scoreTones> extends [unknown, ...infer A] ? A : never; answer: ToneReport | NoTones };
   /** One syllable said again. */
   take: { ask: Parameters<typeof scoreTake> extends [unknown, ...infer A] ? A : never; answer: TakeResult };
+  /** A syllable or the sentence, said in front of the camera. */
+  said: { ask: Parameters<typeof listenTo> extends [unknown, ...infer A] ? A : never; answer: Said };
   /** The attempt with one tone set right; null when it cannot be done. */
   correct: { ask: Parameters<typeof correctTone>; answer: Corrected | null };
 }
@@ -34,7 +37,10 @@ self.onmessage = async ({ data }: MessageEvent<EarJob | "warm">) => {
   if (data === "warm") return;
   const ready = nets;
   self.postMessage(
-    await run(data.id, async () => (data.task === "take" ? scoreTake(await ready, ...data.ask) : scoreTones(await ready, ...data.ask)))
+    await run(data.id, async () => {
+      if (data.task === "said") return listenTo(await ready, ...data.ask);
+      return data.task === "take" ? scoreTake(await ready, ...data.ask) : scoreTones(await ready, ...data.ask);
+    })
   );
 };
 

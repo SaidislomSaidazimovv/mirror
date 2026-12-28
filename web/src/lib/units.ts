@@ -24,3 +24,34 @@ export function unitsOf({ initial, final }: Pick<Syllable, "initial" | "final">)
   const at = [...(c ? [INDEX.get(c)] : []), INDEX.get(v)];
   return at.some((x) => x === undefined) ? null : (at as number[]);
 }
+
+/** Every syllable Mandarin has, consonant first: what else could have been said. */
+export const SYLLABLES: number[][] = `
+_ a o e er ai ei ao ou an en ang eng i ia ie iao iu ian in iang ing iong u ua uo uai ui uan un uang ong ü üe üan ün
+b a o ai ei ao an en ang eng i ie iao ian in ing u
+p a o ai ei ao ou an en ang eng i ie iao ian in ing u
+m a o e ai ei ao ou an en ang eng i ie iao iu ian in ing u
+f a o ei ou an en ang eng u
+d a e ai ei ao ou an ang eng ong i ie iao iu ian ing u uo ui uan un
+t a e ai ao ou an ang eng ong i ie iao ian ing u uo ui uan un
+n a e ai ei ao ou an en ang eng ong i ie iao iu ian in iang ing u uo uan ü üe
+l a e ai ei ao ou an ang eng ong i ia ie iao iu ian in iang ing u uo uan un ü üe
+g a e ai ei ao ou an en ang eng ong u ua uo uai ui uan un uang
+k a e ai ao ou an en ang eng ong u ua uo uai ui uan un uang
+h a e ai ei ao ou an en ang eng ong u ua uo uai ui uan un uang
+j i ia ie iao iu ian in iang ing iong ü üe üan ün
+q i ia ie iao iu ian in iang ing iong ü üe üan ün
+x i ia ie iao iu ian in iang ing iong ü üe üan ün
+zh a e ai ei ao ou an en ang eng ong u ua uo uai ui uan un uang ɨ
+ch a e ai ao ou an en ang eng ong u ua uo uai ui uan un uang ɨ
+sh a e ai ei ao ou an en ang eng u ua uo uai ui uan un uang ɨ
+r e ao ou an en ang eng ong u uo ui uan un ɨ
+z a e ai ei ao ou an en ang eng ong u uo ui uan un ɨ
+c a e ai ao ou an en ang eng ong u uo ui uan un ɨ
+s a e ai ao ou an en ang eng ong u uo ui uan un ɨ`
+  .trim()
+  .split("\n")
+  .flatMap((line) => {
+    const [c, ...vowels] = line.split(" ").map((u) => INDEX.get(u)!);
+    return vowels.map((v) => (c ? [c, v] : [v]));
+  });

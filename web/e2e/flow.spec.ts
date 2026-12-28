@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { correctTone } from "../src/lib/voice";
+import { jawOpenAt, syllableTrack, trackDuration } from "../src/lib/pinyinToVisemes";
+import { toSyllables } from "../src/lib/pronunciation";
 
 const HERO = "我喜欢学中文";
 
@@ -11,6 +13,8 @@ interface Options {
   whisper?: string;
   micDelayMs?: number;
   micDenied?: boolean;
+  /** Only the microphone is refused, the camera works. */
+  voiceDenied?: boolean;
   /** What the microphone picks up, as base64 WAV. */
   spoken?: string;
   /** The same for later recordings, in order. */
@@ -30,7 +34,7 @@ async function open(page: Page, o: Options): Promise<Call[]> {
     w.__liveMics = () => streams.filter((s) => s.getTracks()[0].readyState === "live").length;
     const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async (c) => {
-      if (o.micDenied) throw new DOMException("denied", "NotAllowedError");
+      if (o.micDenied || (o.voiceDenied && c?.audio)) throw new DOMException("denied", "NotAllowedError");
       if (o.micDelayMs) await new Promise((r) => setTimeout(r, o.micDelayMs));
       let s = await real(c);
       const spoken = c?.audio ? (streams.length && o.takes?.[streams.length - 1]) || o.spoken : null;
@@ -857,4 +861,116 @@ test("the account says when the server is out of reach, and a link can come by e
   await page.goto("/?error=access_denied&error_description=no");
   await expect(page.getByText("Signing in did not work.")).toBeVisible();
   expect(new URL(page.url()).search).toBe("");
+});
+
+/** One stretch of learner.wav said `times` times, with silence round it. */
+function cutVoice(from: number, to: number, times = 1): string {
+  const wav = readFileSync(new URL("./voices/learner.wav", import.meta.url));
+  const every = 2 * 21_000;
+  const out = Buffer.alloc(44 + every * times);
+  wav.copy(out, 0, 0, 44);
+  out.writeUInt32LE(out.length - 8, 4);
+  out.writeUInt32LE(out.length - 44, 40);
+  for (let i = 0; i < times; i++) wav.copy(out, 44 + every * i + 2 * 6000, 44 + 2 * Math.round(from * 16_000), 44 + 2 * Math.round(to * 16_000));
+  return out.toString("base64");
+}
+
+/** A face in front of the camera whose mouth follows 下 as the model shows it. */
+async function followingFace(page: Page) {
+  const track = syllableTrack(toSyllables(SAID)[0], 1.8);
+  const loop = trackDuration(track);
+  const jaw = Array.from({ length: Math.round(loop * 100) }, (_, i) => jawOpenAt(track, i / 100));
+  await page.route(/vision_bundle.*\.js$/, (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `const jaw = ${JSON.stringify(jaw)};
+        export const FilesetResolver = { forVisionTasks: async () => ({}) };
+        export const FaceLandmarker = { createFromOptions: async () => ({ detectForVideo(_, now) {
+          const lm = Array.from({ length: 478 }, (_, i) => ({ x: 0.3 + (i % 20) / 50, y: 0.3 + i / 1200, z: 0 }));
+          lm[10].y = 0.1; lm[152].y = 0.9; lm[13].y = 0.6;
+          lm[14].y = 0.6 + 0.1 * (window.stillMouth ? 0 : jaw[Math.floor(now / 10) % jaw.length]);
+          return { faceLandmarks: [lm] };
+        } }) };`,
+    })
+  );
+}
+
+test("in the mirror a mouth without a voice is not a match, and the voice stays on the device", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { recorders: number };
+    w.recorders = 0;
+    window.MediaRecorder = new Proxy(MediaRecorder, { construct: (T, a) => (w.recorders++, new T(...(a as [MediaStream]))) });
+  });
+  // 时 where 下 was asked for, then 下 itself, a few times over.
+  await open(page, { heard: SAID, spoken: cutVoice(0.7, 0.95), takes: [cutVoice(0.33, 0.55, 4)] });
+  await followingFace(page);
+  await choose(page, SAID);
+  await page.getByRole("button", { name: "Practise lips on camera" }).click();
+  const bar = page.getByRole("region", { name: "Now out loud" });
+  const status = bar.getByRole("status");
+  const matched = page.getByRole("button", { name: "Matched · continue" });
+
+  // The microphone is asked for only by its own button, and says what for.
+  await expect(bar.getByText(/not stored and not sent anywhere/)).toBeVisible();
+  await expect(status).toHaveText(/The mouth matches\. Now say it out loud/, { timeout: 15_000 });
+  await expect(matched).toHaveCount(0);
+  expect(await liveMics(page)).toBe(0);
+
+  const sent: string[] = [];
+  page.on("request", (r) => sent.push(`${r.method()} ${new URL(r.url()).pathname}`));
+  const kept = () => page.evaluate(async () => [JSON.stringify(localStorage), (await indexedDB.databases()).length, (await caches.keys()).length]);
+  const before = await kept();
+  await bar.getByRole("button", { name: "Turn the microphone on" }).click();
+  await expect(status).toHaveText("Another syllable was heard.", { timeout: 15_000 });
+  await expect(matched).toHaveCount(0);
+  // The mouth goes on, the voice does not.
+  await expect(status).toHaveText(/no voice was heard/, { timeout: 15_000 });
+  await expect(matched).toHaveCount(0);
+
+  await bar.getByRole("button", { name: "Turn the microphone off" }).click();
+  expect(await liveMics(page)).toBe(0);
+  await bar.getByRole("button", { name: "Turn the microphone on" }).click();
+  await expect(status).toHaveText("xià was right.", { timeout: 15_000 });
+  await expect(bar.getByText(/cannot be told apart by voice/)).toBeVisible();
+  await expect(matched).toBeVisible();
+
+  expect(await liveMics(page)).toBe(1);
+  await page.getByRole("button", { name: "Close camera" }).click();
+  await expect.poll(() => liveMics(page)).toBe(0);
+  expect(sent.filter((r) => !/^GET \/(voice-tap\.js|models\/ear\.bin|assets\/|avatars\/|basis\/)/.test(r))).toEqual([]);
+  expect(await page.evaluate(() => (window as unknown as { recorders: number }).recorders)).toBe(0);
+  expect(await kept()).toEqual(before);
+});
+
+test("a voice over a still mouth is noticed", async ({ page }) => {
+  await open(page, { heard: SAID, spoken: cutVoice(0.33, 0.55) });
+  await page.evaluate(() => ((window as unknown as { stillMouth: boolean }).stillMouth = true));
+  await followingFace(page);
+  await choose(page, SAID);
+  await page.getByRole("button", { name: "Practise lips on camera" }).click();
+  await expect(page.getByText("Your face")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await page.getByRole("button", { name: "Turn the microphone on" }).click();
+  await expect(page.getByText("There is a voice, but the mouth did not move.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Matched · continue" })).toHaveCount(0);
+});
+
+test("the camera goes on without the microphone, and a whole sentence can be said", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await open(page, { heard: SAID, voiceDenied: true });
+  await choose(page, SAID);
+  await page.getByRole("button", { name: "Practise lips on camera" }).click();
+  await page.getByRole("button", { name: "Turn the microphone on" }).click();
+  await expect(page.getByRole("alert")).toContainText("Microphone access was denied");
+  await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => !v.paused && v.videoWidth > 0)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+});
+
+test("a whole sentence said before the camera names the syllables to repeat", async ({ page }) => {
+  await open(page, { heard: MEANT, spoken: voice("learner") });
+  await choose(page, MEANT);
+  await page.getByRole("button", { name: "Practise lips on camera" }).click();
+  await page.getByRole("button", { name: "Whole sentence" }).click();
+  await page.getByRole("button", { name: "Turn the microphone on" }).click();
+  await expect(page.getByText("Say these again: 达")).toBeVisible({ timeout: 15_000 });
 });
