@@ -62,25 +62,16 @@ export function VoiceBar({
   const on = voice.state === "on";
   const right = !!answer && isRight(answer);
   const target = focus === null ? syllables.map((s) => s.char).join("") : syllables[focus].pinyin;
-  const line = !on
-    ? hint
-      ? t.needVoice
-      : t.title
-    : voice.speaking
-      ? t.hearing
-      : voice.judging
-        ? t.judging
-        : hint
-          ? t.silent
-          : answer
-            ? wordsFor(all, answer, syllables, focus)
-            : all.work.listening(target);
-  const settled = on && !!answer && !hint && !voice.speaking && !voice.judging;
+  const settled = on && !!answer && !hint;
+  const line = !on ? (hint ? t.needVoice : t.title) : hint ? t.silent : answer ? wordsFor(all, answer, syllables, focus) : all.work.listening(target);
   const alike = settled && right && focus !== null && ALIKE.test(syllables[focus].initial);
+  // The last answer stays in sight while the next try is heard.
+  const note = !on ? t.ask : voice.speaking ? t.hearing : voice.judging ? t.judging : alike ? t.close : t.private;
 
   return (
     <section data-own-keys className="mb-4" aria-label={t.title}>
-      <div className="clinical-card flex items-center gap-4 p-3 sm:p-4">
+      {/* Of one height, so that the two mouths below do not jump. */}
+      <div className="clinical-card flex items-center gap-4 p-3 sm:p-4 min-h-32 sm:min-h-24">
         <button
           type="button"
           onClick={() => (on ? voice.stop() : void voice.start())}
@@ -100,10 +91,10 @@ export function VoiceBar({
           )}
         </button>
         <div className="min-w-0">
-          <p role="status" className={cn("font-stamp text-lg leading-snug", settled && (right ? "text-success" : "text-signal-600"))}>
+          <p role="status" className={cn("font-stamp text-base sm:text-lg leading-snug", settled && (right ? "text-success" : "text-signal-600"))}>
             {line}
           </p>
-          <p className="mt-0.5 text-sm text-fg/60">{!on ? t.ask : alike ? t.close : t.private}</p>
+          <p className="mt-0.5 text-sm text-fg/60">{note}</p>
         </div>
       </div>
       {voice.fault && (

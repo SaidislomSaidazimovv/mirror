@@ -931,13 +931,17 @@ test("in the mirror a mouth without a voice is not a match, and the voice stays 
   expect(await liveMics(page)).toBe(0);
   await bar.getByRole("button", { name: "Turn the microphone on" }).click();
   await expect(status).toHaveText("xià was right.", { timeout: 15_000 });
-  await expect(bar.getByText(/cannot be told apart by voice/)).toBeVisible();
+  const height = async () => (await bar.boundingBox())!.height;
+  const settled = await height();
+  await expect(bar.getByText(/not told apart for certain/)).toBeVisible();
   await expect(matched).toBeVisible();
+
+  expect(await height()).toBe(settled);
 
   expect(await liveMics(page)).toBe(1);
   await page.getByRole("button", { name: "Close camera" }).click();
   await expect.poll(() => liveMics(page)).toBe(0);
-  expect(sent.filter((r) => !/^GET \/(voice-tap\.js|models\/ear\.bin|assets\/|avatars\/|basis\/)/.test(r))).toEqual([]);
+  expect(sent.filter((r) => !/^GET \/(voice-tap\.js|models\/(ear|words)\.bin|assets\/|avatars\/|basis\/)/.test(r))).toEqual([]);
   expect(await page.evaluate(() => (window as unknown as { recorders: number }).recorders)).toBe(0);
   expect(await kept()).toEqual(before);
 });

@@ -14,6 +14,8 @@ function ear(): Worker {
 
 /** Fetches the networks while the learner is still reading. */
 export const warmEar = () => ear().postMessage("warm");
+/** And the one that knows which syllable was said, for the camera. */
+export const warmWords = () => ear().postMessage("warm words");
 
 function ask<K extends EarTask>(task: K, args: EarTasks[K]["ask"]): Promise<EarTasks[K]["answer"]> {
   const id = ++last;

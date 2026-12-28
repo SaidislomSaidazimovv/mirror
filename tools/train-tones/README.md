@@ -61,6 +61,44 @@ off, which adds 1 to 2 points to "unclear".
 tone is called off in 49% of cases and good in 20%; a melody cut from quick
 speech in 33% and 32%. A low third tone and a short fall are the hardest pair.
 
+## Which syllable was said, before the camera
+
+`web/public/models/words.bin` (1.1 MB) is a larger network for the sounds, used
+only by `web/src/lib/said.ts`. The first one was taught just enough to find where
+a syllable is; `ear.bin` keeps it, because the tones were taught on its edges.
+The new one learned from about 220 native speakers instead of 60, from syllables that stand alone or
+are drawn out, and from the marks three OMPAL teachers gave to every consonant
+and vowel of 28 learners.
+
+On the twelve learners of the exam (4,320 syllables all teachers hear as right,
+155 that most hear as wrong), each syllable cut out and offered alone, with the
+limit set so that 90% of the right ones pass:
+
+| | first network | new network | one teacher against two |
+| --- | --- | --- | --- |
+| wrong ones not accepted | 44% | 55% | 62% |
+| right ones accepted | 90% | 90% | 99% |
+| a random other syllable accepted | 7% | 2% | |
+
+A second round of training did not find more of the wrong ones; more learners
+would. `said.ts` measures the finished code (single syllables as said by a
+native voice, slowly; the rest cut out of sentences). The limits for quick speech
+were chosen on six other learners, those for slow syllables on the same slow
+recordings, so the two "slow and alone" rows may flatter it:
+
+| | accepted | "say it again" | called another |
+| --- | --- | --- | --- |
+| learners, right (310) | 89% | 10% | 1% |
+| learners, another syllable asked for (370) | 2% | 9% | 89% |
+| slow and alone, right (220) | 88% | 11% | 0% |
+| slow and alone, another syllable (220) | 6% | 22% | 72% |
+| far from the microphone, another syllable (65) | 25% | 38% | 37% |
+| a sound close to it, x for sh, z for zh (113 learners) | 37% | 38% | 25% |
+
+So neighbouring consonants are not told apart for certain, which the app says,
+and one should sit near the microphone. A right tone, slow and alone, is called
+good in 97% of 219 and never wrong.
+
 ## Rebuilding
 
 Data, all openly licensed: [THCHS-30](https://huggingface.co/datasets/changelinglab/thchs30-segment)
@@ -94,6 +132,13 @@ python make.py $W o 0 64000 $W/lea.0
 # $W/m_*: links to o and to a part of b, c and d (40,000, 20,000 and 30,000 examples)
 python train.py tones $W m $W/t4.pkl 2 128 $W/t3.pkl    # keep what it saves after the first pass
 python export.py $W/s1.pkl $W/t3.pkl $W/t4.pkl ../../web/public/models/ear.bin
+# the larger sounds network; teachers' marks go into "sure" of the learners' rows, see make.py
+python line_up.py $W $W/s1.pkl $W/aishell.jsonl $W/ai2 0 1
+python make.py $W se 0 160000 $W/thchs.jsonl $W/ai2.0 $W/<learners with "sure">
+python train.py sounds $W se $W/s2.pkl 3 192
+# once more, with edges from s2
+python train.py sounds $W sf $W/s3.pkl 2 192 $W/s2.pkl 1e-3
+python export.py $W/s3.pkl ../../web/public/models/words.bin
 python teachers.py $W $W/lea.0 $W/t3.pkl $W/t4.pkl
 python exam.py $W 350
 python judge.py $W $W/s1.pkl $W/t3.pkl $W/t4.pkl

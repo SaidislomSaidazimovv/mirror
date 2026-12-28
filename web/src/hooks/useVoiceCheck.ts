@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MicFault } from "@/hooks/useRecorder";
-import { listenAloud, warmEar } from "@/lib/ear";
+import { listenAloud, warmWords } from "@/lib/ear";
 import type { Said } from "@/lib/said";
 import { Utterances, type Utterance } from "@/lib/utterances";
 
@@ -101,7 +101,7 @@ export function useVoiceCheck(options: Options): VoiceCheck {
     let stream: MediaStream | null = null;
     let ctx: AudioContext | null = null;
     try {
-      warmEar();
+      warmWords();
       ctx = new AudioContext();
       stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true },

@@ -23,12 +23,18 @@ export interface SaidSyllable {
 
 export type Said = "quiet" | SaidSyllable[];
 
-/** Log chance per frame by which the best other syllable may win. */
-const SOUND_GOOD = -0.9;
-const SOUND_OFF = -2;
+/** Log chance per frame by which the best other syllable may win, in quick
+ *  speech and in a drawn out syllable, where every frame repeats the last.
+ *  The first was chosen on six learners, the second on slow single syllables of
+ *  a native voice: "good" takes nine of ten syllables that all teachers
+ *  hear as right, and "off" blames one of a hundred, as a teacher does. */
+const SOUND_GOOD = [-1, -0.72];
+const SOUND_OFF = [-2.7, -1.9];
+/** Frames a syllable lasts in quick speech and when drawn out. */
+const PACE = [30, 90];
 /** Frames. The networks know the length syllables have in sentences; a drawn
  *  out one is squeezed to this before they hear it. */
-const LONGEST = 60;
+const LONGEST = { sounds: 90, tones: 60 };
 /** Frames of silence kept on either side. */
 const REST = 30;
 
@@ -48,7 +54,9 @@ function chance(heard: Float32Array[], units: number[]): number {
 function soundVerdict(heard: Float32Array[], units: number[], frames: number): Verdict {
   const asked = chance(heard, units);
   const behind = (asked - Math.max(...SYLLABLES.map((s) => chance(heard, s)))) / frames;
-  return behind >= SOUND_GOOD ? "good" : behind < SOUND_OFF ? "off" : "unsure";
+  const slow = Math.min(1, Math.max(0, (frames - PACE[0]) / (PACE[1] - PACE[0])));
+  const limit = ([quick, drawn]: number[]) => quick + (drawn - quick) * slow;
+  return behind >= limit(SOUND_GOOD) ? "good" : behind < limit(SOUND_OFF) ? "off" : "unsure";
 }
 
 /** Rows from `from` to `to` squeezed to `size`, with a little silence around. */
@@ -91,11 +99,13 @@ export function judge(nets: Nets, asked: Asked[], alone: boolean, sound: Float32
   let spans = lineUp(heard, asked.map((a) => a.units));
   if (!spans) return "quiet";
   let line = melody;
+  let frames = 0;
   if (alone) {
     const [a, b] = widen(spans, loudness(sound))[0].map((s) => Math.round(s * 100));
-    const size = Math.min(LONGEST, b - a);
     const from = Math.min(a, REST);
-    heard = sounds(nets, squeeze(mel, a, b, size));
+    frames = Math.min(LONGEST.sounds, b - a);
+    heard = sounds(nets, squeeze(mel, a, b, frames));
+    const size = Math.min(LONGEST.tones, b - a);
     line = squeeze(melody, a, b, size);
     spans = [[from / 100, (from + size) / 100]];
   }
@@ -103,7 +113,7 @@ export function judge(nets: Nets, asked: Asked[], alone: boolean, sound: Float32
   return spans.map(([a, b]: Span, i) => {
     const [from, to] = [Math.round(a * 100), Math.round(b * 100)];
     // Alone, the silence around it belongs to the comparison.
-    const sound = soundVerdict(alone ? heard : heard.slice(from, to), asked[i].units, to - from);
+    const sound = soundVerdict(alone ? heard : heard.slice(from, to), asked[i].units, frames || to - from);
     if (sound === "off") return { sound, tone: null, heard: null };
     const verdicts = asked[i].tones.map((t) => verdictOf(odds[i], t));
     return {

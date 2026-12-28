@@ -20,22 +20,35 @@ export type EarJob = { [K in EarTask]: { id: number; task: K; ask: EarTasks[K]["
 export type EarAnswer = { id: number; answer?: EarTasks[EarTask]["answer"]; error?: string };
 
 // Listening takes up to a second on a phone; here it does not freeze the page.
-let nets: Promise<Nets> | null = null;
-const load = async () => {
-  const res = await fetch("/models/ear.bin");
-  if (!res.ok) throw new Error(`ear.bin: ${res.status}`);
+const load = async (file: string) => {
+  const res = await fetch(`/models/${file}`);
+  if (!res.ok) throw new Error(`${file}: ${res.status}`);
   return readNets(await res.arrayBuffer());
 };
+/** Fetched once; a dropped connection is retried next time. */
+const once = (get: () => Promise<Nets>) => {
+  let nets: Promise<Nets> | null = null;
+  return () => {
+    nets ??= get();
+    nets.catch(() => (nets = null));
+    return nets;
+  };
+};
+const ear = once(() => load("ear.bin"));
+/** The same tones, with a larger network for which syllable was said. Only the
+ *  camera needs it. */
+const words = once(async () => {
+  const [{ tones }, { sounds }] = await Promise.all([ear(), load("words.bin")]);
+  return { sounds, tones };
+});
 
-self.onmessage = async ({ data }: MessageEvent<EarJob | "warm">) => {
-  if (data !== "warm" && data.task === "correct") {
+self.onmessage = async ({ data }: MessageEvent<EarJob | "warm" | "warm words">) => {
+  if (typeof data !== "string" && data.task === "correct") {
     // Needs no network, so it also works where they did not load.
     return self.postMessage(await run(data.id, () => correctTone(...data.ask)));
   }
-  nets ??= load();
-  nets.catch(() => (nets = null)); // a dropped connection is retried next time
-  if (data === "warm") return;
-  const ready = nets;
+  const ready = data === "warm words" || (typeof data !== "string" && data.task === "said") ? words() : ear();
+  if (typeof data === "string") return;
   self.postMessage(
     await run(data.id, async () => {
       if (data.task === "said") return listenTo(await ready, ...data.ask);

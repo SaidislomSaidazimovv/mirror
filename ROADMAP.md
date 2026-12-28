@@ -21,6 +21,8 @@ Bunga bog'liq emas, hozir ham ishlaydi: tuzatilgan tonni o'z yozuvida eshitish.
 - [x] Sozlamalar: tillar, yozuvlarni saqlash roziligi, hammasini o'chirish
 - [x] Supabase'ni ulash (`mirror` loyihasi, Frankfurt; jadval `supabase/migrations` da)
 - [x] Kirish kodi, natijalarni qurilmalar orasida birlashtirish, chiqish, hisobni o'chirish
+- [x] Mirror ovozni ham eshitadi: ovozsiz qimirlagan og'iz "mos keldi" bo'lmaydi; ovoz faqat qurilmada tekshiriladi, saqlanmaydi, yuborilmaydi
+- [ ] Mirror ovoz tekshiruvini o'qituvchi darajasiga yetkazish (o'lchovlar `tools/train-tones/README.md` da). Endi o'qitish emas, ko'proq o'quvchi yozuvi kerak, ayniqsa o'zbek va rus tillilar
 - [ ] Google orqali kirishni yoqish (quyida). Egasi keyinroqqa qoldirdi; ungacha profilga hech kim kira olmaydi
 - [ ] Pochta havolasi orqali kirishni yoqish (quyida)
 - [ ] Tuzatilgan ovozning tabiiyligini tinglovchilar bilan tekshirish

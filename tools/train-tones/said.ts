@@ -10,7 +10,8 @@ import { SYLLABLES, UNITS, unitsOf } from "@/lib/units";
 import { SENTENCES } from "@/data/sentences";
 
 const [work, single, part = "0", parts = "1", minutes = "1"] = process.argv.slice(2);
-const nets = readNets(new Uint8Array(fs.readFileSync("../../web/public/models/ear.bin")).buffer as ArrayBuffer);
+const file = (name: string) => readNets(new Uint8Array(fs.readFileSync(`../../web/public/models/${name}`)).buffer as ArrayBuffer);
+const nets = { ...file("ear.bin"), sounds: file("words.bin").sounds };
 const wav = (path: string) => {
   const b = fs.readFileSync(path);
   return Float32Array.from({ length: (b.length - 44) >> 1 }, (_, i) => b.readInt16LE(44 + i * 2) / 32768);
@@ -37,10 +38,11 @@ function alone(x: Float32Array, a: number, b: number) {
 
 const answer = (said: Said) => (said === "quiet" ? said : said[0].sound);
 
-function ask(name: string, x: Float32Array, units: number[], tone: number, right = 1) {
+function ask(name: string, x: Float32Array, units: number[], tone: number, right = 1, sure = [1, 1]) {
   if (!tone) return;
   const said = judge(nets, [{ units, tones: [tone] }], true, x);
-  if (right > 0.6) add(`${name}: right syllable`, answer(said));
+  if (sure.every((s) => s === 1)) add(`${name}: right syllable`, answer(said));
+  if (sure.includes(-1)) add(`${name}: syllable teachers call wrong`, answer(said));
   if (said !== "quiet" && said[0].tone) {
     if (right > 0.6) add(`${name}: right tone`, said[0].tone);
     if (right < 0.4) add(`${name}: wrong tone`, said[0].tone);
@@ -69,10 +71,10 @@ go(mine(fs.readdirSync(single)), until(12), (file) => {
   const x = wav(`${single}/${file}`);
   ask("slow and alone", alone(x, 0, x.length / 16000), units, Number(m[3]));
 });
-go(mine(lines("lea.jsonl").filter((q) => q.use === "exam")), until(24), (q) => {
+go(mine(lines("lea3.jsonl").filter((q) => q.use === "exam")), until(24), (q) => {
   const x = wav(`${work}/wav/${q.id}.wav`);
   q.spans.forEach((s: number[], k: number) => {
-    if (random() < (q.right[k] < 0.4 ? 1 : 0.2)) ask("learners, cut out", alone(x, s[0], s[s.length - 1]), q.units[k], q.tones[k], q.right[k]);
+    if (random() < (q.right[k] < 0.4 || q.sure?.[k].includes(-1) ? 1 : 0.2)) ask("learners, cut out", alone(x, s[0], s[s.length - 1]), q.units[k], q.tones[k], q.right[k], q.sure?.[k] ?? [0, 0]);
   });
 });
 const exam = JSON.parse(fs.readFileSync(`${work}/exam.json`, "utf8")).map((q: object, i: number) => ({ ...q, i }));

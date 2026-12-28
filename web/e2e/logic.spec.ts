@@ -155,9 +155,11 @@ test("a wrong tone is found in a real voice, right ones are left alone", () => {
   expect(judge(SAID, learner.slice(0, 3000))).toBe("quiet");
 });
 
+const words = { ...nets, sounds: readNets(new Uint8Array(readFileSync("public/models/words.bin")).buffer).sounds };
+
 test("before the camera only the syllable asked for is accepted", () => {
   const heard = (index: number | null, sound: Float32Array, text = SAID) => {
-    const said = listenTo(nets, text, index, sound);
+    const said = listenTo(words, text, index, sound);
     return typeof said === "string" ? said : said.map((s) => `${s.sound} ${s.tone}`);
   };
   const alone = (from: number, to: number) => {
@@ -211,7 +213,8 @@ test("a running microphone is cut into utterances, and nothing older is held", (
 test("a voice belongs to a mouth that moved", () => {
   const mouth = (open: (t: number) => number) => Array.from({ length: 90 }, (_, i) => ({ t: i / 30, open: open(i / 30) }));
   expect(mouthMoved(mouth((t) => 0.05 + 0.04 * Math.sin(t * 6)), 1, 1.6)).toBe(true);
-  expect(mouthMoved(mouth(() => 0.05), 1, 1.6)).toBe(false);
+  expect(mouthMoved(mouth(() => 0.05), 1, 1.6)).toBe(true); // held open
+  expect(mouthMoved(mouth(() => 0.005), 1, 1.6)).toBe(false);
   expect(mouthMoved(mouth((t) => (t < 0.5 ? 0.1 * t : 0)), 1.7, 2.2)).toBe(false); // moved, but earlier
   expect(mouthMoved([], 1, 1.6)).toBeNull();
 });
