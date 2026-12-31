@@ -1044,6 +1044,7 @@ test("the first page tells its story in films, and its voices can be heard", asy
   await page.getByRole("button", { name: "Listen" }).first().click();
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
   // Each chapter plays its own part of the film and rests at its end.
+  for (const language of ["uz", "en"]) await page.getByRole("combobox").selectOption(language); // and does so in any language
   const story = page.getByRole("region", { name: "You speak" });
   const film = story.locator("video");
   for (const [title, end] of [["You speak", 2.04], ["The wrong tone shows", 3.96], ["Set right in your own voice", 5.92], ["You speak", 2.04]] as const) {
