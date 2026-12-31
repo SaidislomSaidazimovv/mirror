@@ -6,6 +6,7 @@ import { readNets } from "../src/lib/nets";
 import { outcomeOf } from "../src/lib/outcome";
 import { cutSyllable, onClip, scoreTake, scoreTones, warpToModel, type ToneReport, type Verdict } from "../src/lib/toneScore";
 import { correctTone } from "../src/lib/voice";
+import { EXAMPLE } from "../src/components/ToneExample";
 import { SYLLABLES, UNITS, unitsOf } from "../src/lib/units";
 import { SENTENCES } from "../src/data/sentences";
 import { DICTIONARIES } from "../src/i18n";
@@ -126,6 +127,18 @@ const hiss = (x: Float32Array, level: number) => {
   let seed = 1;
   return x.map((v) => v + ((seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5) * level);
 };
+
+test("the example on the first page is what Mirror really measures", () => {
+  for (const { url, heard, verdict, span } of [EXAMPLE.wrong, EXAMPLE.right]) {
+    const b = readFileSync(`public${url}`);
+    const sound = Float32Array.from({ length: (b.length - 44) >> 1 }, (_, i) => b.readInt16LE(44 + i * 2) / 32768);
+    const r = scoreTones(nets, EXAMPLE.hanzi, sound, null);
+    if (typeof r === "string") throw new Error(r);
+    expect(r.results.map((x) => x.verdict)).toEqual(r.results.map((_, i) => (i === EXAMPLE.index ? verdict : "good")));
+    expect(r.results[EXAMPLE.index].heard).toBe(heard);
+    r.results[EXAMPLE.index].you.forEach((at, i) => expect(at).toBeCloseTo(span[i], 1));
+  }
+});
 
 test("a wrong tone is found in a real voice, right ones are left alone", () => {
   const judge = (text: string, sound = learner) => {
@@ -347,7 +360,7 @@ test("no interface text is empty or left in English", () => {
         ? Object.entries(v).flatMap(([k, x]) => flat(x, `${path}.${k}`))
         : [];
   const en = new Map(flat(DICTIONARIES.en));
-  const shared = /provider\.huggingface|tips\.1\.1/; // a product name and "~30 cm"
+  const shared = /provider\.huggingface|tips\.1\.1|figures\.\d\.0/; // a product name, "~30 cm" and numbers
   for (const language of ["uz", "ru"] as const) {
     const words = flat(DICTIONARIES[language]);
     expect(words.length).toBe(en.size);

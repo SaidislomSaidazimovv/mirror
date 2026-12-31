@@ -46,14 +46,14 @@ export function SentencePrompt({ allowSwitch = true }: { allowSwitch?: boolean }
 
   return (
     <div className="text-center">
-      <div className={cn("flex items-center sm:justify-center gap-2 mb-6 h-9 sm:h-auto", !allowSwitch && "justify-center")}>
+      <div className={cn("flex items-center sm:justify-center gap-2 mb-6 h-11 sm:h-auto", !allowSwitch && "justify-center")}>
         {isCustom ? (
           <>
             <Badge variant="signal">{t.sentence.yours}</Badge>
             <button
               type="button"
               onClick={() => setSentenceId(defaultSentence.id)}
-              className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 hover:text-fg inline-flex items-center gap-1.5 transition-colors"
+              className="font-data text-micro uppercase tracking-[0.22em] text-fg/60 hover:text-fg min-h-10 inline-flex items-center gap-1.5 transition-colors"
             >
               <X className="h-3 w-3" />
               {t.sentence.toDefaults}
@@ -94,7 +94,7 @@ function Arrow({ to, onClick, className }: { to: "previous" | "next"; onClick: (
   const t = useT().sentence;
   const Icon = to === "previous" ? ChevronLeft : ChevronRight;
   return (
-    <button type="button" onClick={onClick} aria-label={t[to]} className={cn("text-fg/60 hover:text-fg/80 transition-colors p-2 md:p-1", className)}>
+    <button type="button" onClick={onClick} aria-label={t[to]} className={cn("text-fg/60 hover:text-fg/80 transition-colors p-2.5", className)}>
       <Icon className="h-6 w-6" />
     </button>
   );

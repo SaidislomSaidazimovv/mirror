@@ -493,9 +493,7 @@ export function GoldenStage({ onContinue, onRetry, onOwnVoice }: Props) {
                   type="button"
                   onClick={() => setPlaybackRate(rate)}
                   className={cn(
-                    // h-9 (36px) on mobile + h-7 on md
-                    // keeps the desktop instrument density intact.
-                    "font-data text-[11px] tabular-nums uppercase tracking-widest h-9 md:h-7 min-w-11 px-2.5 md:px-2 border transition-colors duration-150",
+                    "font-data text-[11px] tabular-nums uppercase tracking-widest h-10 min-w-11 px-2.5 md:px-2 border transition-colors duration-150",
                     playbackRate === rate
                       ? "border-gold text-gold bg-gold/5"
                       : "border-line text-fg/50 hover:text-fg hover:border-fg/30"

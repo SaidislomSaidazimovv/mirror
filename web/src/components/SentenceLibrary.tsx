@@ -91,7 +91,7 @@ export function SentenceLibrary({ open, onClose, onNew }: Props) {
                   <h2 className="font-stamp text-2xl leading-tight">{t.library.title}</h2>
                   <p className="font-data text-sm text-fg/60 mt-1">{t.library.intro}</p>
                 </div>
-                <button type="button" onClick={onClose} className="p-2 -m-2 text-fg/60 hover:text-fg" aria-label={t.common.close}>
+                <button type="button" onClick={onClose} className="p-3 -m-3 text-fg/60 hover:text-fg" aria-label={t.common.close}>
                   <X className="h-5 w-5" />
                 </button>
               </div>
@@ -103,7 +103,7 @@ export function SentenceLibrary({ open, onClose, onNew }: Props) {
                     aria-pressed={topic === name}
                     onClick={() => setTopic(name)}
                     className={cn(
-                      "font-stamp text-sm h-9 px-3 border transition-colors",
+                      "font-stamp text-sm h-10 px-3 border transition-colors",
                       topic === name ? "bg-fg text-bg border-fg" : "border-line text-fg/70 hover:text-fg hover:border-fg/30"
                     )}
                   >

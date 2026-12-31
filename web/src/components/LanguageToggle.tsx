@@ -27,7 +27,7 @@ export function LanguageToggle() {
             key={code}
             onClick={() => setL1(code)}
             className={cn(
-              "font-stamp uppercase tracking-tighter text-xs px-4 h-9 transition-colors",
+              "font-stamp uppercase tracking-tighter text-xs px-4 h-10 transition-colors",
               active ? "bg-fg text-bg" : "text-fg/60 hover:text-fg"
             )}
             aria-pressed={active}

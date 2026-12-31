@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Welcome } from "@/components/AccountCard";
+import { Welcome } from "@/components/Welcome";
 import { Header, PlainHeader } from "@/components/Header";
 import { StageView } from "@/components/StageView";
 import { IdleStage } from "@/components/stages/IdleStage";
@@ -75,6 +75,10 @@ function modelClip(voiceId: string, hanzi: string, token?: string): Promise<Mode
 /** Mirror opens to those who have signed in; others see what it is and the way in. */
 export default function App() {
   useEffect(startAccount, []);
+  const language = useSession((s) => s.uiLanguage);
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
   const { signedIn, checking } = useAccount();
   // An earlier sign-in is trusted while it is being picked up, so nothing flickers.
   if (signedIn || (checking && !returning)) return <Practice />;
@@ -84,9 +88,6 @@ export default function App() {
 function Practice() {
   const session = useSession();
   const t = useT();
-  useEffect(() => {
-    document.documentElement.lang = session.uiLanguage;
-  }, [session.uiLanguage]);
   const [mode, setMode] = useState<Mode>("main");
   const { setCanClone } = session;
   useEffect(() => {
@@ -618,7 +619,7 @@ function Practice() {
             ? "mirror"
             : null;
   return (
-    <div className="min-h-screen flex flex-col bg-bg text-fg">
+    <div className="min-h-dvh flex flex-col bg-bg text-fg">
       <Header
         at={place}
         onGo={(to) => {

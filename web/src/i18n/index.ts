@@ -106,7 +106,12 @@ export interface Dictionary {
   /** `parts`: a heading and its paragraphs. */
   privacy: Record<"title" | "updated" | "lead" | "contact" | "contactBody" | "back", string> & { parts: [string, string[]][] };
   /** `agree`: what comes before the link, and the link. */
-  welcome: Record<"title" | "lead", string> & { agree: Pair };
+  welcome: Record<"title" | "lead" | "start" | "safe", string> & {
+    agree: Pair;
+    example: Record<"title" | "line" | "wrong" | "right" | "playWrong" | "playRight" | "source", string>;
+    /** Figures from tools/train-tones/README.md. */
+    proof: { title: string; figures: [value: string, what: string][]; note: string };
+  };
   resolved: Record<"over" | "seal" | "note" | "next" | "again" | "save", string> & {
     loop: (n: string) => string;
     rows: Record<"speak" | "diagnose" | "tones" | "golden" | "mirror", Pair>;

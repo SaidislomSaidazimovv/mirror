@@ -306,6 +306,25 @@ export const uz: Dictionary = {
   welcome: {
     title: "Xitoycha talaffuzingiz aslida qanday eshitilishini biling",
     lead: "Mirror aytgan har bir bo'g'in va toningizni o'lchaydi, qaysi biri xato chiqqanini ko'rsatadi va to'g'ri chiqadigan bo'lguncha qaytaradi.",
+    start: "Kirishga o'tish",
+    safe: "Ovoz yozuvlaringiz serverimizda saqlanmaydi, hisob va natijalarni istalgan payt o'chirishingiz mumkin.",
+    example: {
+      title: "Bitta ton: xato va to'g'ri",
+      line: "Yozuvdan o'lchangan ovoz ohangi",
+      wrong: "大 2-tonda chiqdi. 4-ton kerak.",
+      right: "大 4-tonda: to'g'ri.",
+      playWrong: "Xatosini eshitish", playRight: "To'g'risini eshitish",
+      source: "Ochiq THCHS-30 to'plamidan, xitoy tilida so'zlashuvchi odam yozuvi. Birinchisida 大 tonini Mirror ataylab o'zgartirgan.",
+    },
+    proof: {
+      title: "Ustozlar bahosi bilan solishtirilgan",
+      figures: [
+        ["89%", "uchala ustoz ham xato degan tonlardan shunchasini Mirror xato yoki noaniq deb ko'rsatadi"],
+        ["6%", "uchala ustoz ham to'g'ri degan tonlardan shunchasini Mirror adashib xato deydi"],
+        ["3 910", "bo'g'in solishtirildi, ularni 12 o'quvchi aytgan"],
+      ],
+      note: "Bu o'quvchilarning ona tili fransuzcha. Ona tili boshqa bo'lganlarda aniqlik hali o'lchanmagan.",
+    },
     agree: ["Davom etsangiz, rozi bo'lasiz: ", "maxfiylik siyosati"],
   },
   resolved: {

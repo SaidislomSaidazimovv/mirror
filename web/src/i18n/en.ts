@@ -306,6 +306,25 @@ export const en: Dictionary = {
   welcome: {
     title: "Hear what your Mandarin really sounds like",
     lead: "Mirror measures every syllable and tone you say, shows which one went wrong and brings it back until it stays right.",
+    start: "To sign in",
+    safe: "Your recordings are not kept on our server, and you can delete your account and results at any time.",
+    example: {
+      title: "One tone, wrong and right",
+      line: "The melody of the voice, measured from the recording",
+      wrong: "大 came out in tone 2. It needs tone 4.",
+      right: "大 in tone 4: correct.",
+      playWrong: "Hear it wrong", playRight: "Hear it right",
+      source: "A native speaker's recording from the open THCHS-30 corpus. In the first one Mirror changed the tone of 大 on purpose.",
+    },
+    proof: {
+      title: "Checked against teachers",
+      figures: [
+        ["89%", "of the tones that three teachers all called wrong are pointed out by Mirror as wrong or unclear"],
+        ["6%", "of the tones that all of them called right are called wrong by mistake"],
+        ["3,910", "syllables by 12 learners were compared"],
+      ],
+      note: "These learners speak French. How well it does with other first languages has not been measured yet.",
+    },
     agree: ["By continuing you agree to the ", "privacy policy"],
   },
   resolved: {

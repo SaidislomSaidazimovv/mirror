@@ -11,6 +11,8 @@ import { clean, merge, resultsOf, useProgress } from "@/lib/progress";
 const URL_ = "https://glfngasafkjiumghjvch.supabase.co";
 const KEY = "sb_publishable_AWKhJKetpPX9i92vOELHnw_kTxy1W2q";
 const SESSION = "mirror-account";
+/** Where Google keeps profile pictures; the content policy lets in no other place. */
+const PICTURES = "https://lh3.googleusercontent.com/";
 /** Supabase only mails its own team until a mail service is connected. */
 const MAIL = import.meta.env.VITE_MAIL_LOGIN === "on";
 
@@ -21,6 +23,9 @@ export interface Ways {
 
 interface Account {
   email: string | null;
+  /** As Google gives them; null for those who came by mail. */
+  name: string | null;
+  picture: string | null;
   signedIn: boolean;
   /** An earlier sign-in is still being picked up, so it is not known yet. */
   checking: boolean;
@@ -46,7 +51,7 @@ function known(): boolean {
 }
 
 export const useAccount = create<Account>(() => ({
-  email: null, signedIn: false, checking: returning || known(), sync: "saving", failed: false,
+  email: null, name: null, picture: null, signedIn: false, checking: returning || known(), sync: "saving", failed: false,
 }));
 
 function auth(): Promise<AuthClient> {
@@ -165,7 +170,14 @@ let user: string | null = null;
 
 function entered(session: Session | null) {
   // Without a connection an old session cannot be renewed; it is kept, and so is the learner's way in.
-  useAccount.setState({ signedIn: !!session || known(), checking: false, email: session?.user.email ?? null });
+  const about = session?.user.user_metadata ?? {};
+  useAccount.setState({
+    signedIn: !!session || known(),
+    checking: false,
+    email: session?.user.email ?? null,
+    name: typeof about.full_name === "string" && about.full_name.trim() ? about.full_name.trim() : null,
+    picture: typeof about.avatar_url === "string" && about.avatar_url.startsWith(PICTURES) ? about.avatar_url : null,
+  });
   const next = session?.user.id ?? null;
   if (next && next !== user) void sync();
   user = next;
