@@ -20,6 +20,8 @@ Every number on screen is measured, and anything unmeasured shows a dash. Speech
 
 ## Privacy
 
+The page learners see is [/privacy](https://mirroraii.vercel.app/privacy); its text is `privacy` in `web/src/i18n`. Keep both true when a service changes.
+
 Mirror keeps no audio on a server. If you allow it, the syllables you find hard are kept on your own device, and you can delete them there. Recordings go to the speech services it uses: the browser's own recognition, OpenAI or Hugging Face, and, once cloning is open and you agree to it, ElevenLabs. A clone is deleted when you close the page, on a best-effort basis. Camera video never leaves your device, and neither does your voice in front of the camera: it is checked there, never recorded, stored or sent. Practice results stay on it too, unless you sign in: then your e-mail address and results are kept in a Supabase database in Frankfurt, where only you can reach them, and you can delete the account in the profile.
 
 ## Run it locally
