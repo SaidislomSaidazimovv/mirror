@@ -24,8 +24,9 @@ Bunga bog'liq emas, hozir ham ishlaydi: tuzatilgan tonni o'z yozuvida eshitish.
 - [x] Mirror ovozni ham eshitadi: ovozsiz qimirlagan og'iz "mos keldi" bo'lmaydi; ovoz faqat qurilmada tekshiriladi, saqlanmaydi, yuborilmaydi
 - [ ] Mirror ovoz tekshiruvini o'qituvchi darajasiga yetkazish (o'lchovlar `tools/train-tones/README.md` da). Endi o'qitish emas, ko'proq o'quvchi yozuvi kerak, ayniqsa o'zbek va rus tillilar
 - [x] Google orqali kirish Supabase'da yoqildi; maxfiylik sahifasi `/privacy`
-- [ ] Google Cloud'da "Publish app": ungacha faqat "Test users" ro'yxatidagilar kira oladi (quyida)
-- [x] Mirror faqat kirgandan keyin ochiladi. Saytga chiqarish "Publish app" dan keyin: aks holda sinov ro'yxatidan tashqari hech kim kira olmaydi
+- [x] Google Cloud'da "Publish app" bosildi: istalgan Google hisobi bilan kirish mumkin
+- [ ] Google'da nom va logotip tekshiruvi: o'tmaguncha kirish oynasida Supabase manzili ko'rinishi mumkin (kirishga xalaqit bermaydi)
+- [x] Mirror faqat kirgandan keyin ochiladi
 - [ ] Obuna (quyida): narx va bepul qism egasi tomonidan tanlanadi
 - [ ] Play Market: sayt o'rnatiladigan ilovaga aylantiriladi (quyida)
 - [ ] Pochta havolasi orqali kirishni yoqish (quyida)
