@@ -4,8 +4,8 @@ import { clearClips } from "@/lib/clips";
 import { clean, merge, resultsOf, useProgress } from "@/lib/progress";
 
 /**
- * An optional account: it keeps the learner's results so that every device
- * shows the same. Recordings never go there. Without it Mirror works as before.
+ * The account Mirror opens with: it keeps the learner's results so that every
+ * device shows the same. Recordings never go there.
  * The key is the public one; the database lets a learner reach only their own row.
  */
 const URL_ = "https://glfngasafkjiumghjvch.supabase.co";
@@ -164,7 +164,8 @@ async function once(): Promise<void> {
 let user: string | null = null;
 
 function entered(session: Session | null) {
-  useAccount.setState({ signedIn: !!session, checking: false, email: session?.user.email ?? null });
+  // Without a connection an old session cannot be renewed; it is kept, and so is the learner's way in.
+  useAccount.setState({ signedIn: !!session || known(), checking: false, email: session?.user.email ?? null });
   const next = session?.user.id ?? null;
   if (next && next !== user) void sync();
   user = next;

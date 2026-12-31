@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Header } from "@/components/Header";
+import { Welcome } from "@/components/AccountCard";
+import { Header, PlainHeader } from "@/components/Header";
 import { StageView } from "@/components/StageView";
 import { IdleStage } from "@/components/stages/IdleStage";
 import { RecordingStage } from "@/components/stages/RecordingStage";
@@ -21,7 +22,7 @@ import { comparePronunciation, mismatchPhoneme, toneName } from "@/lib/pronuncia
 import { activeSentence } from "@/lib/activeSentence";
 import { measureTones, warmEar } from "@/lib/ear";
 import { keepClips } from "@/lib/clips";
-import { returning, startAccount } from "@/lib/account";
+import { returning, startAccount, useAccount } from "@/lib/account";
 import { useProgress } from "@/lib/progress";
 import { useT } from "@/i18n";
 import { DEMO_USER } from "@/data/demoUser";
@@ -71,14 +72,22 @@ function modelClip(voiceId: string, hanzi: string, token?: string): Promise<Mode
   return clip;
 }
 
+/** Mirror opens to those who have signed in; others see what it is and the way in. */
 export default function App() {
+  useEffect(startAccount, []);
+  const { signedIn, checking } = useAccount();
+  // An earlier sign-in is trusted while it is being picked up, so nothing flickers.
+  if (signedIn || (checking && !returning)) return <Practice />;
+  return checking ? <PlainHeader /> : <Welcome />;
+}
+
+function Practice() {
   const session = useSession();
   const t = useT();
   useEffect(() => {
     document.documentElement.lang = session.uiLanguage;
   }, [session.uiLanguage]);
-  const [mode, setMode] = useState<Mode>(returning ? "profile" : "main");
-  useEffect(startAccount, []);
+  const [mode, setMode] = useState<Mode>("main");
   const { setCanClone } = session;
   useEffect(() => {
     api.canClone().then(setCanClone, () => undefined);

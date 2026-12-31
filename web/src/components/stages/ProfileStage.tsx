@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
-import { AccountCard, SignIn } from "@/components/AccountCard";
+import { AccountCard } from "@/components/AccountCard";
 import { ForgetAll } from "@/components/ForgetAll";
 import { KeepVoice } from "@/components/KeepVoice";
 import { useT } from "@/i18n";
-import { useAccount } from "@/lib/account";
 import { L1_LABELS, type L1 } from "@/lib/demoData";
 import { dueKeys, useProgress } from "@/lib/progress";
 import { cn } from "@/lib/utils";
@@ -11,14 +10,8 @@ import { useSession, type TutorLanguage } from "@/store/session";
 
 const LANGUAGES: Record<TutorLanguage, string> = { uz: "O'zbek", ru: "Русский", en: "English" };
 
-/** Only for those who are signed in; everyone else is asked to sign in first. */
-export function ProfileStage() {
-  const { signedIn, checking } = useAccount();
-  return signedIn ? <Profile /> : checking ? <div className="min-h-[50vh]" aria-busy /> : <SignIn />;
-}
-
 /** The learner's results at a glance and everything they can choose. */
-function Profile() {
+export function ProfileStage() {
   const t = useT();
   const p = t.profile;
   const { tones, sentences, syllables } = useProgress();

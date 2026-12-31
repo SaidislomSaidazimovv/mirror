@@ -265,7 +265,6 @@ export const en: Dictionary = {
   profile: {
     title: "Profile", account: "Account", notYet: "Not available yet.",
     signIn: "Sign in", closed: "Signing in is not open yet.",
-    why: "Your profile, results and settings open once you sign in. The results are the same on your phone and computer. You can practise without signing in.",
     stored: "The account holds your e-mail address and your results. Voice recordings are not sent there.",
     google: "Continue with Google", mail: "Sign in by e-mail", send: "Send a link",
     sent: (email) => `We sent a link to ${email}. Open it in this browser.`,
@@ -281,37 +280,33 @@ export const en: Dictionary = {
     voiceNow: "A tone set right can already be heard in your own recording, right after your result.",
   },
   privacy: {
-    title: "Privacy", updated: "In force since December 31, 2026", back: "Back to Mirror",
-    lead: "Mirror has no adverts, no tracking and no visitor statistics. Nothing about you is sold. You can practise without an account.",
+    title: "Privacy policy", updated: "In force since December 31, 2026", back: "Back to Mirror",
+    lead: "Mirror helps you practise Mandarin pronunciation. This page says what data it uses and why.",
     parts: [
-      ["If you sign in with Google", [
-        "Google gives Mirror your e-mail address, your name and the address of your profile picture. They serve only to recognise your account; Mirror shows only your e-mail.",
-        "Your results are kept with the account: the sentences you practised, your own ones included, your tones and the syllables you find hard. This is so that all your devices show the same.",
-        "All of it is in a Supabase database in Frankfurt. Other learners cannot reach it. It is not used for adverts or for training models.",
+      ["What we collect", [
+        "Account: the e-mail address, name and picture address that Google gives us.",
+        "Practice: the sentences you practised, your tone results and hard syllables.",
+        "Technical: your IP address, as on any website.",
       ]],
-      ["When you record a sentence", [
-        "Your browser's own speech recognition listens first. Depending on the browser, it may send the sound to its maker, such as Google or Apple.",
-        "If the browser does not recognise the sentence, the recording goes through our server to OpenAI or Hugging Face to be turned into text. Our server does not keep it. Those companies handle it under their own rules.",
-        "Tones are measured on your device.",
+      ["What it is for", [
+        "To let you in, to show the same results on all your devices and to choose your next practice. We do not sell data and do not use it for advertising.",
       ]],
-      ["In front of the camera", [
-        "The camera picture never leaves your device. The voice checked in Mirror does not either: it is not stored and not sent anywhere.",
+      ["Voice and camera", [
+        "To turn a recorded sentence into text, it may be processed by your browser's speech service, OpenAI or Hugging Face. We do not store recordings on our servers. The camera picture and the voice check in front of it stay on your device.",
       ]],
-      ["Text that is sent", [
-        "For advice, the sentence, what was recognised and your first language go to OpenAI or Google Gemini. A sentence you write yourself goes to OpenAI to be translated. The sentence also goes to ElevenLabs, which reads it out as the model voice. Your name and e-mail are not sent with them.",
+      ["Who processes data for us", [
+        "Supabase (accounts, in Germany), Vercel (hosting), OpenAI, Google Gemini and Hugging Face (speech and advice), ElevenLabs (model voice). Each gets only what its part needs; the speech, advice and voice services never get your e-mail.",
       ]],
-      ["What stays on your device", [
-        "Your settings and results are kept in your browser. Recordings of your hard syllables are kept there only if you allow it, and they are never sent anywhere.",
-      ]],
-      ["Who else sees a visit", [
-        "The site runs on Vercel; its fonts come from Google and Fontshare, and the face model for the camera from Google and jsDelivr. Like any website, they see your IP address when something is loaded. Our server also uses it briefly to limit too many requests.",
-      ]],
-      ["Deleting your data", [
-        "In the profile, \"Delete account\" removes the account and the results in it for good. \"Delete results and recordings\" clears this device, and your account too if you are signed in.",
-        "You can also withdraw Mirror's access in your Google account.",
+      ["Keeping and deleting", [
+        "Data is kept while you have an account and is sent over an encrypted connection. \"Delete account\" in the profile deletes the account and its results for good.",
       ]],
     ],
-    contact: "Questions", contactBody: "Write to the address shown on Google's sign-in screen, or open an issue on GitHub. Issues are public, so leave out personal details.",
+    contact: "Contact", contactBody: "Write to the support address shown on Google's sign-in screen.",
+  },
+  welcome: {
+    title: "Hear what your Mandarin really sounds like",
+    lead: "Mirror measures every syllable and tone you say, shows which one went wrong and brings it back until it stays right.",
+    agree: ["By continuing you agree to the ", "privacy policy"],
   },
   resolved: {
     loop: (n) => `Loop ${n} · resolved`,
@@ -326,6 +321,6 @@ export const en: Dictionary = {
     even: "Your tones are even. Keep going.",
     collecting: "A few more sentences and this will show which tone needs work.",
     go: "Practise it", more: "Next sentence",
-    forget: "Clear my results", private: "Kept only in this browser.",
+    forget: "Clear my results", private: "Kept in your account.",
   },
 };

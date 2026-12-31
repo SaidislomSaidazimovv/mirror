@@ -265,7 +265,6 @@ export const uz: Dictionary = {
   profile: {
     title: "Profil", account: "Hisob", notYet: "Hali mavjud emas.",
     signIn: "Kirish", closed: "Kirish hali ochilmagan.",
-    why: "Profil, natijalar va sozlamalar kirganingizdan keyin ochiladi. Natijalar telefon va kompyuterda bir xil turadi. Mashq qilish uchun kirish shart emas.",
     stored: "Hisobda pochtangiz va natijalaringiz saqlanadi. Ovoz yozuvlari u yerga yuborilmaydi.",
     google: "Google orqali kirish", mail: "Pochta orqali kirish", send: "Havola yuborish",
     sent: (email) => `${email} manziliga havola yubordik. Uni shu brauzerda oching.`,
@@ -281,37 +280,33 @@ export const uz: Dictionary = {
     voiceNow: "Tuzatilgan tonni o'z yozuvingizda hozir ham eshitasiz: u natijadan keyin chiqadi.",
   },
   privacy: {
-    title: "Maxfiylik", updated: "2026-yil 31-dekabrdan amal qiladi", back: "Mirror'ga qaytish",
-    lead: "Mirror'da reklama, kuzatuv va tashrif statistikasi yo'q. Siz haqingizdagi hech narsa sotilmaydi. Hisobsiz ham mashq qilish mumkin.",
+    title: "Maxfiylik siyosati", updated: "2026-yil 31-dekabrdan amal qiladi", back: "Mirror'ga qaytish",
+    lead: "Mirror xitoycha talaffuzni mashq qilishga yordam beradi. Bu sahifada qaysi ma'lumot nima uchun ishlatilishi yozilgan.",
     parts: [
-      ["Google orqali kirsangiz", [
-        "Google Mirror'ga pochtangiz, ismingiz va profil rasmingiz manzilini beradi. Ular faqat hisobingizni tanish uchun kerak; Mirror faqat pochtangizni ko'rsatadi.",
-        "Hisobda natijalaringiz saqlanadi: mashq qilgan gaplaringiz, o'zingiz yozganlari ham, tonlaringiz va sizga qiyin bo'g'inlar. Bu hamma qurilmangizda natija bir xil turishi uchun kerak.",
-        "Bularning hammasi Frankfurtdagi Supabase bazasida turadi. Boshqa o'quvchilar ularga kira olmaydi. Ular reklama uchun ham, model o'qitish uchun ham ishlatilmaydi.",
+      ["Nimani yig'amiz", [
+        "Hisob: Google beradigan pochta, ism va rasm manzili.",
+        "Mashq: mashq qilgan gaplaringiz, ton natijalari va qiyin bo'g'inlar.",
+        "Texnik: har qanday saytdagi kabi IP manzil.",
       ]],
-      ["Gapni yozganingizda", [
-        "Avval brauzeringizning o'z nutq tanishi tinglaydi. Brauzerga qarab, u ovozni o'z ishlab chiqaruvchisiga, masalan Google yoki Apple'ga yuborishi mumkin.",
-        "Brauzer gapni taniy olmasa, yozuv matnga aylantirish uchun serverimiz orqali OpenAI yoki Hugging Face'ga boradi. Serverimiz uni saqlamaydi. Bu kompaniyalar uni o'z qoidalariga ko'ra ishlaydi.",
-        "Tonlar qurilmangizning o'zida o'lchanadi.",
+      ["Nima uchun", [
+        "Sizni tanish, natijalarni hamma qurilmangizda bir xil ko'rsatish va keyingi mashqni tanlash uchun. Ma'lumotni sotmaymiz va reklama uchun ishlatmaymiz.",
       ]],
-      ["Kamera oldida", [
-        "Kamera tasviri qurilmangizdan chiqmaydi. Mirror'da tekshirilgan ovoz ham chiqmaydi: saqlanmaydi va hech qayerga yuborilmaydi.",
+      ["Ovoz va kamera", [
+        "Yozilgan gapni matnga aylantirish uchun uni brauzeringizning nutq xizmati, OpenAI yoki Hugging Face qayta ishlashi mumkin. Yozuvlarni serverimizda saqlamaymiz. Kamera tasviri va kamera oldidagi ovoz tekshiruvi qurilmangizdan chiqmaydi.",
       ]],
-      ["Yuboriladigan matn", [
-        "Maslahat uchun gap, tanilgan matn va ona tilingiz OpenAI yoki Google Gemini'ga boradi. O'zingiz yozgan gap tarjima uchun OpenAI'ga boradi. Gap namuna ovozda o'qilishi uchun ElevenLabs'ga ham boradi. Ular bilan ismingiz va pochtangiz yuborilmaydi.",
+      ["Ma'lumotni kim qayta ishlaydi", [
+        "Supabase (hisoblar, Germaniyada), Vercel (sayt serveri), OpenAI, Google Gemini va Hugging Face (nutq va maslahat), ElevenLabs (namuna ovoz). Har biri faqat o'z ishiga keragini oladi; nutq, maslahat va ovoz xizmatlariga pochtangiz berilmaydi.",
       ]],
-      ["Qurilmangizda qoladigani", [
-        "Sozlama va natijalar brauzeringizda saqlanadi. Qiyin bo'g'inlaringiz yozuvi faqat ruxsat bersangiz saqlanadi va hech qayerga yuborilmaydi.",
-      ]],
-      ["Tashrifni yana kim ko'radi", [
-        "Sayt Vercel'da ishlaydi; shriftlar Google va Fontshare'dan, kamera uchun yuz modeli Google va jsDelivr'dan yuklanadi. Har qanday saytdagi kabi, yuklash paytida ular IP manzilingizni ko'radi. Serverimiz ham haddan ko'p so'rovni cheklash uchun undan qisqa vaqt foydalanadi.",
-      ]],
-      ["Ma'lumotni o'chirish", [
-        "Profildagi «Hisobni o'chirish» hisobni va undagi natijalarni butunlay o'chiradi. «Natija va yozuvlarni o'chirish» shu qurilmani, kirgan bo'lsangiz hisobingizni ham tozalaydi.",
-        "Mirror'ga berilgan ruxsatni Google hisobingizda ham bekor qilishingiz mumkin.",
+      ["Saqlash va o'chirish", [
+        "Ma'lumot hisobingiz bor paytda saqlanadi va shifrlangan aloqa orqali uzatiladi. Profildagi «Hisobni o'chirish» hisobni va undagi natijalarni butunlay o'chiradi.",
       ]],
     ],
-    contact: "Savollar", contactBody: "Google'ning kirish oynasida ko'rsatilgan manzilga yozing yoki GitHub'da murojaat oching. U yerdagi murojaatlar hammaga ko'rinadi, shaxsiy ma'lumot yozmang.",
+    contact: "Aloqa", contactBody: "Google'ning kirish oynasida ko'rsatilgan yordam manziliga yozing.",
+  },
+  welcome: {
+    title: "Xitoycha talaffuzingiz aslida qanday eshitilishini biling",
+    lead: "Mirror aytgan har bir bo'g'in va toningizni o'lchaydi, qaysi biri xato chiqqanini ko'rsatadi va to'g'ri chiqadigan bo'lguncha qaytaradi.",
+    agree: ["Davom etsangiz, rozi bo'lasiz: ", "maxfiylik siyosati"],
   },
   resolved: {
     loop: (n) => `${n}-urinish · natija`,
@@ -326,6 +321,6 @@ export const uz: Dictionary = {
     even: "Tonlaringiz bir tekis. Davom eting.",
     collecting: "Yana bir necha gap o'qing, shunda qaysi ton ustida ishlash kerakligi ko'rinadi.",
     go: "Shuni mashq qilish", more: "Keyingi gap",
-    forget: "Natijalarni o'chirish", private: "Faqat shu brauzerda saqlanadi.",
+    forget: "Natijalarni o'chirish", private: "Hisobingizda saqlanadi.",
   },
 };
