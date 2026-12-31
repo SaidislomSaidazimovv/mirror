@@ -1,26 +1,36 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { PlainHeader } from "@/components/Header";
+import { HowItWorks } from "@/components/HowItWorks";
 import { useT } from "@/i18n";
 import { deleteAccount, signOut, sync, useAccount, ways, withGoogle, withMail, type Ways } from "@/lib/account";
 
-/** All that someone without an account sees in place of the profile. */
-export function SignIn() {
-  const p = useT().profile;
+/** All that someone without an account sees: what Mirror does and the way in. */
+export function Welcome() {
+  const t = useT();
+  const w = t.welcome;
   return (
-    <div className="container py-8 sm:py-12">
-      <div className="max-w-xl mx-auto">
-        <h1 className="font-stamp text-3xl sm:text-5xl leading-tight">{p.signIn}</h1>
-        <section className="clinical-card p-5 sm:p-8 mt-6 sm:mt-8" aria-label={p.signIn}>
-          <p className="leading-relaxed">{p.why}</p>
-          <SignInWays />
-        </section>
-      </div>
+    <div className="min-h-screen bg-bg text-fg">
+      <PlainHeader />
+      <main className="container py-8 sm:py-16">
+        <div className="max-w-5xl mx-auto grid gap-8 lg:gap-12 lg:grid-cols-[3fr_2fr] lg:items-start">
+          <div className="min-w-0">
+            <h1 className="font-stamp text-[1.7rem] sm:text-5xl leading-tight [overflow-wrap:anywhere]">{w.title}</h1>
+            <p className="mt-4 sm:text-lg leading-relaxed">{w.lead}</p>
+            <section className="clinical-card p-5 sm:p-8 mt-6 sm:mt-8" aria-label={t.profile.signIn}>
+              <SignInWays />
+            </section>
+          </div>
+          <HowItWorks />
+        </div>
+      </main>
     </div>
   );
 }
 
 function SignInWays() {
-  const p = useT().profile;
+  const t = useT();
+  const p = t.profile;
   const [open, setOpen] = useState<Ways | "asking" | "unreachable">("asking");
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"ready" | "busy" | "sent" | "failed">("ready");
@@ -46,18 +56,17 @@ function SignInWays() {
   if (open === "unreachable")
     return (
       <>
-        <p className="mt-4 text-sm font-semibold">{p.unreachable}</p>
+        <p className="text-sm font-semibold">{p.unreachable}</p>
         <Button variant="outline" size="sm" className="mt-4" onClick={ask}>
           {p.retry}
         </Button>
       </>
     );
   if (!open.google && !open.mail)
-    return <p className="mt-4 text-sm font-semibold">{p.closed}</p>;
+    return <p className="text-sm font-semibold">{p.closed}</p>;
   return (
     <>
-      <p className="mt-2 text-sm text-fg/60 leading-relaxed">{p.stored}</p>
-      <div className="mt-5 flex flex-col gap-5">
+      <div className="flex flex-col gap-5">
         {open.google && (
           <Button className="self-start" disabled={state === "busy"} onClick={() => run(withGoogle, "busy")}>
             {p.google}
@@ -87,6 +96,10 @@ function SignInWays() {
       </div>
       <p role="status" className="mt-4 text-sm empty:hidden">
         {state === "sent" ? p.sent(email.trim()) : state === "failed" || cameBack ? p.failed : ""}
+      </p>
+      <p className="mt-4 text-sm text-fg/60">
+        {t.welcome.agree[0]}
+        <a href="/privacy" className="underline underline-offset-4 hover:text-fg">{t.welcome.agree[1]}</a>
       </p>
     </>
   );

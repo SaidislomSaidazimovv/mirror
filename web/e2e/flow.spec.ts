@@ -20,14 +20,27 @@ interface Options {
   /** The same for later recordings, in order. */
   takes?: string[];
   synth?: Record<string, unknown>;
+  /** Not signed in; everyone else is, as Mirror opens only to them. */
+  guest?: boolean;
   /** Whether the server copies voices; on unless a test says otherwise. */
   cloning?: boolean;
+}
+
+/** What the account server hands out for a learner. */
+function sessionOf(sub: string) {
+  const part = (x: object) => Buffer.from(JSON.stringify(x)).toString("base64url");
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const access_token = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub, exp })}.c2ln`;
+  const user = { id: sub, email: `${sub}@example.com`, aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "" };
+  return { access_token, refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: exp, user };
 }
 
 type Call = { path: string; body: Record<string, unknown> };
 
 async function open(page: Page, o: Options): Promise<Call[]> {
   const calls: Call[] = [];
+  if (!o.guest)
+    await page.addInitScript((session) => localStorage.setItem("mirror-account", session), JSON.stringify(sessionOf("learner-a")));
   await page.addInitScript((o) => {
     const w = window as unknown as Record<string, unknown>;
     const streams: MediaStream[] = [];
@@ -680,21 +693,24 @@ test("the profile shows measured results, and its settings are kept", async ({ p
     const state = { tones: { 1: [1, 1], 2: [0, 1], 3: [], 4: [] }, sentences: { 我喜欢学中文: { ok: 3, of: 4, at: 1 } }, syllables, keepVoice: false };
     localStorage.setItem("mirror-progress", JSON.stringify({ state, version: 1 }));
   });
-  await open(page, { heard: HERO });
+  await open(page, { heard: HERO, guest: true });
   const server: Server = { google: false };
   await accounts(page, server);
   const results = page.getByRole("region", { name: "Your results" });
-  // Without signing in there is no profile: no results, no settings, only the way in.
-  await page.getByRole("button", { name: "Sign in" }).click();
+  // Without signing in there is only the way in: no exercise, no profile, and Space records nothing.
   await expect(page.getByText("Signing in is not open yet.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hear what your Mandarin really sounds like" })).toBeVisible();
+  await expect(mic(page)).toHaveCount(0);
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await page.keyboard.press("Space");
+  expect(await liveMics(page)).toBe(0);
   await expect(results).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Settings" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Delete results and recordings" })).toHaveCount(0);
   server.google = true;
   await page.reload();
-  await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "Continue with Google" }).click();
+  await page.getByRole("button", { name: "Profile" }).click();
   await expect(results).toContainText("75%");
   await expect(results).toContainText("of the last 4 measured");
   await expect(results).toContainText("1 due today");
@@ -724,7 +740,7 @@ interface Server {
   requests?: string[];
 }
 
-/** Stands in for Supabase. Call after open(): the later route wins. */
+/** Stands in for Supabase. Call after open(): the later route wins. Starts the page anew. */
 async function accounts(page: Page, server: Server) {
   server.rows ??= {};
   server.requests ??= [];
@@ -747,11 +763,7 @@ async function accounts(page: Page, server: Server) {
     }
     if (at === "token") {
       const sub = server.who ?? "learner-a";
-      const part = (x: object) => Buffer.from(JSON.stringify(x)).toString("base64url");
-      const exp = Math.floor(Date.now() / 1000) + 3600;
-      const access_token = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub, exp })}.c2ln`;
-      const user = { id: sub, email: `${sub}@example.com`, aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "" };
-      return json({ access_token, refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: exp, user });
+      return json(sessionOf(sub));
     }
     if (at === "progress" && request.method() === "GET") return json(who in rows ? [{ data: rows[who] }] : []);
     if (at === "progress") {
@@ -766,6 +778,7 @@ async function accounts(page: Page, server: Server) {
     }
     return json({});
   });
+  await page.reload();
 }
 
 const measured = (tones: Record<number, number[]>, at: number, sentence = HERO) => ({
@@ -782,12 +795,13 @@ const seed = (page: Page, state: object) =>
 test("signing in joins the results of two devices, and a deletion reaches both", async ({ page, browser }) => {
   const server: Server = { rows: { "learner-a": measured({ 2: [0, 0] }, 1000, "你好") } };
   await seed(page, measured({ 1: [1, 1] }, 2000));
-  await open(page, { heard: HERO });
+  await open(page, { heard: HERO, guest: true });
   await accounts(page, server);
-  // Nobody who has no account talks to the account server.
-  expect(server.requests).toEqual([]);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  // Before signing in the account server is only asked which ways in are open.
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  expect(new Set(server.requests)).toEqual(new Set(["GET /auth/v1/settings"]));
   await page.getByRole("button", { name: "Continue with Google" }).click();
+  await page.getByRole("button", { name: "Profile" }).click();
 
   const account = page.getByRole("region", { name: "Account" });
   await expect(account).toContainText("learner-a@example.com");
@@ -800,10 +814,10 @@ test("signing in joins the results of two devices, and a deletion reaches both",
 
   // A second device, with nothing on it yet.
   const other = await (await browser.newContext({ locale: "en-US" })).newPage();
-  await open(other, { heard: HERO });
+  await open(other, { heard: HERO, guest: true });
   await accounts(other, server);
-  await other.getByRole("button", { name: "Sign in" }).click();
   await other.getByRole("button", { name: "Continue with Google" }).click();
+  await other.getByRole("button", { name: "Profile" }).click();
   await expect(other.getByRole("region", { name: "Your results" })).toContainText("of the last 4 measured");
 
   // Signed in, results are deleted from the account, so the other device drops them too.
@@ -820,16 +834,17 @@ test("signing in joins the results of two devices, and a deletion reaches both",
 test("results of one learner never reach another's account on a shared device", async ({ page }) => {
   const server: Server = { who: "learner-a", rows: { "learner-b": measured({ 3: [1] }, 500, "谢谢") } };
   await seed(page, measured({ 1: [1, 1] }, 2000));
-  await open(page, { heard: HERO });
+  await open(page, { heard: HERO, guest: true });
   await accounts(page, server);
-  await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "Continue with Google" }).click();
+  await page.getByRole("button", { name: "Profile" }).click();
   await expect(page.getByText("Your results are saved in your account.")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("region", { name: "Your results" })).toHaveCount(0);
 
   server.who = "learner-b";
   await page.getByRole("button", { name: "Continue with Google" }).click();
+  await page.getByRole("button", { name: "Profile" }).click();
   await expect(page.getByText("learner-b@example.com")).toBeVisible();
   await expect(page.getByRole("region", { name: "Your results" })).toContainText("of the last 1 measured");
   expect(server.rows!["learner-b"]).toMatchObject({ tones: { 1: [], 3: [1] } });
@@ -847,14 +862,16 @@ test("results of one learner never reach another's account on a shared device", 
 test("the account says when the server is out of reach, and a link can come by e-mail", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   const server: Server = { down: true, google: false, mail: true };
-  await open(page, { heard: HERO });
+  await open(page, { heard: HERO, guest: true });
   await accounts(page, server);
-  await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("The server did not answer.")).toBeVisible();
   server.down = false;
   await page.getByRole("button", { name: "Try again" }).click();
   await page.getByLabel("Sign in by e-mail").fill("me@example.com");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  for (const language of ["ru", "uz", "en"]) {
+    await page.getByRole("combobox").selectOption(language);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), language).toBe(0);
+  }
   await page.getByRole("button", { name: "Send a link" }).click();
   await expect(page.getByText("We sent a link to me@example.com.")).toBeVisible();
   // A refusal comes back in the address; it is said plainly and leaves the address.
@@ -979,22 +996,31 @@ test("a whole sentence said before the camera names the syllables to repeat", as
   await expect(page.getByText("Say these again: 达")).toBeVisible({ timeout: 15_000 });
 });
 
-test("the privacy page opens at its own address, from the first page and before signing in", async ({ page }) => {
+test("the privacy page opens at its own address, before signing in", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await open(page, { heard: HERO });
+  await open(page, { heard: HERO, guest: true });
   await accounts(page, { google: true });
-  const link = page.getByRole("link", { name: "Privacy", exact: true });
+  const link = page.getByRole("link", { name: "privacy policy", exact: true });
   await expect(link).toBeVisible();
-  await page.getByRole("button", { name: "Sign in" }).click();
   await link.click();
   await expect(page).toHaveURL(/\/privacy$/);
-  await expect(page).toHaveTitle("Privacy · Mirror");
-  await expect(page.getByRole("heading", { name: "If you sign in with Google" })).toBeVisible();
-  for (const [language, title] of [["ru", "Конфиденциальность"], ["uz", "Maxfiylik"]]) {
+  await expect(page).toHaveTitle("Privacy policy · Mirror");
+  await expect(page.getByRole("heading", { name: "What we collect" })).toBeVisible();
+  for (const [language, title] of [["ru", "Политика конфиденциальности"], ["uz", "Maxfiylik siyosati"]]) {
     await page.getByRole("combobox").selectOption(language);
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
   }
   await page.getByRole("link", { name: "Mirror'ga qaytish" }).click();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("an earlier sign-in still opens Mirror without a connection", async ({ page }) => {
+  await open(page, { heard: HERO, guest: true });
+  const old = { ...sessionOf("learner-a"), expires_at: 1000 };
+  await page.evaluate((s) => localStorage.setItem("mirror-account", s), JSON.stringify(old));
+  await page.reload();
+  await expect(mic(page)).toBeVisible();
+  await page.waitForTimeout(3000);
+  await expect(mic(page)).toBeVisible();
 });

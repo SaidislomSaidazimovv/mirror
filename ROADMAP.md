@@ -25,6 +25,9 @@ Bunga bog'liq emas, hozir ham ishlaydi: tuzatilgan tonni o'z yozuvida eshitish.
 - [ ] Mirror ovoz tekshiruvini o'qituvchi darajasiga yetkazish (o'lchovlar `tools/train-tones/README.md` da). Endi o'qitish emas, ko'proq o'quvchi yozuvi kerak, ayniqsa o'zbek va rus tillilar
 - [x] Google orqali kirish Supabase'da yoqildi; maxfiylik sahifasi `/privacy`
 - [ ] Google Cloud'da "Publish app": ungacha faqat "Test users" ro'yxatidagilar kira oladi (quyida)
+- [x] Mirror faqat kirgandan keyin ochiladi. Saytga chiqarish "Publish app" dan keyin: aks holda sinov ro'yxatidan tashqari hech kim kira olmaydi
+- [ ] Obuna (quyida): narx va bepul qism egasi tomonidan tanlanadi
+- [ ] Play Market: sayt o'rnatiladigan ilovaga aylantiriladi (quyida)
 - [ ] Pochta havolasi orqali kirishni yoqish (quyida)
 - [ ] Tuzatilgan ovozning tabiiyligini tinglovchilar bilan tekshirish
 - [ ] Aniqlikni xitoy tili o'qituvchilari bilan tekshirib, ochiq e'lon qilish
@@ -41,6 +44,16 @@ Bunga bog'liq emas, hozir ham ishlaydi: tuzatilgan tonni o'z yozuvida eshitish.
 - [ ] O'qituvchi uchun sahifa: o'quvchilarining natijalari, ularning roziligi bilan
 
 Qo'shilmaydi: ball, yulduzcha, liga, xarita, to'liq kurs.
+
+## Obuna va Play Market (2026-yil dekabrda o'rganildi, hali boshlanmagan)
+
+Taklif: oyiga 39 000 so'm, yiliga 299 000 so'm, avval 7 kun bepul sinov. Bu taxmin, sotib olishga tayyorlik hali o'lchanmagan.
+
+- Taqqoslash uchun: HelloChinese Premium 11.99 $/oy yoki 69.99 $/yil (AQSh), ChatGPT Go O'zbekistonda 4–5 $/oy, Yandex Plus 15 999–29 999 so'm/oy, Toshkentda xitoy tili guruhi 450 000 so'mdan.
+- Payme kassasi yuridik shaxs yoki YTT bilan shartnoma talab qiladi; oylik yechib olish uchun Subscribe API alohida yoqtiriladi.
+- Pullik bo'lishidan oldin ElevenLabs'ning pullik tarifi kerak: bepul tarif tijoratga ruxsat bermaydi.
+- Obuna serverda tekshirilishi shart: hozir kirish faqat brauzerda tekshiriladi, `/api` hisobni so'ramaydi.
+- Play Market: shaxsiy hisobda avval 12 kishi 14 kun uzluksiz sinaydi; ilova ichidagi raqamli obuna Google to'lovi orqali o'tadi; hisobni o'chirish uchun veb-sahifa ham kerak.
 
 ## Kirishni yoqish
 

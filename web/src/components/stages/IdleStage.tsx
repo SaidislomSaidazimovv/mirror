@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { motion } from "motion/react";
 import { Camera, Mic, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HowItWorks } from "@/components/HowItWorks";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { MicError } from "@/components/MicError";
 import { SentencePrompt } from "@/components/SentencePrompt";
@@ -116,7 +117,7 @@ export function IdleStage({ onStartRecording, onStartReference, onOpenCamera, mi
           <div className="hairline mb-6" />
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             {/* The steps are for the first visit; later their place is taken by results. */}
-            {practised ? <PracticeCard /> : <BeliefCard />}
+            {practised ? <PracticeCard /> : <HowItWorks />}
             {canClone ? <ReferenceCard state={voice} onStart={onStartReference} /> : <OwnVoiceLater />}
           </div>
         </div>
@@ -160,25 +161,6 @@ function OwnVoiceLater() {
       <div className="font-stamp text-2xl leading-tight mb-2">{t.idle.voice.none}</div>
       <p className="text-sm font-semibold mb-2">{t.profile.notYet}</p>
       <p className="text-fg/60 text-sm font-data leading-relaxed">{t.profile.voiceNow}</p>
-    </div>
-  );
-}
-
-function BeliefCard() {
-  const t = useT().idle;
-  return (
-    <div className="clinical-card clinical-card-interactive p-5">
-      <h2 className="font-data text-[11px] uppercase tracking-[0.2em] text-fg/60 mb-3">{t.how}</h2>
-      <ol className="space-y-2 text-sm font-data text-fg/60 leading-relaxed">
-        {t.howSteps.map(([name, what], i) => (
-          <li key={name} className="flex gap-3">
-            <span className="w-5">0{i + 1}</span>
-            <span>
-              <span className="text-fg">{name}</span> {what}
-            </span>
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }

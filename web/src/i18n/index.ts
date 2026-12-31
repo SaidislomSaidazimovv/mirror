@@ -99,12 +99,14 @@ export interface Dictionary {
   profile: Record<
     | "title" | "signIn" | "closed" | "account" | "notYet" | "results" | "sentences" | "tones" | "hard" | "none" | "settings"
     | "interface" | "tutor" | "voice" | "voiceNow" | "voiceReady"
-    | "why" | "stored" | "google" | "mail" | "send" | "failed" | "unreachable" | "retry" | "saved" | "saving" | "notSaved"
+    | "stored" | "google" | "mail" | "send" | "failed" | "unreachable" | "retry" | "saved" | "saving" | "notSaved"
     | "signOut" | "remove" | "removeSure" | "removeNote" | "forgetAccount",
     string
   > & { sent: (email: string) => string; tonesOf: (n: number) => string; due: (n: number) => string };
   /** `parts`: a heading and its paragraphs. */
   privacy: Record<"title" | "updated" | "lead" | "contact" | "contactBody" | "back", string> & { parts: [string, string[]][] };
+  /** `agree`: what comes before the link, and the link. */
+  welcome: Record<"title" | "lead", string> & { agree: Pair };
   resolved: Record<"over" | "seal" | "note" | "next" | "again" | "save", string> & {
     loop: (n: string) => string;
     rows: Record<"speak" | "diagnose" | "tones" | "golden" | "mirror", Pair>;
