@@ -96,6 +96,9 @@ self.addEventListener("fetch", (event) => {
   // expiry headers) is the right layer for these.
   if (url.pathname.startsWith("/assets/")) return;
 
+  // Films are fetched in ranges, which the cache cannot hold.
+  if (url.pathname.startsWith("/film/")) return;
+
   // Navigation requests: network-first, fallback to cached shell.
   if (req.mode === "navigate") {
     event.respondWith(

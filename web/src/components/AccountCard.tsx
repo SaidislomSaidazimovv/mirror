@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { CircleCheck, CloudOff, LogOut, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
-import { deleteAccount, signOut, sync, useAccount } from "@/lib/account";
+import { deleteAccount, signOut, sync } from "@/lib/account";
+import { useAccount } from "@/lib/auth";
 
 const STATE = { saved: CircleCheck, saving: RefreshCw, failed: CloudOff };
 

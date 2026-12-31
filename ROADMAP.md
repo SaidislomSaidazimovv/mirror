@@ -27,7 +27,7 @@ Bunga bog'liq emas, hozir ham ishlaydi: tuzatilgan tonni o'z yozuvida eshitish.
 - [x] Google Cloud'da "Publish app" bosildi: istalgan Google hisobi bilan kirish mumkin
 - [ ] Google'da nom va logotip tekshiruvi: o'tmaguncha kirish oynasida Supabase manzili ko'rinishi mumkin (kirishga xalaqit bermaydi)
 - [x] Mirror faqat kirgandan keyin ochiladi
-- [x] Kirishdan oldingi sahifa (landing): jonli misol (bitta ton xato va to'g'ri), qanday ishlashi, o'lchangan raqamlar, Google tugmasi
+- [x] Kirishdan oldingi sahifa (landing), oq fonda, 3D filmlar bilan: bosh gapiradi va ovozi chiziqqa aylanadi, xato ton topilib tuzatiladi, to'rt tonni eshitish, og'iz ichi, o'lchangan raqamlar, Google tugmasi. Filmlar `tools/landing-film` da haqiqiy o'lchovdan chiqariladi
 - [x] Profil: Google'dagi ism va rasm, ikonlar; hamma ekran 12 xil telefon va planshet o'lchamida, uch tilda sinaladi (dvigatel Chromium)
 - [ ] Haqiqiy iPhone va iPad'da (Safari) qo'lda ko'rib chiqish
 - [ ] Obuna (quyida): narx va bepul qism egasi tomonidan tanlanadi

@@ -167,27 +167,44 @@ export function MouthView({ syllable, seconds, pause }: { syllable: Syllable; se
         role="img"
         aria-label={`${t.mouth.title}: ${syllable.pinyin}, ${step.letters}. ${cueOf(step.cue)}`}
       >
-        <path d={s.face} fill="#F3D3BC" stroke="#7A4A38" strokeWidth="2" />
-        <path d="M150 58C156 50 172 49 182 57M147 40C158 32 176 32 188 40" fill="none" stroke="#7A4A38" strokeWidth="2.5" strokeLinecap="round" />
         <defs>
+          <linearGradient id={`${shade}skin`} gradientUnits="userSpaceOnUse" x1="70" y1="60" x2="380" y2="220">
+            <stop offset="0" stopColor="#F9DECB" />
+            <stop offset="0.35" stopColor="#EFC4A9" />
+            <stop offset="1" stopColor="#D99F82" />
+          </linearGradient>
+          <linearGradient id={`${shade}flesh`} gradientUnits="userSpaceOnUse" x1="190" y1="130" x2="230" y2="330">
+            <stop offset="0" stopColor="#F29B97" />
+            <stop offset="0.5" stopColor="#E07A78" />
+            <stop offset="1" stopColor="#A94A4F" />
+          </linearGradient>
+          <linearGradient id={`${shade}lip`} gradientUnits="userSpaceOnUse" x1="80" y1="150" x2="124" y2="222">
+            <stop offset="0" stopColor="#E88A82" />
+            <stop offset="1" stopColor="#BC4B4C" />
+          </linearGradient>
+          <linearGradient id={`${shade}tooth`} gradientUnits="userSpaceOnUse" x1="115" y1="0" x2="134" y2="0">
+            <stop offset="0" stopColor="#FFFFFF" />
+            <stop offset="1" stopColor="#DDD5C8" />
+          </linearGradient>
           {/* Above the soft palate the throat belongs to the nose. */}
           <linearGradient id={shade} gradientUnits="userSpaceOnUse" x1="0" y1="102" x2="0" y2="128">
             <stop offset="0" stopColor="#E3A596" />
             <stop offset="1" stopColor="#5B1D22" />
           </linearGradient>
         </defs>
+        <path d={s.face} fill={`url(#${shade}skin)`} />
         <path d={s.hollow} fill="none" stroke="#D27F78" strokeWidth="7" strokeLinejoin="round" />
         <path d={s.hollow} fill={`url(#${shade})`} />
         <path d={s.nose} fill="#E3A596" />
         <path d={s.opening} fill="#5B1D22" />
         <path d={s.lowerGum} fill="#D27F78" />
-        <path d={s.tongue} fill="#F08C8C" stroke="#B73A42" strokeWidth="2.5" strokeLinejoin="round" />
-        <path d={s.surface} fill="none" stroke="#C72E33" strokeWidth="6" strokeLinecap="round" />
+        <path d={s.tongue} fill={`url(#${shade}flesh)`} />
+        <path d={s.surface} fill="none" stroke="#C72E33" strokeWidth="5" strokeLinecap="round" />
         <path d={s.upperGum} fill="#D27F78" />
-        <path d={s.upperTooth} fill="#FFFFFF" stroke="#7A4A38" strokeWidth="1.5" />
-        <path d={s.lowerTooth} fill="#FFFFFF" stroke="#7A4A38" strokeWidth="1.5" />
-        <path d={s.lowerLip} fill="#D9635F" stroke="#7A4A38" strokeWidth="1.5" />
-        <path d={s.upperLip} fill="#D9635F" stroke="#7A4A38" strokeWidth="1.5" />
+        <path d={s.upperTooth} fill={`url(#${shade}tooth)`} />
+        <path d={s.lowerTooth} fill={`url(#${shade}tooth)`} />
+        <path d={s.lowerLip} fill={`url(#${shade}lip)`} />
+        <path d={s.upperLip} fill={`url(#${shade}lip)`} />
         {arrived && step.touch && <circle cx={step.touch[0]} cy={step.touch[1]} r="13" fill="#FFD84D" fillOpacity="0.35" stroke="#FFD84D" strokeWidth="4" />}
         {arrived && (
           <g fill="none" stroke="#1F6FD6" strokeLinecap="round" strokeWidth={step.air === "puff" ? 6 : 4}>

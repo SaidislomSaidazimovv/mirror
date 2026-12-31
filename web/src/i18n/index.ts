@@ -106,11 +106,15 @@ export interface Dictionary {
   /** `parts`: a heading and its paragraphs. */
   privacy: Record<"title" | "updated" | "lead" | "contact" | "contactBody" | "back", string> & { parts: [string, string[]][] };
   /** `agree`: what comes before the link, and the link. */
-  welcome: Record<"title" | "lead" | "start" | "safe", string> & {
+  welcome: Record<"title" | "lead" | "listen" | "stop" | "start" | "safe" | "line" | "end" | "source", string> & {
     agree: Pair;
-    example: Record<"title" | "line" | "wrong" | "right" | "playWrong" | "playRight" | "source", string>;
-    /** Figures from tools/train-tones/README.md. */
-    proof: { title: string; figures: [value: string, what: string][]; note: string };
+    /** Said, found wrong, set right. */
+    story: [Pair, Pair, Pair];
+    /** What dā, dá, dǎ and dà mean. */
+    tones: { title: string; lead: string; words: [string, string, string, string] };
+    mouth: Pair;
+    /** Figures from tools/train-tones/README.md, out of a hundred. */
+    proof: { title: string; figures: [value: number, what: string][]; note: string };
   };
   resolved: Record<"over" | "seal" | "note" | "next" | "again" | "save", string> & {
     loop: (n: string) => string;

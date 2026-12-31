@@ -331,6 +331,7 @@ for (const [width, language] of [[320, "uz"], [320, "ru"], [768, "ru"], [1024, "
       localStorage.setItem("mirror-progress", JSON.stringify({ state: { tones, sentences: {} }, version: 1 }));
     }, language);
     await open(page, { heard: "他的飞机晚点了两个小时" });
+    await expect(page.locator("main .clinical-card")).toHaveCount(2); // the sentence, then what to practise
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(await overflow()).toBe(0);
     await page.locator("main .clinical-card button").last().click();
@@ -699,7 +700,7 @@ test("the profile shows measured results, and its settings are kept", async ({ p
   const results = page.getByRole("region", { name: "Your results" });
   // Without signing in there is only the way in: no exercise, no profile, and Space records nothing.
   await expect(page.getByText("Signing in is not open yet.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Hear what your Mandarin really sounds like" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "See how you sound" })).toBeVisible();
   await expect(mic(page)).toHaveCount(0);
   await expect(page.getByRole("navigation")).toHaveCount(0);
   await page.keyboard.press("Space");
@@ -1025,19 +1026,46 @@ test("an earlier sign-in still opens Mirror without a connection", async ({ page
   await expect(mic(page)).toBeVisible();
 });
 
-test("the first page lets one hear a wrong and a right tone before signing in", async ({ page }) => {
+test("the first page tells its story in films, and its voices can be heard", async ({ page }) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    const heard: string[] = ((window as unknown as { heard: string[] }).heard = []);
+    HTMLMediaElement.prototype.play = function () {
+      if (!this.muted) heard.push(new URL(this.currentSrc || this.src).pathname.replace(/\.(mp4|webm)$/, ""));
+      return play.call(this);
+    };
+  });
   await open(page, { heard: HERO, guest: true });
   await accounts(page, { google: true });
-  const example = page.getByRole("region", { name: "One tone, wrong and right" });
-  await expect(example.getByRole("status")).toContainText("tone 2");
-  await example.getByRole("button", { name: "Hear it right" }).click();
-  await expect(example.getByRole("status")).toContainText("correct");
-  const audio = example.locator("audio");
-  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(0.2);
-  expect(await audio.evaluate((a: HTMLAudioElement) => a.src)).toMatch(/right\.wav$/);
-  await example.getByRole("button", { name: "Hear it wrong" }).click();
-  await expect(example.getByRole("status")).toContainText("tone 2");
-  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.ended), { timeout: 8000 }).toBe(true);
+  // The head speaks without sound by itself, and aloud when asked.
+  const head = page.locator("video").first();
+  const time = (v: typeof head) => v.evaluate((el: HTMLVideoElement) => el.currentTime);
+  await expect.poll(() => time(head)).toBeGreaterThan(0.3);
+  await page.getByRole("button", { name: "Listen" }).first().click();
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  // Each chapter plays its own part of the film and rests at its end.
+  const story = page.getByRole("region", { name: "You speak" });
+  const film = story.locator("video");
+  for (const [title, end] of [["You speak", 2.04], ["The wrong tone shows", 3.96], ["Set right in your own voice", 5.92], ["You speak", 2.04]] as const) {
+    await story.getByRole("heading", { name: title }).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect.poll(() => film.evaluate((el: HTMLVideoElement, end) => el.paused && Math.abs(el.currentTime - end) < 0.2, end), title).toBe(true);
+  }
+  await story.getByRole("button", { name: "Listen" }).first().click();
+  await expect(story.getByRole("button", { name: "Stop" })).toBeVisible();
+  await page.getByRole("button", { name: "dǎ to hit" }).click();
+  expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual(["/film/voice-wide", "/demo/tone/wrong.wav", "/demo/tone/da3.wav"]);
+  // The last button is a way in as well.
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(mic(page)).toBeVisible();
+});
+
+test("without motion the first page shows the finished pictures", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, { heard: HERO, guest: true });
+  await accounts(page, { google: true });
+  const head = page.locator("video").first();
+  await expect(head).toHaveAttribute("poster", /-end\.webp$/);
+  expect(await head.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true);
 });
 
 test("the profile shows who is signed in, with a letter where there is no picture", async ({ page }) => {

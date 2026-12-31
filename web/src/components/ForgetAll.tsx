@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
-import { useAccount } from "@/lib/account";
+import { useAccount } from "@/lib/auth";
 import { clearClips } from "@/lib/clips";
 import { useProgress } from "@/lib/progress";
 

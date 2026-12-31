@@ -6,7 +6,7 @@ import { readNets } from "../src/lib/nets";
 import { outcomeOf } from "../src/lib/outcome";
 import { cutSyllable, onClip, scoreTake, scoreTones, warpToModel, type ToneReport, type Verdict } from "../src/lib/toneScore";
 import { correctTone } from "../src/lib/voice";
-import { EXAMPLE } from "../src/components/ToneExample";
+import voiceLine from "../../tools/landing-film/voice-line.json" with { type: "json" };
 import { SYLLABLES, UNITS, unitsOf } from "../src/lib/units";
 import { SENTENCES } from "../src/data/sentences";
 import { DICTIONARIES } from "../src/i18n";
@@ -128,16 +128,31 @@ const hiss = (x: Float32Array, level: number) => {
   return x.map((v) => v + ((seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5) * level);
 };
 
-test("the example on the first page is what Mirror really measures", () => {
-  for (const { url, heard, verdict, span } of [EXAMPLE.wrong, EXAMPLE.right]) {
-    const b = readFileSync(`public${url}`);
-    const sound = Float32Array.from({ length: (b.length - 44) >> 1 }, (_, i) => b.readInt16LE(44 + i * 2) / 32768);
-    const r = scoreTones(nets, EXAMPLE.hanzi, sound, null);
+test("the first page shows what Mirror really measures", () => {
+  const read = (name: string) => {
+    const b = readFileSync(`public/demo/tone/${name}.wav`);
+    return Float32Array.from({ length: (b.length - 44) >> 1 }, (_, i) => b.readInt16LE(44 + i * 2) / 32768);
+  };
+  for (const [name, heard, verdict] of [["wrong", 2, "off"], ["right", 4, "good"]] as const) {
+    const sound = read(name);
+    const r = scoreTones(nets, SAID, sound, null);
     if (typeof r === "string") throw new Error(r);
-    expect(r.results.map((x) => x.verdict)).toEqual(r.results.map((_, i) => (i === EXAMPLE.index ? verdict : "good")));
-    expect(r.results[EXAMPLE.index].heard).toBe(heard);
-    r.results[EXAMPLE.index].you.forEach((at, i) => expect(at).toBeCloseTo(span[i], 1));
+    expect(r.results.map((x) => x.verdict)).toEqual(r.results.map((_, i) => (i === 4 ? verdict : "good")));
+    expect(r.results[4].heard).toBe(heard);
+    // The drawing is this very recording.
+    const drawn = voiceLine[name];
+    const line = pitchContour(sound);
+    expect(drawn.line).toHaveLength(line.length);
+    line.forEach((p, i) => [p.t, p.st, p.amp].forEach((v, k) => expect(drawn.line[i][k]).toBeCloseTo(v, 1)));
+    r.results.forEach((x, i) => x.you.forEach((t, k) => expect(drawn.spans[i][k]).toBeCloseTo(t, 2)));
   }
+  // The four words are heard as the tones they stand for.
+  const spans = voiceLine.right.spans as Span[];
+  ["搭", "达", "打", "大"].forEach((char, i) => {
+    const take = new Float32Array(48_000);
+    take.set(read(`da${i + 1}`), 16_000);
+    expect(scoreTake(nets, `下雨时节${char}家`, 4, spans, read("right"), take)).toMatchObject({ verdict: "good", heard: i + 1 });
+  });
 });
 
 test("a wrong tone is found in a real voice, right ones are left alone", () => {
