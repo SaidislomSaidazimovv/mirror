@@ -125,7 +125,7 @@ export function Story({ player }: { player: Player }) {
       <ol>
         {story.map(([title, what], i) => (
           <li
-            key={title}
+            key={i} // not the title: another language must leave the watched elements in place
             ref={(el) => void (steps.current[i] = el)}
             className="container wide:pl-6 min-h-[62svh] wide:min-h-svh flex flex-col justify-start pt-8 wide:justify-center wide:pt-0"
           >
