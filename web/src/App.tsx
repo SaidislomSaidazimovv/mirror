@@ -73,6 +73,7 @@ function modelClip(voiceId: string, hanzi: string, token?: string): Promise<Mode
 
 export default function App() {
   const session = useSession();
+  const t = useT();
   useEffect(() => {
     document.documentElement.lang = session.uiLanguage;
   }, [session.uiLanguage]);
@@ -688,6 +689,13 @@ export default function App() {
           <StageView stageKey="error" variant="fade">
             <ErrorView message={session.error ?? ""} onReset={resetAttempt} />
           </StageView>
+        )}
+        {(place === "practice" || place === "profile") && (
+          <footer className="container py-6 text-sm">
+            <a href="/privacy" className="text-fg/60 hover:text-fg underline underline-offset-4 decoration-line">
+              {t.privacy.title}
+            </a>
+          </footer>
         )}
       </main>
     </div>

@@ -14,8 +14,6 @@ const PLACES: Exclude<Place, "profile">[] = ["practice", "mirror", "change"];
  *  header shows its steps instead of the menu. */
 export function Header({ at, onGo }: { at: Place | null; onGo: (to: Place) => void }) {
   const t = useT();
-  const uiLanguage = useSession((s) => s.uiLanguage);
-  const setUiLanguage = useSession((s) => s.setUiLanguage);
   const stage = useSession((s) => s.stage);
   const inside = useAccount((s) => s.signedIn || s.checking);
   const profile = inside ? t.profile.title : t.profile.signIn;
@@ -69,16 +67,7 @@ export function Header({ at, onGo }: { at: Place | null; onGo: (to: Place) => vo
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-current" />
             {t.stage[stage]}
           </Badge>
-          <select
-            value={uiLanguage}
-            onChange={(e) => setUiLanguage(e.target.value as TutorLanguage)}
-            aria-label={t.common.language}
-            className="font-data text-xs tracking-[0.12em] h-9 pl-2 pr-1 border border-line bg-bg text-fg/70 hover:text-fg hover:border-fg/30 cursor-pointer transition-colors"
-          >
-            <option value="uz" title="O'zbek">UZ</option>
-            <option value="ru" title="Русский">RU</option>
-            <option value="en" title="English">EN</option>
-          </select>
+          <LanguageSelect />
           {at && (
             <button
               type="button"
@@ -101,7 +90,25 @@ export function Header({ at, onGo }: { at: Place | null; onGo: (to: Place) => vo
   );
 }
 
-function Wordmark() {
+export function LanguageSelect() {
+  const t = useT();
+  const uiLanguage = useSession((s) => s.uiLanguage);
+  const setUiLanguage = useSession((s) => s.setUiLanguage);
+  return (
+    <select
+      value={uiLanguage}
+      onChange={(e) => setUiLanguage(e.target.value as TutorLanguage)}
+      aria-label={t.common.language}
+      className="font-data text-xs tracking-[0.12em] h-9 pl-2 pr-1 border border-line bg-bg text-fg/70 hover:text-fg hover:border-fg/30 cursor-pointer transition-colors"
+    >
+      <option value="uz" title="O'zbek">UZ</option>
+      <option value="ru" title="Русский">RU</option>
+      <option value="en" title="English">EN</option>
+    </select>
+  );
+}
+
+export function Wordmark() {
   const t = useT();
   // The Mirror AI brand logotype lives in /public as an SVG. We embed
   // it via <img> so colours / gradients render exactly as designed.

@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { MotionConfig } from "motion/react";
 import App from "./App";
+import { Privacy } from "./components/Privacy";
 
 // v02 §2 stack #12 — self-hosted JetBrains Mono via @fontsource so
 // the browser never hits Google Fonts for the data face. Noto Sans
@@ -18,7 +19,7 @@ import "./index.css";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
-      <App />
+      {window.location.pathname.replace(/\/$/, "") === "/privacy" ? <Privacy /> : <App />}
     </MotionConfig>
   </StrictMode>
 );

@@ -280,6 +280,39 @@ export const en: Dictionary = {
     voice: "The model in your voice", voiceReady: "Ready to use. Record your voice on the practice page.",
     voiceNow: "A tone set right can already be heard in your own recording, right after your result.",
   },
+  privacy: {
+    title: "Privacy", updated: "In force since December 31, 2026", back: "Back to Mirror",
+    lead: "Mirror has no adverts, no tracking and no visitor statistics. Nothing about you is sold. You can practise without an account.",
+    parts: [
+      ["If you sign in with Google", [
+        "Google gives Mirror your e-mail address, your name and the address of your profile picture. They serve only to recognise your account; Mirror shows only your e-mail.",
+        "Your results are kept with the account: the sentences you practised, your own ones included, your tones and the syllables you find hard. This is so that all your devices show the same.",
+        "All of it is in a Supabase database in Frankfurt. Other learners cannot reach it. It is not used for adverts or for training models.",
+      ]],
+      ["When you record a sentence", [
+        "Your browser's own speech recognition listens first. Depending on the browser, it may send the sound to its maker, such as Google or Apple.",
+        "If the browser does not recognise the sentence, the recording goes through our server to OpenAI or Hugging Face to be turned into text. Our server does not keep it. Those companies handle it under their own rules.",
+        "Tones are measured on your device.",
+      ]],
+      ["In front of the camera", [
+        "The camera picture never leaves your device. The voice checked in Mirror does not either: it is not stored and not sent anywhere.",
+      ]],
+      ["Text that is sent", [
+        "For advice, the sentence, what was recognised and your first language go to OpenAI or Google Gemini. A sentence you write yourself goes to OpenAI to be translated. The sentence also goes to ElevenLabs, which reads it out as the model voice. Your name and e-mail are not sent with them.",
+      ]],
+      ["What stays on your device", [
+        "Your settings and results are kept in your browser. Recordings of your hard syllables are kept there only if you allow it, and they are never sent anywhere.",
+      ]],
+      ["Who else sees a visit", [
+        "The site runs on Vercel; its fonts come from Google and Fontshare, and the face model for the camera from Google and jsDelivr. Like any website, they see your IP address when something is loaded. Our server also uses it briefly to limit too many requests.",
+      ]],
+      ["Deleting your data", [
+        "In the profile, \"Delete account\" removes the account and the results in it for good. \"Delete results and recordings\" clears this device, and your account too if you are signed in.",
+        "You can also withdraw Mirror's access in your Google account.",
+      ]],
+    ],
+    contact: "Questions", contactBody: "Write to the address shown on Google's sign-in screen, or open an issue on GitHub. Issues are public, so leave out personal details.",
+  },
   resolved: {
     loop: (n) => `Loop ${n} · resolved`,
     rows: { speak: ["Clarity", "engine confidence"], diagnose: ["Syllables", "matched"], tones: ["Tones", "came out right"], golden: ["Model voice", "listened"], mirror: ["Mirror", "best match"] },

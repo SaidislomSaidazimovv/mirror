@@ -23,7 +23,8 @@ Bunga bog'liq emas, hozir ham ishlaydi: tuzatilgan tonni o'z yozuvida eshitish.
 - [x] Kirish kodi, natijalarni qurilmalar orasida birlashtirish, chiqish, hisobni o'chirish
 - [x] Mirror ovozni ham eshitadi: ovozsiz qimirlagan og'iz "mos keldi" bo'lmaydi; ovoz faqat qurilmada tekshiriladi, saqlanmaydi, yuborilmaydi
 - [ ] Mirror ovoz tekshiruvini o'qituvchi darajasiga yetkazish (o'lchovlar `tools/train-tones/README.md` da). Endi o'qitish emas, ko'proq o'quvchi yozuvi kerak, ayniqsa o'zbek va rus tillilar
-- [ ] Google orqali kirishni yoqish (quyida). Egasi keyinroqqa qoldirdi; ungacha profilga hech kim kira olmaydi
+- [x] Google orqali kirish Supabase'da yoqildi; maxfiylik sahifasi `/privacy`
+- [ ] Google Cloud'da "Publish app": ungacha faqat "Test users" ro'yxatidagilar kira oladi (quyida)
 - [ ] Pochta havolasi orqali kirishni yoqish (quyida)
 - [ ] Tuzatilgan ovozning tabiiyligini tinglovchilar bilan tekshirish
 - [ ] Aniqlikni xitoy tili o'qituvchilari bilan tekshirib, ochiq e'lon qilish
@@ -43,7 +44,7 @@ Qo'shilmaydi: ball, yulduzcha, liga, xarita, to'liq kurs.
 
 ## Kirishni yoqish
 
-Kod tayyor. Quyidagilar qilinmaguncha kirish sahifasi "Kirish hali ochilmagan" deb turadi. Kalitlar faqat Supabase sahifasiga yoziladi.
+Kod tayyor. Google yoki pochta yoqilmaguncha kirish sahifasi "Kirish hali ochilmagan" deb turadi. Kalitlar faqat Supabase sahifasiga yoziladi.
 
 **1. Manzil.** Supabase → `mirror` → Authentication → URL Configuration:
 
@@ -55,6 +56,9 @@ Kod tayyor. Quyidagilar qilinmaguncha kirish sahifasi "Kirish hali ochilmagan" d
 1. [Google Cloud Console](https://console.cloud.google.com/auth/clients) da "Web application" turidagi OAuth client ochiladi.
 2. Authorized redirect URI: `https://glfngasafkjiumghjvch.supabase.co/auth/v1/callback`
 3. Client ID va Client Secret Supabase → Authentication → Sign In / Providers → Google ga yoziladi va yoqiladi.
+
+4. Branding: Home page `https://mirroraii.vercel.app`, Privacy policy `https://mirroraii.vercel.app/privacy`, Authorized domains `mirroraii.vercel.app`. Logotip qo'yilmaydi: u Google tekshiruvini talab qiladi.
+5. Audience → "Publish app".
 
 Tugma saytda o'zi chiqadi, qayta chiqarish shart emas.
 

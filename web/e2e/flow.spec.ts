@@ -978,3 +978,23 @@ test("a whole sentence said before the camera names the syllables to repeat", as
   await page.getByRole("button", { name: "Turn the microphone on" }).click();
   await expect(page.getByText("Say these again: 达")).toBeVisible({ timeout: 15_000 });
 });
+
+test("the privacy page opens at its own address, from the first page and before signing in", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await open(page, { heard: HERO });
+  await accounts(page, { google: true });
+  const link = page.getByRole("link", { name: "Privacy", exact: true });
+  await expect(link).toBeVisible();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await link.click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page).toHaveTitle("Privacy · Mirror");
+  await expect(page.getByRole("heading", { name: "If you sign in with Google" })).toBeVisible();
+  for (const [language, title] of [["ru", "Конфиденциальность"], ["uz", "Maxfiylik"]]) {
+    await page.getByRole("combobox").selectOption(language);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  }
+  await page.getByRole("link", { name: "Mirror'ga qaytish" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
