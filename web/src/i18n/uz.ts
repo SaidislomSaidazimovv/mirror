@@ -304,8 +304,28 @@ export const uz: Dictionary = {
     contact: "Aloqa", contactBody: "Google'ning kirish oynasida ko'rsatilgan yordam manziliga yozing.",
   },
   welcome: {
-    title: "Xitoycha talaffuzingiz aslida qanday eshitilishini biling",
-    lead: "Mirror aytgan har bir bo'g'in va toningizni o'lchaydi, qaysi biri xato chiqqanini ko'rsatadi va to'g'ri chiqadigan bo'lguncha qaytaradi.",
+    title: "Talaffuzingizni ko'ring",
+    lead: "Mirror xitoycha har bir tonni o'lchaydi, xatosini topadi va o'z ovozingizda tuzatib beradi.",
+    listen: "Eshitish", stop: "To'xtatish", start: "Boshlash",
+    safe: "Ovoz yozuvlaringiz serverimizda saqlanmaydi. Hisobni istalgan payt o'chirasiz.",
+    line: "Odam gapiradi va ovozi chiziqqa aylanadi: balandligi ohang, qalinligi ovoz kuchi",
+    story: [
+      ["Gapirasiz", "Ovozingiz chiziqqa aylanadi."],
+      ["Xato ton ko'rinadi", "大 oltin chiziqdek pasayishi kerak edi, lekin ko'tarildi."],
+      ["O'z ovozingizda tuzaladi", "Faqat shu bo'g'in o'zgaradi. Endi uni qayta aytasiz."],
+    ],
+    tones: { title: "Bitta bo'g'in. To'rtta so'z.", lead: "Bosing va eshiting.", words: ["o'rnatmoq", "yetmoq", "urmoq", "katta"] },
+    mouth: ["Til qayerda turishini ko'rasiz", "Harfni bosing. Mashqda yonida kameradagi og'zingiz ham turadi."],
+    proof: {
+      title: "Uchta ustoz bilan solishtirdik",
+      figures: [
+        [89, "uchala ustoz xato degan har 100 tondan shunchasini Mirror xato yoki noaniq deb ko'rsatadi"],
+        [6, "uchala ustoz to'g'ri degan har 100 tondan shunchasini Mirror adashib xato deydi"],
+      ],
+      note: "12 o'quvchi, 3 910 bo'g'in. Ularning ona tili fransuzcha, boshqa ona tillarida aniqlik hali o'lchanmagan.",
+    },
+    end: "Endi o'zingiznikini ko'ring",
+    source: "Misoldagi ovozlar xitoy tilida so'zlashuvchi odamlarniki, ochiq THCHS-30 to'plamidan. Xato tonni va yakka bo'g'inlarning tonini Mirror o'zgartirgan.",
     agree: ["Davom etsangiz, rozi bo'lasiz: ", "maxfiylik siyosati"],
   },
   resolved: {

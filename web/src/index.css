@@ -26,6 +26,8 @@
    so the 2-column layout only activates when there is both
    horizontal AND vertical room. */
 @custom-variant tall-screen (@media (min-height: 640px));
+/* Screens wide enough for words and film side by side. */
+@custom-variant wide (@media (min-width: 64rem) and (min-aspect-ratio: 5/4));
 
 @theme {
   /* ───────── Brand colors (v02 §5.2) ─────────
@@ -341,6 +343,22 @@ html {
   outline: 2px solid rgba(229, 72, 77, 0.7); /* signal-red @ 70% */
   outline-offset: 3px;
   border-radius: 4px;
+}
+
+/* iOS zooms the whole page into any field with smaller letters than this. */
+@media (pointer: coarse) {
+  select, textarea, input:not([type="checkbox"]) { font-size: 16px !important; }
+}
+
+/* The first page is pure white, so that its films have no edge. */
+.sheet { --color-bg: #FFFFFF; }
+html.sheet body, html.sheet #root { background: #FFFFFF; }
+
+/* A tone drawn from left to right while it sounds. */
+.tone-drawn { animation: tone-drawn 0.6s cubic-bezier(0.3, 0, 0.4, 1); }
+@keyframes tone-drawn {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
 }
 
 /* Air leaving the mouth in components/MouthView.tsx. */

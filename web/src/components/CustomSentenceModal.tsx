@@ -169,7 +169,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
                 type="button"
                 onClick={() => !loading && onClose()}
                 disabled={loading}
-                className="text-fg/60 hover:text-fg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                className="p-3 -m-3 text-fg/60 hover:text-fg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 aria-label={t.common.close}
               >
                 <X className="h-5 w-5" />
@@ -193,9 +193,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
                       disabled={loading}
                       onClick={() => setSourceL1(opt.value)}
                       className={cn(
-                        // h-9 (36px) tap target on mobile; h-8 keeps
-                        // the desktop dense look.
-                        "font-stamp uppercase tracking-tighter text-xs px-3 h-9 md:h-8 transition-colors disabled:opacity-50",
+                        "font-stamp uppercase tracking-tighter text-xs px-3 h-10 transition-colors disabled:opacity-50",
                         sourceL1 === opt.value
                           ? "bg-fg text-bg"
                           : "text-fg/60 hover:text-fg"

@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToneLine } from "@/components/ToneStaff";
 import { useT } from "@/i18n";
-import { useAccount } from "@/lib/account";
+import { useAccount } from "@/lib/auth";
 import { clearClips } from "@/lib/clips";
 import { DEMO_SENTENCES } from "@/lib/demoData";
 import { nextSentence, useProgress, weakestTone } from "@/lib/progress";

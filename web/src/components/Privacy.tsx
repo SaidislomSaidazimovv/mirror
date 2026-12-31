@@ -13,7 +13,7 @@ export function Privacy() {
     document.documentElement.lang = language;
   }, [p, language]);
   return (
-    <div className="min-h-screen bg-bg text-fg">
+    <div className="min-h-dvh bg-bg text-fg">
       <PlainHeader />
       <main className="container py-8 sm:py-12">
         <article className="max-w-[42rem] mx-auto leading-relaxed">

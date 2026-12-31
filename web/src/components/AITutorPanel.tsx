@@ -62,10 +62,7 @@ export function AITutorPanel() {
                 aria-selected={language === opt.code}
                 onClick={() => handleSwitch(opt.code)}
                 className={cn(
-                  // h-9 (36px) on mobile so the language pills clear the
-                  // touch-target floor; tighter h-7 on md+ where mouse
-                  // precision lets the original clinical density work.
-                  "font-data text-micro uppercase tracking-[0.2em] h-9 md:h-7 px-3 md:px-2.5 border transition-colors duration-150 ease-out",
+                  "font-data text-micro uppercase tracking-[0.2em] h-10 min-w-10 px-3 md:px-2.5 border transition-colors duration-150 ease-out",
                   language === opt.code
                     ? "border-fg text-fg"
                     : "border-line text-fg/60 hover:text-fg/70 hover:border-fg/30"

@@ -27,6 +27,9 @@ Bunga bog'liq emas, hozir ham ishlaydi: tuzatilgan tonni o'z yozuvida eshitish.
 - [x] Google Cloud'da "Publish app" bosildi: istalgan Google hisobi bilan kirish mumkin
 - [ ] Google'da nom va logotip tekshiruvi: o'tmaguncha kirish oynasida Supabase manzili ko'rinishi mumkin (kirishga xalaqit bermaydi)
 - [x] Mirror faqat kirgandan keyin ochiladi
+- [x] Kirishdan oldingi sahifa (landing), oq fonda, 3D filmlar bilan: bosh gapiradi va ovozi chiziqqa aylanadi, xato ton topilib tuzatiladi, to'rt tonni eshitish, og'iz ichi, o'lchangan raqamlar, Google tugmasi. Filmlar `tools/landing-film` da haqiqiy o'lchovdan chiqariladi
+- [x] Profil: Google'dagi ism va rasm, ikonlar; hamma ekran 12 xil telefon va planshet o'lchamida, uch tilda sinaladi (dvigatel Chromium)
+- [ ] Haqiqiy iPhone va iPad'da (Safari) qo'lda ko'rib chiqish
 - [ ] Obuna (quyida): narx va bepul qism egasi tomonidan tanlanadi
 - [ ] Play Market: sayt o'rnatiladigan ilovaga aylantiriladi (quyida)
 - [ ] Pochta havolasi orqali kirishni yoqish (quyida)
@@ -48,7 +51,7 @@ Qo'shilmaydi: ball, yulduzcha, liga, xarita, to'liq kurs.
 
 ## Obuna va Play Market (2026-yil dekabrda o'rganildi, hali boshlanmagan)
 
-Taklif: oyiga 39 000 so'm, yiliga 299 000 so'm, avval 7 kun bepul sinov. Bu taxmin, sotib olishga tayyorlik hali o'lchanmagan.
+Taklif: uchta tarif, Bepul, Pro (oyiga 39 000 so'm) va Max (79 000 so'm), har pullik tarif 1, 3, 6 va 12 oylik, avval 7 kun bepul sinov. Kunlik chegaralar: Bepul 3 gap, Pro 30, Max 100. Max AI ustoz bilan suhbat va haftalik reja tayyor bo'lgandan keyin sotiladi. Narxlar taxmin, sotib olishga tayyorlik hali o'lchanmagan.
 
 - Taqqoslash uchun: HelloChinese Premium 11.99 $/oy yoki 69.99 $/yil (AQSh), ChatGPT Go O'zbekistonda 4–5 $/oy, Yandex Plus 15 999–29 999 so'm/oy, Toshkentda xitoy tili guruhi 450 000 so'mdan.
 - Payme kassasi yuridik shaxs yoki YTT bilan shartnoma talab qiladi; oylik yechib olish uchun Subscribe API alohida yoqtiriladi.

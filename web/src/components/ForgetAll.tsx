@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
-import { useAccount } from "@/lib/account";
+import { useAccount } from "@/lib/auth";
 import { clearClips } from "@/lib/clips";
 import { useProgress } from "@/lib/progress";
 
@@ -16,8 +17,9 @@ export function ForgetAll({ onDone }: { onDone?: () => void }) {
       <button
         type="button"
         onClick={() => setAsking(true)}
-        className="self-start text-sm text-fg/60 hover:text-fg underline underline-offset-4 decoration-line"
+        className="self-start inline-flex items-center gap-2 min-h-11 text-left text-sm text-fg/60 hover:text-fg underline underline-offset-4 decoration-line"
       >
+        <Trash2 className="h-4 w-4 shrink-0" aria-hidden />
         {t.forget}
       </button>
     );
@@ -26,7 +28,7 @@ export function ForgetAll({ onDone }: { onDone?: () => void }) {
       {signedIn && <p className="w-full text-sm">{profile.forgetAccount}</p>}
       <Button
         variant="signal"
-        size="sm"
+        className="h-11"
         onClick={() => {
           clear(signedIn);
           clearClips().catch(() => undefined);
@@ -36,7 +38,7 @@ export function ForgetAll({ onDone }: { onDone?: () => void }) {
       >
         {t.forgetSure}
       </Button>
-      <Button variant="outline" size="sm" onClick={() => setAsking(false)}>
+      <Button variant="outline" className="h-11" onClick={() => setAsking(false)}>
         {t.cancel}
       </Button>
     </div>

@@ -54,7 +54,7 @@ export function IdleStage({ onStartRecording, onStartReference, onOpenCamera, mi
           <button
             type="button"
             onClick={() => setLibraryOpen(true)}
-            className="font-data text-micro uppercase tracking-[0.22em] h-9 px-4 border border-line bg-bg text-fg/70 hover:text-fg hover:border-fg/30 transition-colors flex items-center gap-2 relative z-10"
+            className="font-data text-micro uppercase tracking-[0.22em] h-10 px-4 border border-line bg-bg text-fg/70 hover:text-fg hover:border-fg/30 transition-colors flex items-center gap-2 relative z-10"
           >
             <BookOpen className="h-3.5 w-3.5" /> {t.library.open}
           </button>

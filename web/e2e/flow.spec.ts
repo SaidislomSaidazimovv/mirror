@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { correctTone } from "../src/lib/voice";
 import { jawOpenAt, syllableTrack, trackDuration } from "../src/lib/pinyinToVisemes";
@@ -331,6 +331,7 @@ for (const [width, language] of [[320, "uz"], [320, "ru"], [768, "ru"], [1024, "
       localStorage.setItem("mirror-progress", JSON.stringify({ state: { tones, sentences: {} }, version: 1 }));
     }, language);
     await open(page, { heard: "他的飞机晚点了两个小时" });
+    await expect(page.locator("main .clinical-card")).toHaveCount(2); // the sentence, then what to practise
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(await overflow()).toBe(0);
     await page.locator("main .clinical-card button").last().click();
@@ -699,7 +700,7 @@ test("the profile shows measured results, and its settings are kept", async ({ p
   const results = page.getByRole("region", { name: "Your results" });
   // Without signing in there is only the way in: no exercise, no profile, and Space records nothing.
   await expect(page.getByText("Signing in is not open yet.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Hear what your Mandarin really sounds like" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "See how you sound" })).toBeVisible();
   await expect(mic(page)).toHaveCount(0);
   await expect(page.getByRole("navigation")).toHaveCount(0);
   await page.keyboard.press("Space");
@@ -1024,3 +1025,152 @@ test("an earlier sign-in still opens Mirror without a connection", async ({ page
   await page.waitForTimeout(3000);
   await expect(mic(page)).toBeVisible();
 });
+
+test("the first page tells its story in films, and its voices can be heard", async ({ page }) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    const heard: string[] = ((window as unknown as { heard: string[] }).heard = []);
+    HTMLMediaElement.prototype.play = function () {
+      if (!this.muted) heard.push(new URL(this.currentSrc || this.src).pathname.replace(/\.(mp4|webm)$/, ""));
+      return play.call(this);
+    };
+  });
+  await open(page, { heard: HERO, guest: true });
+  await accounts(page, { google: true });
+  // The head speaks without sound by itself, and aloud when asked.
+  const head = page.locator("video").first();
+  const time = (v: typeof head) => v.evaluate((el: HTMLVideoElement) => el.currentTime);
+  await expect.poll(() => time(head)).toBeGreaterThan(0.3);
+  await page.getByRole("button", { name: "Listen" }).first().click();
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  // Each chapter plays its own part of the film and rests at its end.
+  const story = page.getByRole("region", { name: "You speak" });
+  const film = story.locator("video");
+  for (const [title, end] of [["You speak", 2.04], ["The wrong tone shows", 3.96], ["Set right in your own voice", 5.92], ["You speak", 2.04]] as const) {
+    await story.getByRole("heading", { name: title }).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect.poll(() => film.evaluate((el: HTMLVideoElement, end) => el.paused && Math.abs(el.currentTime - end) < 0.2, end), title).toBe(true);
+  }
+  await story.getByRole("button", { name: "Listen" }).first().click();
+  await expect(story.getByRole("button", { name: "Stop" })).toBeVisible();
+  await page.getByRole("button", { name: "dǎ to hit" }).click();
+  expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual(["/film/voice-wide", "/demo/tone/wrong.wav", "/demo/tone/da3.wav"]);
+  // The last button is a way in as well.
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(mic(page)).toBeVisible();
+});
+
+test("without motion the first page shows the finished pictures", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, { heard: HERO, guest: true });
+  await accounts(page, { google: true });
+  const head = page.locator("video").first();
+  await expect(head).toHaveAttribute("poster", /-end\.webp$/);
+  expect(await head.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true);
+});
+
+test("the profile shows who is signed in, with a letter where there is no picture", async ({ page }) => {
+  await open(page, { heard: HERO, guest: true });
+  await accounts(page, {});
+  const session = sessionOf("learner-a");
+  const as = async (user_metadata: object) => {
+    await page.evaluate((s) => localStorage.setItem("mirror-account", s), JSON.stringify({ ...session, user: { ...session.user, user_metadata } }));
+    await page.reload();
+    await page.getByRole("button", { name: "Profile" }).click();
+  };
+  const card = page.getByRole("region", { name: "Account" });
+  const dot = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><circle cx="4" cy="4" r="4"/></svg>';
+  await page.route("https://lh3.googleusercontent.com/**", (r) => (r.request().url().endsWith("ok") ? r.fulfill({ contentType: "image/svg+xml", body: dot }) : r.abort()));
+  await as({ full_name: "Zarina Karimova", avatar_url: "https://lh3.googleusercontent.com/ok" });
+  await expect(card.getByRole("heading", { name: "Zarina Karimova" })).toBeVisible();
+  await expect(card.locator("img")).toBeVisible();
+  await as({ full_name: "Zarina Karimova", avatar_url: "https://lh3.googleusercontent.com/gone" });
+  await expect(card.getByText("Z", { exact: true })).toBeVisible();
+  await as({ avatar_url: "https://elsewhere.example/x.png" });
+  await expect(card.locator("img")).toHaveCount(0);
+  await expect(card.getByText("learner-a@example.com")).toBeVisible();
+});
+
+// Sizes of real screens, with touch. The engine is Chromium for all of them.
+const DEVICES = [
+  "iPhone SE", "iPhone 17", "iPhone 17 Pro Max", "iPhone 17 landscape", "Galaxy S24", "Galaxy A55", "Galaxy A55 landscape",
+  "Galaxy Z Fold 7 Cover", "Galaxy Z Fold 7", "iPad Mini", "iPad (gen 11) landscape", "Galaxy Tab S9",
+];
+
+/** What is wrong with the page as it stands: cut off, spilling over, too small for a finger. */
+const faults = (page: Page) =>
+  page.evaluate(() => {
+    const wide = document.documentElement.clientWidth;
+    const found = document.documentElement.scrollWidth > wide ? [`page ${document.documentElement.scrollWidth} > ${wide}`] : [];
+    const box = [...document.querySelectorAll("[role=dialog]")].pop() ?? document;
+    for (const el of box.querySelectorAll<HTMLElement>("button, select, input, textarea, a[href], h1, h2, p")) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || r.width === 1 || getComputedStyle(el).visibility === "hidden") continue;
+      if (getComputedStyle(el, "::after").position === "absolute") continue; // its tap area is drawn round it
+      // What lies in a strip that is scrolled sideways on purpose may be out of sight.
+      let up = el.parentElement;
+      while (up && !/auto|scroll/.test(getComputedStyle(up).overflowX)) up = up.parentElement;
+      const strip = up && up.scrollWidth > up.clientWidth;
+      const what = `${el.tagName} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 30)}"`;
+      if (!strip && (r.left < -0.5 || r.right > wide + 0.5)) found.push(`${what} is cut off`);
+      if (el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow !== "ellipsis") found.push(`${what} spills over`);
+      if (el.matches("button, select") && (r.height < 39.5 || r.width < 39.5)) found.push(`${what} is ${Math.round(r.width)}x${Math.round(r.height)}`);
+      if (el.matches("select, textarea, input:not([type=checkbox])") && parseFloat(getComputedStyle(el).fontSize) < 16) found.push(`${what} makes iOS zoom`);
+    }
+    return found;
+  });
+
+for (const name of DEVICES) {
+  test(`everything fits and can be tapped on ${name}`, async ({ browser }) => {
+    test.setTimeout(75_000);
+    const { defaultBrowserType: _, ...device } = devices[name];
+    const context = await browser.newContext({ ...device, baseURL: "http://localhost:4199", serviceWorkers: "block", permissions: ["microphone", "camera"] });
+    const page = await context.newPage();
+    const look = async (where: string) => expect.soft(await faults(page), where).toEqual([]);
+    const languages = async (where: string) => {
+      for (const language of ["ru", "uz", "en"]) {
+        await page.getByRole("combobox").selectOption(language);
+        await look(`${where}, ${language}`);
+      }
+    };
+    await open(page, { heard: MEANT, spoken: voice("learner"), synth: modelVoice, guest: true });
+    await accounts(page, { google: true, mail: true });
+    await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+    await languages("first page");
+    await page.getByRole("button", { name: "Continue with Google" }).click();
+    await expect(mic(page)).toBeVisible();
+    await languages("practice");
+    await page.getByRole("button", { name: "Profile" }).click();
+    await languages("profile");
+    await page.getByRole("navigation").getByRole("button").last().click();
+    await languages("change");
+    await page.getByRole("navigation").getByRole("button").first().click();
+
+    await page.getByRole("button", { name: "Sentences" }).click();
+    await look("sentences");
+    await page.getByRole("button", { name: "Write your own" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(1); // the list has faded out
+    await look("own sentence");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await choose(page, MEANT);
+
+    await mic(page).click({ force: true });
+    await page.waitForTimeout(2800);
+    await languages("recording");
+    await page.getByRole("button", { name: /stop/i }).first().click();
+    await expect(page.getByRole("heading", { name: "Mismatch at 达" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Tone by tone" })).toBeVisible();
+    await languages("result");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("IN MANDARIN.")).toBeVisible();
+    await languages("model voice");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Skip mirror")).toBeVisible();
+    await page.waitForTimeout(500);
+    await languages("mirror");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Practice readout, not an assessment")).toBeVisible();
+    await languages("summary");
+    await context.close();
+  });
+}

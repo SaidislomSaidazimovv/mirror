@@ -1,92 +1,12 @@
-import type { AuthClient as Client, Session } from "@supabase/auth-js";
-import { create } from "zustand";
+import type { Session } from "@supabase/auth-js";
+import { auth, KEY, URL_, useAccount } from "@/lib/auth";
 import { clearClips } from "@/lib/clips";
 import { clean, merge, resultsOf, useProgress } from "@/lib/progress";
 
 /**
- * The account Mirror opens with: it keeps the learner's results so that every
- * device shows the same. Recordings never go there.
- * The key is the public one; the database lets a learner reach only their own row.
+ * What the account keeps: the learner's results, so that every device shows
+ * the same. Recordings never go there.
  */
-const URL_ = "https://glfngasafkjiumghjvch.supabase.co";
-const KEY = "sb_publishable_AWKhJKetpPX9i92vOELHnw_kTxy1W2q";
-const SESSION = "mirror-account";
-/** Supabase only mails its own team until a mail service is connected. */
-const MAIL = import.meta.env.VITE_MAIL_LOGIN === "on";
-
-export interface Ways {
-  google: boolean;
-  mail: boolean;
-}
-
-interface Account {
-  email: string | null;
-  signedIn: boolean;
-  /** An earlier sign-in is still being picked up, so it is not known yet. */
-  checking: boolean;
-  /** Whether what is on this device has reached the account. */
-  sync: "saving" | "saved" | "failed";
-  /** Coming back from Google or from the link in the mail did not work. */
-  failed: boolean;
-}
-
-/** The learner has just come back from Google or from the link in the mail. */
-const query = new URLSearchParams(window.location.search);
-export const returning = query.has("code") || query.has("error_description");
-
-type AuthClient = InstanceType<typeof Client>;
-let client: Promise<AuthClient> | null = null;
-
-function known(): boolean {
-  try {
-    return localStorage.getItem(SESSION) !== null;
-  } catch {
-    return false; // storage is blocked in this browser
-  }
-}
-
-export const useAccount = create<Account>(() => ({
-  email: null, signedIn: false, checking: returning || known(), sync: "saving", failed: false,
-}));
-
-function auth(): Promise<AuthClient> {
-  client ??= import("@supabase/auth-js").then(({ AuthClient }) => {
-    const c = new AuthClient({
-      url: `${URL_}/auth/v1`,
-      headers: { apikey: KEY },
-      storageKey: SESSION,
-      flowType: "pkce",
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true,
-    });
-    // Calling the client inside this callback would lock it, hence the timeout.
-    c.onAuthStateChange((_, session) => void setTimeout(() => entered(session)));
-    return c;
-  });
-  client.catch(() => (client = null));
-  return client;
-}
-
-/** Which ways of signing in are open right now. Throws when the server is out of reach. */
-export async function ways(): Promise<Ways> {
-  const r = await fetch(`${URL_}/auth/v1/settings`, { headers: { apikey: KEY }, signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error(`settings ${r.status}`);
-  const { external } = await r.json();
-  return { google: external?.google === true, mail: MAIL && external?.email === true };
-}
-
-const back = () => `${window.location.origin}/`;
-
-export async function withGoogle(): Promise<void> {
-  const { error } = await (await auth()).signInWithOAuth({ provider: "google", options: { redirectTo: back() } });
-  if (error) throw error;
-}
-
-export async function withMail(email: string): Promise<void> {
-  const { error } = await (await auth()).signInWithOtp({ email, options: { emailRedirectTo: back() } });
-  if (error) throw error;
-}
 
 /** Leaves the results on this device; the next sign-in of someone else replaces them. */
 export async function signOut(): Promise<void> {
@@ -161,29 +81,12 @@ async function once(): Promise<void> {
   }
 }
 
-let user: string | null = null;
-
-function entered(session: Session | null) {
-  // Without a connection an old session cannot be renewed; it is kept, and so is the learner's way in.
-  useAccount.setState({ signedIn: !!session || known(), checking: false, email: session?.user.email ?? null });
-  const next = session?.user.id ?? null;
-  if (next && next !== user) void sync();
-  user = next;
-}
-
-/** Picks up an earlier sign-in. Loads nothing for those who have no account. */
-export function startAccount(): () => void {
-  if (returning || known())
-    auth()
-      .then((c) => c.initialize())
-      .then(({ error }) => {
-        if (!returning) return;
-        useAccount.setState({ failed: !!error || query.has("error_description") });
-        // Neither the one-time code nor the error should stay in the address.
-        window.history.replaceState(null, "", "/");
-      })
-      .catch(() => useAccount.setState({ failed: returning, checking: false }));
-
+/** Keeps this device and the account the same for as long as the app is open. */
+export function startSync(): () => void {
+  if (useAccount.getState().user) void sync();
+  const leave = useAccount.subscribe((s, before) => {
+    if (s.user && s.user !== before.user) void sync();
+  });
   let timer = 0;
   const later = (ms: number) => {
     if (!useAccount.getState().signedIn) return;
@@ -198,6 +101,7 @@ export function startAccount(): () => void {
   document.addEventListener("visibilitychange", seen);
   window.addEventListener("online", online);
   return () => {
+    leave();
     stop();
     clearTimeout(timer);
     document.removeEventListener("visibilitychange", seen);

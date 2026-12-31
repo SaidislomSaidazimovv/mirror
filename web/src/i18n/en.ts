@@ -304,8 +304,28 @@ export const en: Dictionary = {
     contact: "Contact", contactBody: "Write to the support address shown on Google's sign-in screen.",
   },
   welcome: {
-    title: "Hear what your Mandarin really sounds like",
-    lead: "Mirror measures every syllable and tone you say, shows which one went wrong and brings it back until it stays right.",
+    title: "See how you sound",
+    lead: "Mirror measures every tone of your Mandarin, finds the wrong one and sets it right in your own voice.",
+    listen: "Listen", stop: "Stop", start: "Start",
+    safe: "Your recordings are not kept on our server. You can delete your account at any time.",
+    line: "A person speaks and the voice becomes a line: height is the melody, thickness the loudness",
+    story: [
+      ["You speak", "Your voice becomes a line."],
+      ["The wrong tone shows", "大 should have fallen like the gold line, but it rose."],
+      ["Set right in your own voice", "Only that syllable changes. Now say it again."],
+    ],
+    tones: { title: "One syllable. Four words.", lead: "Tap one and listen.", words: ["to put up", "to reach", "to hit", "big"] },
+    mouth: ["You see where the tongue goes", "Tap a letter. In practice your own mouth is beside it on camera."],
+    proof: {
+      title: "We compared it with three teachers",
+      figures: [
+        [89, "of every 100 tones that all three teachers called wrong, Mirror marks as wrong or unclear"],
+        [6, "of every 100 tones that all of them called right, Mirror calls wrong by mistake"],
+      ],
+      note: "12 learners, 3,910 syllables. Their first language is French; how well it does with others has not been measured yet.",
+    },
+    end: "Now see your own",
+    source: "The voices in the examples are native speakers from the open THCHS-30 corpus. Mirror changed the wrong tone and the tones of the single syllables.",
     agree: ["By continuing you agree to the ", "privacy policy"],
   },
   resolved: {

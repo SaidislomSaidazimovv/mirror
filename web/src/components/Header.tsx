@@ -1,4 +1,4 @@
-import { UserRound } from "lucide-react";
+import { Mic, ScanFace, TrendingUp, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { StepIndicator } from "@/components/StepIndicator";
 import { useSession, type TutorLanguage } from "@/store/session";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 export type Place = "practice" | "mirror" | "change" | "profile";
 /** The profile has its own button beside the language. */
 const PLACES: Exclude<Place, "profile">[] = ["practice", "mirror", "change"];
+const ICONS = { practice: Mic, mirror: ScanFace, change: TrendingUp };
 
 /** `at`: which part of the app is open; null inside an exercise, where the
  *  header shows its steps instead of the menu. */
@@ -26,21 +27,25 @@ export function Header({ at, onGo }: { at: Place | null; onGo: (to: Place) => vo
             It needs ~990px beside the badge, hence lg and not md. */}
         {at ? (
           <nav className="flex self-stretch max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-40 max-sm:bg-bg max-sm:border-t max-sm:border-line max-sm:pb-[env(safe-area-inset-bottom)]" aria-label={t.nav.label}>
-            {PLACES.map((p) => (
+            {PLACES.map((p) => {
+              const Icon = ICONS[p];
+              return (
               <button
                 key={p}
                 type="button"
                 aria-current={p === at ? "page" : undefined}
                 onClick={() => p !== at && onGo(p)}
                 className={cn(
-                  "relative px-4 text-sm transition-colors max-sm:flex-1 max-sm:h-14",
+                  "relative flex items-center justify-center gap-2 px-4 text-sm transition-colors max-sm:flex-1 max-sm:h-14 max-sm:flex-col max-sm:gap-1 max-sm:px-1 max-sm:text-xs",
                   p === at ? "text-fg font-semibold" : "text-fg/60 hover:text-fg"
                 )}
               >
+                <Icon className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden />
                 {t.nav[p]}
                 {p === at && <span className="absolute inset-x-4 bottom-0 max-sm:bottom-auto max-sm:top-0 h-0.5 bg-fg" aria-hidden />}
               </button>
-            ))}
+              );
+            })}
           </nav>
         ) : (
           <div className="hidden lg:flex">
@@ -72,11 +77,11 @@ export function Header({ at, onGo }: { at: Place | null; onGo: (to: Place) => vo
               aria-current={at === "profile" ? "page" : undefined}
               onClick={() => at !== "profile" && onGo("profile")}
               className={cn(
-                "flex items-center justify-center h-9 w-9 border transition-colors",
+                "flex items-center justify-center h-11 w-11 border transition-colors",
                 at === "profile" ? "bg-fg text-bg border-fg" : "border-line text-fg/70 hover:text-fg hover:border-fg/30"
               )}
             >
-              <UserRound className="h-4 w-4" />
+              <UserRound className="h-5 w-5" />
             </button>
           )}
         </div>
@@ -106,7 +111,7 @@ function LanguageSelect() {
       value={uiLanguage}
       onChange={(e) => setUiLanguage(e.target.value as TutorLanguage)}
       aria-label={t.common.language}
-      className="font-data text-xs tracking-[0.12em] h-9 pl-2 pr-1 border border-line bg-bg text-fg/70 hover:text-fg hover:border-fg/30 cursor-pointer transition-colors"
+      className="font-data text-xs tracking-[0.12em] h-11 pl-2 pr-1 border border-line bg-bg text-fg/70 hover:text-fg hover:border-fg/30 cursor-pointer transition-colors"
     >
       <option value="uz" title="O'zbek">UZ</option>
       <option value="ru" title="Русский">RU</option>
