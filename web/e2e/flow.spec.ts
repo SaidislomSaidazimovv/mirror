@@ -1066,6 +1066,70 @@ test("the first page tells its story in films, and its voices can be heard", asy
   await expect(mic(page)).toBeVisible();
 });
 
+/** A word of the first page, as the visitor would say it. */
+const word = (tone: number) => readFileSync(new URL(`../public/demo/tone/da${tone}.wav`, import.meta.url)).toString("base64");
+
+test("one word can be said before signing in, and the voice stays on the device", async ({ page }) => {
+  await open(page, { heard: HERO, guest: true, spoken: word(2), takes: [cutVoice(0.7, 0.95), word(4)] });
+  await accounts(page, { google: true });
+  const box = page.getByRole("region", { name: "Say one word" });
+  const status = box.getByRole("status");
+  const say = box.getByRole("button", { name: "Press and say: dà" });
+  const go = box.getByRole("button", { name: "Now say a whole sentence" });
+  const picture = () => box.getByRole("img").evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  // The networks are large; nobody pays for them who does not try.
+  const sent: string[] = [];
+  page.on("request", (r) => sent.push(`${r.method()} ${new URL(r.url()).pathname}`));
+  await page.getByRole("link", { name: "Say one word" }).click();
+  await expect(box.getByRole("heading")).toBeInViewport();
+  await page.waitForTimeout(800);
+  expect(sent.filter((r) => r.includes("/models/"))).toEqual([]);
+  expect(await liveMics(page)).toBe(0);
+  await expect(go).toHaveCount(0);
+  const kept = () => page.evaluate(async () => [JSON.stringify(localStorage), (await indexedDB.databases()).length]);
+  const before = await kept();
+  const empty = await picture();
+  sent.length = 0;
+
+  for (const answer of ["Right syllable, but the tone sounded rising.", "Another syllable was heard.", "The tone was right."]) {
+    await say.click();
+    await expect(status).toHaveText(answer, { timeout: 15_000 });
+    expect(await liveMics(page)).toBe(0); // closed after the one word
+    await page.waitForTimeout(800);
+    if (answer.includes("tone")) expect(await picture(), answer).not.toBe(empty); // the other one has too little voice for a line
+  }
+  expect(sent.filter((r) => !/^GET \/(voice-tap\.js|models\/(ear|words)\.bin|assets\/|demo\/tone\/|film\/)/.test(r))).toEqual([]);
+  expect(await kept()).toEqual(before);
+
+  // The page's own voice closes the microphone, so it is never judged.
+  await say.click();
+  await expect.poll(() => liveMics(page)).toBe(1);
+  await box.getByRole("button", { name: "Listen" }).click();
+  await expect.poll(() => liveMics(page)).toBe(0);
+  await expect(go).toHaveCount(0);
+  await say.click();
+  await expect(go).toBeVisible({ timeout: 15_000 });
+  await go.click();
+  await expect(mic(page)).toBeVisible();
+});
+
+test("the first page does not wait for ever for a word, and explains a closed microphone", async ({ page, browser }) => {
+  const box = (p: Page) => p.getByRole("region", { name: "Say one word" });
+  const quiet = Buffer.from(word(4), "base64").fill(0, 44).toString("base64");
+  await open(page, { heard: HERO, guest: true, spoken: quiet });
+  await accounts(page, { google: true });
+  await box(page).getByRole("button", { name: "Press and say: dà" }).click();
+  await expect(box(page).getByRole("status")).toHaveText("No clear voice was heard.", { timeout: 12_000 });
+  expect(await liveMics(page)).toBe(0);
+
+  const other = await browser.newPage({ baseURL: "http://localhost:4199" });
+  await open(other, { heard: HERO, guest: true, micDenied: true });
+  await accounts(other, { google: true });
+  await box(other).getByRole("button", { name: "Press and say: dà" }).click();
+  await expect(box(other).getByRole("alert")).toContainText("Microphone access was denied");
+  await other.close();
+});
+
 test("without motion the first page shows the finished pictures", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, { heard: HERO, guest: true });

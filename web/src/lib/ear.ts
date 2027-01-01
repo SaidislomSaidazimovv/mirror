@@ -62,6 +62,9 @@ export async function measureTake(hanzi: string, index: number, spans: Span[], a
 /** Judges what is said in front of the camera. The sound is at 16 kHz. */
 export const listenAloud = (hanzi: string, index: number | null, sound: Float32Array) => ask("said", [hanzi, index, sound]);
 
+/** The melody of a sound at 16 kHz; needs no network. */
+export const lineOf = (sound: Float32Array) => ask("line", [sound]);
+
 /** Full enough for a voice; the measuring itself needs 16 kHz. */
 const PLAY_RATE = 48_000;
 

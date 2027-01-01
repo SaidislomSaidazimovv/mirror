@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { CloudOff, Mail, ShieldCheck, TriangleAlert } from "lucide-react";
+import { CloudOff, Mail, Mic, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HeroFilm, Story } from "@/components/Film";
 import { PlainHeader } from "@/components/Header";
 import { Listen, usePlayer } from "@/components/Listen";
+import { TryIt } from "@/components/TryIt";
 import { MouthView } from "@/components/MouthView";
 import { useT } from "@/i18n";
 import { useAccount, ways, withGoogle, withMail, type Ways } from "@/lib/auth";
@@ -44,7 +45,13 @@ export function Welcome() {
             <div className="grid gap-6 wide:gap-12 wide:grid-cols-[1fr_minmax(0,17rem)] xl:wide:grid-cols-[1fr_minmax(0,21rem)] wide:items-end wide:max-w-[74%] wide:mx-0">
               <div>
                 <p className="text-lg sm:text-xl leading-snug max-w-[32rem]">{w.lead}</p>
-                <Listen on={player.playing === "film"} onClick={() => player.toggle("film", film.current)} className="mt-4" />
+                <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+                  <Listen on={player.playing === "film"} onClick={() => player.toggle("film", film.current)} />
+                  <a href="#try" className="inline-flex items-center gap-2 min-h-12 font-semibold underline underline-offset-4 decoration-2 decoration-signal hover:text-signal-600">
+                    <Mic className="h-5 w-5" aria-hidden />
+                    {w.tryIt.title}
+                  </a>
+                </div>
               </div>
               <section id="sign-in" aria-label={t.profile.signIn}>
                 <SignInWays way={way} />
@@ -52,6 +59,12 @@ export function Welcome() {
             </div>
           </div>
         </div>
+
+        <TryIt
+          player={player}
+          title={w.tryIt.title}
+          next={<StartButton way={way}>{w.tryIt.next}</StartButton>}
+        />
 
         <Story player={player} />
 
@@ -112,19 +125,7 @@ export function Welcome() {
         <section className="pt-24 sm:pt-36" aria-label={w.end}>
           <div className="container flex flex-col items-center text-center">
             <h2 className={BIG}>{w.end}</h2>
-            <button
-              type="button"
-              disabled={way.state === "busy"}
-              onClick={() =>
-                typeof way.open === "object" && way.open.google
-                  ? way.google()
-                  : document.getElementById("sign-in")?.scrollIntoView({ block: "center" })
-              }
-              className="mt-8 inline-flex items-center justify-center gap-3 min-h-14 w-full sm:w-auto px-12 bg-fg text-bg text-lg font-semibold hover:bg-fg/85 disabled:opacity-50 transition-colors"
-            >
-              <GoogleMark />
-              {w.start}
-            </button>
+            <StartButton way={way} className="mt-8">{w.start}</StartButton>
             <p className="mt-5 flex items-start gap-2 text-left leading-relaxed max-w-[34rem]">
               <ShieldCheck className="h-6 w-6 shrink-0" aria-hidden />
               {w.safe}
@@ -157,6 +158,25 @@ function Hundred({ value, wrong }: { value: number; wrong: boolean }) {
         />
       ))}
     </div>
+  );
+}
+
+/** Straight to Google where that is open, else to the ways in. */
+function StartButton({ way, className, children }: { way: ReturnType<typeof useSignIn>; className?: string; children: string }) {
+  return (
+    <button
+      type="button"
+      disabled={way.state === "busy"}
+      onClick={() =>
+        typeof way.open === "object" && way.open.google
+          ? way.google()
+          : document.getElementById("sign-in")?.scrollIntoView({ block: "center" })
+      }
+      className={cn("inline-flex items-center justify-center gap-3 min-h-14 w-full sm:w-auto px-4 sm:px-12 bg-fg text-bg text-lg font-semibold hover:bg-fg/85 disabled:opacity-50 transition-colors", className)}
+    >
+      <GoogleMark />
+      {children}
+    </button>
   );
 }
 

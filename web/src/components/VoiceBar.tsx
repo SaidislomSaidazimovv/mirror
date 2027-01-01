@@ -21,7 +21,7 @@ const ALIKE = /^(zh|ch|sh|z|c|s|j|q|x|n|l)$/;
 export const isRight = ({ said, moved }: Answer) =>
   typeof said !== "string" && moved !== false && said.every((s) => s.sound === "good" && s.tone !== "off");
 
-function wordsFor(all: Dictionary, answer: Answer, syllables: Syllable[], focus: number | null): string {
+export function wordsFor(all: Dictionary, answer: Answer, syllables: Syllable[], focus: number | null): string {
   const t = all.aloud;
   const { said, moved } = answer;
   if (said === "failed") return all.tones.unavailable.offline;

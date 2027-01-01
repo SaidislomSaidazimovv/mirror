@@ -281,7 +281,7 @@ export const en: Dictionary = {
     voiceNow: "A tone set right can already be heard in your own recording, right after your result.",
   },
   privacy: {
-    title: "Privacy policy", updated: "In force since December 31, 2026", back: "Back to Mirror",
+    title: "Privacy policy", updated: "In force since January 1, 2027", back: "Back to Mirror",
     lead: "Mirror helps you practise Mandarin pronunciation. This page says what data it uses and why.",
     parts: [
       ["What we collect", [
@@ -293,7 +293,7 @@ export const en: Dictionary = {
         "To let you in, to show the same results on all your devices and to choose your next practice. We do not sell data and do not use it for advertising.",
       ]],
       ["Voice and camera", [
-        "To turn a recorded sentence into text, it may be processed by your browser's speech service, OpenAI or Hugging Face. We do not store recordings on our servers. The camera picture and the voice check in front of it stay on your device.",
+        "To turn a recorded sentence into text, it may be processed by your browser's speech service, OpenAI or Hugging Face. We do not store recordings on our servers. The camera picture, the voice check in front of it and the word said on the first page stay on your device.",
       ]],
       ["Who processes data for us", [
         "Supabase (accounts, in Germany), Vercel (hosting), OpenAI, Google Gemini and Hugging Face (speech and advice), ElevenLabs (model voice). Each gets only what its part needs; the speech, advice and voice services never get your e-mail.",
@@ -310,6 +310,7 @@ export const en: Dictionary = {
     listen: "Listen", stop: "Stop", start: "Start",
     safe: "Your recordings are not kept on our server. You can delete your account at any time.",
     line: "A person speaks and the voice becomes a line: height is the melody, thickness the loudness",
+    tryIt: { title: "Say one word", press: "Press and say: dà", line: "The model and your voice in one drawing", tone: "The tone was right.", next: "Now say a whole sentence" },
     story: [
       ["You speak", "Your voice becomes a line."],
       ["The wrong tone shows", "大 should have fallen like the gold line, but it rose."],

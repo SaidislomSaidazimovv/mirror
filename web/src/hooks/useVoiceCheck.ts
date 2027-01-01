@@ -30,6 +30,10 @@ interface Options {
   /** When the utterance ended; both times on the performance.now() clock, in seconds. */
   onVoice: (from: number, to: number) => void;
   onSaid: (said: Said | "failed") => void;
+  /** What was heard, at 16 kHz, before it is judged. */
+  onSound?: (sound: Float32Array) => void;
+  /** Closes the microphone after the first utterance. */
+  once?: boolean;
 }
 
 const now = () => performance.now() / 1000;
@@ -69,29 +73,40 @@ export function useVoiceCheck(options: Options): VoiceCheck {
     setJudging(false);
   }, []);
 
-  const stop = useCallback(() => {
+  const close = useCallback(() => {
     session.current++;
     const live = open.current;
     open.current = null;
     live?.stream.getTracks().forEach((t) => t.stop());
     void live?.ctx.close().catch(() => undefined);
-    forget();
     setState("off");
-  }, [forget]);
+  }, []);
+  const stop = useCallback(() => {
+    close();
+    forget();
+  }, [close, forget]);
 
   const judge = useCallback(async ({ sound, voiced, rest }: Utterance, rate: number) => {
-    const { hanzi, index, onVoice } = latest.current;
+    const { hanzi, index, onVoice, once } = latest.current;
     const mine = ++turn.current;
     const end = now() - rest;
     onVoice(end - voiced, end);
     setJudging(true);
+    if (once) {
+      close();
+      cutter.current = null;
+      setSpeaking(false);
+    }
     const said = await to16k(sound, rate)
-      .then((x) => listenAloud(hanzi, index, x))
+      .then((x) => {
+        if (mine === turn.current) latest.current.onSound?.(x);
+        return listenAloud(hanzi, index, x);
+      })
       .catch(() => "failed" as const);
     if (mine !== turn.current) return;
     setJudging(false);
     latest.current.onSaid(said);
-  }, []);
+  }, [close]);
 
   const start = useCallback(async () => {
     if (open.current) return;

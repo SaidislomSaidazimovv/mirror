@@ -1,5 +1,6 @@
 import { readNets, type Nets } from "@/lib/nets";
 import { listenTo, type Said } from "@/lib/said";
+import { pitchContour, type PitchPoint } from "@/lib/pitch";
 import { scoreTake, scoreTones, type NoTones, type TakeResult, type ToneReport } from "@/lib/toneScore";
 import { correctTone, type Corrected } from "@/lib/voice";
 
@@ -11,6 +12,8 @@ export interface EarTasks {
   take: { ask: Parameters<typeof scoreTake> extends [unknown, ...infer A] ? A : never; answer: TakeResult };
   /** A syllable or the sentence, said in front of the camera. */
   said: { ask: Parameters<typeof listenTo> extends [unknown, ...infer A] ? A : never; answer: Said };
+  /** The melody of a sound at 16 kHz, for drawing. */
+  line: { ask: [sound: Float32Array]; answer: PitchPoint[] };
   /** The attempt with one tone set right; null when it cannot be done. */
   correct: { ask: Parameters<typeof correctTone>; answer: Corrected | null };
 }
@@ -47,6 +50,7 @@ self.onmessage = async ({ data }: MessageEvent<EarJob | "warm" | "warm words">) 
     // Needs no network, so it also works where they did not load.
     return self.postMessage(await run(data.id, () => correctTone(...data.ask)));
   }
+  if (typeof data !== "string" && data.task === "line") return self.postMessage(await run(data.id, () => pitchContour(...data.ask)));
   const ready = data === "warm words" || (typeof data !== "string" && data.task === "said") ? words() : ear();
   if (typeof data === "string") return;
   self.postMessage(

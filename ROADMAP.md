@@ -28,6 +28,7 @@ Bunga bog'liq emas, hozir ham ishlaydi: tuzatilgan tonni o'z yozuvida eshitish.
 - [ ] Google'da nom va logotip tekshiruvi: o'tmaguncha kirish oynasida Supabase manzili ko'rinishi mumkin (kirishga xalaqit bermaydi)
 - [x] Mirror faqat kirgandan keyin ochiladi
 - [x] Kirishdan oldingi sahifa (landing), oq fonda, 3D filmlar bilan: bosh gapiradi va ovozi chiziqqa aylanadi, xato ton topilib tuzatiladi, to'rt tonni eshitish, og'iz ichi, o'lchangan raqamlar, Google tugmasi. Filmlar `tools/landing-film` da haqiqiy o'lchovdan chiqariladi
+- [x] Landingda kirmasdan bitta so'zni (大) aytib ko'rish: chizig'i namuna ustiga chiziladi, toni baholanadi; ovoz qurilmadan chiqmaydi, mikrofon bitta so'zdan keyin yopiladi
 - [x] Landingdagi bosh tabiiylashtirildi: og'iz har bir bo'g'inni shakllantiradi, bo'yin va yelka odamnikidek
 - [x] Ko'rinish: yorug', tungi yoki qurilmadagidek, sozlamalarda tanlanadi; kirishdan oldingi sahifa doim oq
 - [x] Profil qayta tartiblandi: to'rt ton chizmada, sozlamalar bir xil qatorlarda, izoh matnlari qisqa

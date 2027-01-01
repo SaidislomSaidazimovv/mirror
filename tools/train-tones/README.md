@@ -99,6 +99,12 @@ So neighbouring consonants are not told apart for certain, which the app says,
 and one should sit near the microphone. A right tone, slow and alone, is called
 good in 97% of 219 and never wrong.
 
+The first page asks for one word, 大. Cut out and offered alone, its tone was
+called right in 9 of 9 by native voices and in 30 of 35 by exam learners whose
+three teachers heard it as right; 4 of the 35 were called wrong. A low dǎ
+passes too easily: of 28 that the teachers heard as right dǎ, 10 were taken for
+a good dà, because both fall.
+
 ## Rebuilding
 
 Data, all openly licensed: [THCHS-30](https://huggingface.co/datasets/changelinglab/thchs30-segment)
