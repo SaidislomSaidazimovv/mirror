@@ -69,7 +69,7 @@ export function SentenceLibrary({ open, onClose, onNew }: Props) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-fg/30 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/30 dark:bg-black/60 backdrop-blur-sm"
           onClick={onClose}
         >
           <motion.div
@@ -82,7 +82,7 @@ export function SentenceLibrary({ open, onClose, onNew }: Props) {
             animate={{ y: 0 }}
             exit={{ y: 12 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full max-w-4xl bg-white rounded-t-xl sm:rounded-xl shadow-4 h-[88vh] flex flex-col outline-none"
+            className="w-full max-w-4xl bg-surface rounded-t-xl sm:rounded-xl shadow-4 h-[88vh] flex flex-col outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 sm:px-8 pt-5 sm:pt-7 pb-4 border-b border-line">
@@ -126,7 +126,7 @@ export function SentenceLibrary({ open, onClose, onNew }: Props) {
                         <button
                           type="button"
                           onClick={() => setMine(removeLibraryEntry(s.id))}
-                          className="absolute right-1 bottom-1 p-2.5 bg-white text-fg/60 hover:text-signal-600"
+                          className="absolute right-1 bottom-1 p-2.5 bg-surface text-fg/60 hover:text-signal-600"
                           aria-label={`${t.library.remove}: ${s.hanzi}`}
                         >
                           <Trash2 className="h-4 w-4" strokeWidth={1.5} />

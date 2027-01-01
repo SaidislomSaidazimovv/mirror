@@ -159,7 +159,7 @@ export function ReferenceStage({
         <motion.div
           variants={itemVariants}
           className={cn(
-            "bg-white rounded-lg shadow-2 mb-8",
+            "bg-surface rounded-lg shadow-2 mb-8",
             "p-5 sm:p-8 md:p-12"
           )}
         >

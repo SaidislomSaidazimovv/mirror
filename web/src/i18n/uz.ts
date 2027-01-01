@@ -265,6 +265,7 @@ export const uz: Dictionary = {
   profile: {
     title: "Profil", account: "Hisob", notYet: "Hali mavjud emas.",
     signIn: "Kirish", closed: "Kirish hali ochilmagan.",
+    theme: "Ko'rinish", themes: { light: "Yorug'", dark: "Tungi", system: "Qurilmadagidek" },
     data: "Ma'lumotlar", clips: "Qiyin bo'g'inlar yozuvi", clipsNote: "Faqat shu qurilmada",
     google: "Google orqali kirish", mail: "Pochta orqali kirish", send: "Havola yuborish",
     sent: (email) => `${email} manziliga havola yubordik. Uni shu brauzerda oching.`,

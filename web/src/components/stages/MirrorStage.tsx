@@ -486,8 +486,8 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
                   sees their bare face for 2-4s and assumes the demo
                   hung. */}
               {status === "ready" && !tracker.ready && !tracker.error && (
-                <div className="absolute inset-0 z-10 grid place-items-center bg-fg/30 backdrop-blur-[2px]">
-                  <div className="bg-white/90 px-4 py-3 rounded-md shadow-2 flex items-center gap-3">
+                <div className="absolute inset-0 z-10 grid place-items-center bg-black/30 backdrop-blur-[2px]">
+                  <div className="bg-surface/90 px-4 py-3 rounded-md shadow-2 flex items-center gap-3">
                     <Loader2 className="h-4 w-4 text-fg animate-spin" strokeWidth={1.5} />
                     <div>
                       <div className="font-stamp text-sm leading-tight">
@@ -525,7 +525,7 @@ export function MirrorStage({ onDone, onSkip, standalone = false }: Props) {
               />
               {tracker.error && (
                 <div className="absolute top-3 left-3 right-3 z-20">
-                  <Badge variant="signal">
+                  <Badge variant="signal" className="bg-surface">
                     <X className="h-3 w-3" /> {t.mirror.offline}
                   </Badge>
                 </div>

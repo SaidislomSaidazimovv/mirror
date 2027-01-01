@@ -265,6 +265,7 @@ export const ru: Dictionary = {
   profile: {
     title: "Профиль", account: "Аккаунт", notYet: "Пока недоступно.",
     signIn: "Войти", closed: "Вход пока не открыт.",
+    theme: "Оформление", themes: { light: "Светлое", dark: "Ночное", system: "Как на устройстве" },
     data: "Данные", clips: "Записи трудных слогов", clipsNote: "Только на этом устройстве",
     google: "Войти через Google", mail: "Войти по почте", send: "Прислать ссылку",
     sent: (email) => `Мы отправили ссылку на ${email}. Откройте её в этом браузере.`,

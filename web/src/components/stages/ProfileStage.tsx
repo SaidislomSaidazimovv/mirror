@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AudioLines, ChevronDown, Globe, GraduationCap, Languages, Mic, type LucideIcon } from "lucide-react";
+import { AudioLines, ChevronDown, Globe, GraduationCap, Languages, Mic, Moon, type LucideIcon } from "lucide-react";
 import { AccountCard } from "@/components/AccountCard";
 import { ForgetAll, RemoveAccount } from "@/components/ForgetAll";
 import { useKeepVoice } from "@/components/KeepVoice";
@@ -7,6 +7,7 @@ import { ToneBars } from "@/components/ToneBars";
 import { useT } from "@/i18n";
 import { L1_LABELS, type L1 } from "@/lib/demoData";
 import { dueKeys, useProgress, weakestTone } from "@/lib/progress";
+import type { Theme } from "@/lib/theme";
 import { useSession, type TutorLanguage } from "@/store/session";
 
 const LANGUAGES: Record<TutorLanguage, string> = { uz: "O'zbek", ru: "Русский", en: "English" };
@@ -28,6 +29,9 @@ export function ProfileStage() {
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:gap-6">
             <Group name={p.settings}>
+              <Row icon={Moon} name={p.theme}>
+                <Choice<Theme> name={p.theme} options={p.themes} value={s.theme} onChange={s.setTheme} />
+              </Row>
               <Row icon={Globe} name={p.interface}>
                 <Choice name={p.interface} options={LANGUAGES} value={s.uiLanguage} onChange={s.setUiLanguage} />
               </Row>

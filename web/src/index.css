@@ -29,6 +29,9 @@
 /* Screens wide enough for words and film side by side. */
 @custom-variant wide (@media (min-width: 64rem) and (min-aspect-ratio: 5/4));
 
+/* The night theme. The first page (`.sheet`) is always white. */
+@custom-variant dark (html[data-theme="dark"]:not(.sheet) &);
+
 @theme {
   /* ───────── Brand colors (v02 §5.2) ─────────
      Legacy --color-bg / --color-fg / --color-line / --color-muted
@@ -63,6 +66,9 @@
   --color-signal-600:    #C72E33;
   --color-signal-soft:   #FDF2F2;
 
+  --color-signal-deep:   #C72E33; /* under white letters, in both themes */
+
+  --color-gold-ink:    #A8791F; /* letters in gold */
   --color-gold:        #C8932E; /* used in GOLDEN VOICE only */
   --color-gold-50:     #FBF4E2;
   --color-gold-100:    #F4E2A8;
@@ -218,12 +224,49 @@
     color-scheme: light;
   }
 
+  /* The same warm paper and ink, the other way round. Red, gold and green
+     are lifted so that letters in them stay readable on dark. */
+  html[data-theme="dark"]:not(.sheet) {
+    color-scheme: dark;
+    --color-bg: #121211;
+    --color-canvas: #121211;
+    --color-surface: #1C1C1A;
+    --color-muted: #262624;
+    --color-bg-muted: #262624;
+    --color-frosted: rgba(28, 28, 26, 0.72);
+    --color-fg: #F2F1EB;
+    --color-fg-primary: #F2F1EB;
+    --color-fg-inverse: #121211;
+    --color-fg-secondary: #B4B3AC;
+    --color-fg-tertiary: #7C7B75;
+    --color-fg-quaternary: #4A4944;
+    --color-muted-fg: #B4B3AC;
+    --color-line: rgba(242, 241, 235, 0.14);
+    --color-border-hairline: rgba(242, 241, 235, 0.09);
+    --color-border-subtle: rgba(242, 241, 235, 0.14);
+    --color-border-default: rgba(242, 241, 235, 0.26);
+    --color-signal: #F0575C;
+    --color-signal-500: #F0575C;
+    --color-signal-600: #FF7F83;
+    --color-signal-50: #2F191A;
+    --color-signal-100: #45201F;
+    --color-signal-soft: #2F191A;
+    --color-gold-ink: #E3B65C;
+    --color-gold: #D9A441;
+    --color-gold-500: #D9A441;
+    --color-gold-50: #2A2213;
+    --color-gold-100: #453616;
+    --color-gold-soft: #2A2213;
+    --color-success: #4CC38A;
+    --color-success-soft: #14291F;
+  }
+
   html,
   body,
   #root {
     height: 100%;
-    background: #FAFAF7;   /* v02 §5.2 --bg-canvas */
-    color: #0A0A0A;        /* v02 §5.2 --fg-primary */
+    background: var(--color-bg);   /* v02 §5.2 --bg-canvas */
+    color: var(--color-fg);        /* v02 §5.2 --fg-primary */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: "tnum" 1, "calt" 1;
@@ -258,7 +301,7 @@
 
   .hairline {
     height: 1px;
-    background: rgba(10, 10, 10, 0.10); /* border-subtle */
+    background: var(--color-border-subtle);
   }
 
   .hairline-gold {
@@ -268,8 +311,8 @@
 
   .bg-grid-fine {
     background-image:
-      linear-gradient(to right, rgba(10, 10, 10, 0.04) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(10, 10, 10, 0.04) 1px, transparent 1px);
+      linear-gradient(to right, var(--color-border-hairline) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--color-border-hairline) 1px, transparent 1px);
     background-size: 24px 24px;
   }
 
@@ -291,7 +334,7 @@
   .mesh-corner {
     background-image: radial-gradient(
       circle,
-      rgba(10, 10, 10, 0.22) 1.4px,
+      var(--color-border-default) 1.4px,
       transparent 1.8px
     );
     background-size: 8px 8px;
@@ -305,8 +348,8 @@
      hairline border. Light canvas → white card → subtle inset
      surface differentiates depth. */
   .clinical-card {
-    border: 1px solid rgba(10, 10, 10, 0.10);
-    background: #FFFFFF;
+    border: 1px solid var(--color-border-subtle);
+    background: var(--color-surface);
     box-shadow:
       0 1px 2px rgba(10, 10, 10, 0.04),
       0 1px 1px rgba(10, 10, 10, 0.02);
@@ -317,7 +360,7 @@
     cursor: pointer;
   }
   .clinical-card-interactive:hover {
-    border-color: rgba(10, 10, 10, 0.18);
+    border-color: var(--color-border-default);
     box-shadow:
       0 4px 12px rgba(10, 10, 10, 0.06),
       0 1px 3px rgba(10, 10, 10, 0.04);
@@ -363,9 +406,11 @@ html.sheet body, html.sheet #root { background: #FFFFFF; }
 
 /* Air leaving the mouth in components/MouthView.tsx. */
 .mouth-air {
+  stroke: #1F6FD6;
   stroke-dasharray: 26 14;
   animation: mouth-air 0.9s linear infinite;
 }
+html[data-theme="dark"]:not(.sheet) .mouth-air { stroke: #6CA8F5; }
 @keyframes mouth-air {
   from { stroke-dashoffset: 40; }
   to { stroke-dashoffset: 0; }

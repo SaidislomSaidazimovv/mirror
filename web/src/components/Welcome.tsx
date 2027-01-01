@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { CloudOff, Mail, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HeroFilm, Story } from "@/components/Film";
@@ -8,6 +8,7 @@ import { MouthView } from "@/components/MouthView";
 import { useT } from "@/i18n";
 import { useAccount, ways, withGoogle, withMail, type Ways } from "@/lib/auth";
 import type { Syllable } from "@/lib/pronunciation";
+import { applyTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const WORDS = [["搭", "dā"], ["达", "dá"], ["打", "dǎ"], ["大", "dà"]] as const;
@@ -21,9 +22,13 @@ export function Welcome() {
   const player = usePlayer();
   const film = useRef<HTMLVideoElement>(null);
   const way = useSignIn();
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.classList.add("sheet");
-    return () => document.documentElement.classList.remove("sheet");
+    applyTheme();
+    return () => {
+      document.documentElement.classList.remove("sheet");
+      applyTheme();
+    };
   }, []);
 
   return (
@@ -147,7 +152,7 @@ function Hundred({ value, wrong }: { value: number; wrong: boolean }) {
       {Array.from({ length: 100 }, (_, i) => (
         <span
           key={i}
-          className={cn("aspect-square rounded-full transition-colors duration-300", seen && i < value ? (wrong ? "bg-signal-600" : "bg-fg") : "bg-fg/10")}
+          className={cn("aspect-square rounded-full transition-colors duration-300", seen && i < value ? (wrong ? "bg-signal-deep" : "bg-fg") : "bg-fg/10")}
           style={{ transitionDelay: `${i * (wrong ? 90 : 12)}ms` }}
         />
       ))}

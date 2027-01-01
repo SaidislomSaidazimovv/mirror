@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useInk } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { contourFromUrl, type PitchPoint } from "@/lib/pitch";
 import { drawInk, drawStaff } from "@/lib/ink";
@@ -23,6 +24,7 @@ interface Props {
 /** Voices painted on a five-line tone staff. */
 export function VoiceInk({ strokes, label, className, gap }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const ink = useInk();
   const [size, setSize] = useState({ w: 0, h: 0 });
 
   useEffect(() => {
@@ -42,9 +44,9 @@ export function VoiceInk({ strokes, label, className, gap }: Props) {
     el.height = size.h * dpr;
     ctx.scale(dpr, dpr);
     const box = { x: 0, y: 0, ...size };
-    drawStaff(ctx, box);
-    for (const { points, ...look } of strokes) drawInk(ctx, points, box, { ...look, gap });
-  }, [strokes, size, gap]);
+    drawStaff(ctx, box, ink);
+    for (const { points, color = ink, ...look } of strokes) drawInk(ctx, points, box, { ...look, color, gap });
+  }, [strokes, size, gap, ink]);
 
   return <canvas ref={ref} role="img" aria-label={label} className={cn("block w-full", className)} />;
 }

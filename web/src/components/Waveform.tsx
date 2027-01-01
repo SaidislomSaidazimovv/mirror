@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useInk } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -20,12 +21,11 @@ interface Props {
 }
 
 // v02 §5.2 — signal-red #E5484D (used in DIAGNOSIS / RECORDING),
-// gold #C8932E (used in GOLDEN VOICE), fg-primary #0A0A0A (default
-// bars on the light canvas).
-const COLORS: Record<"signal" | "gold" | "fg", string> = {
+// gold #C8932E (used in GOLDEN VOICE), and the
+// colour of the text for the rest.
+const COLORS = {
   signal: "#E5484D",
   gold: "#C8932E",
-  fg: "#0A0A0A",
 };
 
 /**
@@ -52,6 +52,7 @@ export function Waveform({
   pulse = false,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const ink = useInk();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -66,7 +67,7 @@ export function Waveform({
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, clientWidth, clientHeight);
 
-    const color = COLORS[tone];
+    const color = tone === "fg" ? ink : COLORS[tone];
 
     // Idle baseline — a faint center hairline when there's no data yet.
     if (samples.length === 0) {
@@ -115,7 +116,7 @@ export function Waveform({
       ctx.fillRect(clientWidth - 6, mid - (h + 6) / 2, 4, h + 6);
       ctx.globalAlpha = 1;
     }
-  }, [samples, tone, gain, barWidth, gap, bars]);
+  }, [samples, tone, gain, barWidth, gap, bars, ink]);
 
   return (
     <canvas

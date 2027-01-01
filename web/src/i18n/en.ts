@@ -265,6 +265,7 @@ export const en: Dictionary = {
   profile: {
     title: "Profile", account: "Account", notYet: "Not available yet.",
     signIn: "Sign in", closed: "Signing in is not open yet.",
+    theme: "Appearance", themes: { light: "Light", dark: "Dark", system: "Same as device" },
     data: "Data", clips: "Recordings of hard syllables", clipsNote: "Only on this device",
     google: "Continue with Google", mail: "Sign in by e-mail", send: "Send a link",
     sent: (email) => `We sent a link to ${email}. Open it in this browser.`,

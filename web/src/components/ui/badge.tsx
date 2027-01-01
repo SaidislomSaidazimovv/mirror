@@ -11,7 +11,7 @@ const badgeVariants = cva(
         signal: "bg-signal/10 text-signal border border-signal/30",
         gold: "bg-gold/10 text-gold border border-gold/30",
         // Live badge — solid signal red with white text (page fg is now black).
-        live: "bg-signal text-white",
+        live: "bg-signal text-white dark:bg-signal-deep",
         ghost: "text-fg/60",
       },
     },

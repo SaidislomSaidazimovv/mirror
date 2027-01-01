@@ -128,12 +128,8 @@ function Wordmark() {
   // composite the earlier wordmark replaces.
   return (
     <a href="/" className="flex items-center" aria-label={t.common.home}>
-      <img
-        src="/mirror-logo.svg"
-        alt="Mirror"
-        className="h-9 w-auto select-none"
-        draggable={false}
-      />
+      <img src="/mirror-logo.svg" alt="Mirror" className="h-9 w-auto select-none dark:hidden" draggable={false} />
+      <img src="/mirror-logo-night.svg" alt="Mirror" className="h-9 w-auto select-none hidden dark:block" draggable={false} />
     </a>
   );
 }

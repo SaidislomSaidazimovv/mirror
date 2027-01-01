@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { MouthSample } from "@/lib/movementMatch";
-import { GOLD, INK } from "@/lib/ink";
+import { GOLD } from "@/lib/ink";
+import { useInk } from "@/lib/theme";
 import { useT } from "@/i18n";
 
 /** The last few seconds of both mouths, opening upwards, newest on the right.
@@ -16,6 +17,7 @@ export function OpeningTrace({
 }) {
   const t = useT();
   const ref = useRef<HTMLCanvasElement>(null);
+  const ink = useInk();
   const targetRef = useRef(targetAt);
   targetRef.current = targetAt;
 
@@ -32,8 +34,10 @@ export function OpeningTrace({
       if (el.height !== Math.round(h * dpr)) el.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = "rgba(10,10,10,.12)";
+      ctx.fillStyle = ink;
+      ctx.globalAlpha = 0.15;
       ctx.fillRect(0, h - 1, w, 1);
+      ctx.globalAlpha = 1;
       ctx.lineCap = ctx.lineJoin = "round";
 
       const now = performance.now() / 1000;
@@ -58,11 +62,11 @@ export function OpeningTrace({
         GOLD,
         7
       );
-      plot((samples.current ?? []).map((s) => [s.t, s.open]), INK, 3);
+      plot((samples.current ?? []).map((s) => [s.t, s.open]), ink, 3);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [samples, windowSec]);
+  }, [samples, windowSec, ink]);
 
   return (
     <figure className="min-w-0">

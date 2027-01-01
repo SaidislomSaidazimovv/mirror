@@ -15,6 +15,7 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import type { L1, DemoSentence } from "@/lib/demoData";
 import type { Mismatch } from "@/lib/pronunciation";
 import type { NoTones, ToneReport } from "@/lib/toneScore";
+import type { Theme } from "@/lib/theme";
 
 export type Stage =
   | "idle"
@@ -157,6 +158,10 @@ interface SessionState {
   /** The tutor follows; its own switch can still differ afterwards. */
   setUiLanguage: (l: TutorLanguage) => void;
 
+  /* ----- Light or night ----- */
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
+
   /* ----- Native-language tutor ----- */
   tutorLanguage: TutorLanguage;
   setTutorLanguage: (l: TutorLanguage) => void;
@@ -271,6 +276,9 @@ export const useSession = create<SessionState>()(
   setUiLanguage: (uiLanguage) =>
     set((s) => ({ uiLanguage, tutorLanguage: uiLanguage, l1: firstLanguage[uiLanguage] ?? s.l1 })),
 
+  theme: "light",
+  setTheme: (theme) => set({ theme }),
+
   tutorLanguage: browserLanguage(),
   setTutorLanguage: (tutorLanguage) => set({ tutorLanguage }),
 
@@ -304,6 +312,7 @@ export const useSession = create<SessionState>()(
         sentenceId: state.sentenceId,
         tutorLanguage: state.tutorLanguage,
         uiLanguage: state.uiLanguage,
+        theme: state.theme,
       }),
       version: 2,
     }

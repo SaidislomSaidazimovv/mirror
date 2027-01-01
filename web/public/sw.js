@@ -30,6 +30,8 @@ const PRECACHE_URLS = [
   "/",
   "/index.html",
   "/mirror-logo.svg",
+  "/mirror-logo-night.svg",
+  "/theme.js",
   "/mirror-mark.svg",
   // Avatar mouth-open tracks for the three default sentences —
   // the per-sentence JSON the 2D SyntheticAvatar reads to animate

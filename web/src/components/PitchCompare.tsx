@@ -4,7 +4,7 @@ import { Hint } from "@/components/Hint";
 import { useT } from "@/i18n";
 import { useSession } from "@/store/session";
 import { onClip, warpToModel } from "@/lib/toneScore";
-import { GOLD, INK } from "@/lib/ink";
+import { GOLD } from "@/lib/ink";
 import type { PitchPoint } from "@/lib/pitch";
 import { cn } from "@/lib/utils";
 
@@ -57,7 +57,7 @@ export function PitchCompare({
     <section className="mt-5 clinical-card p-5" aria-label={t.compare.title}>
       <Hint title={<h2 className="font-stamp text-lg">{t.compare.title}</h2>} aside={
         <div className="flex gap-4 text-sm text-fg/70">
-          {([[t.common.you, INK, you], [t.common.model, GOLD, model]] as const).map(([name, color, line]) => (
+          {([[t.common.you, "var(--color-fg)", you], [t.common.model, GOLD, model]] as const).map(([name, color, line]) => (
             <span key={name} className="flex items-center gap-2">
               <span className="w-5 h-1.5 rounded-full" style={{ background: color }} aria-hidden />
               {name}
