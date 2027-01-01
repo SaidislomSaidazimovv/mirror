@@ -99,7 +99,7 @@ export interface Dictionary {
   profile: Record<
     | "title" | "signIn" | "closed" | "account" | "notYet" | "results" | "sentences" | "tones" | "hard" | "none" | "settings"
     | "interface" | "tutor" | "voice" | "voiceNow" | "voiceReady"
-    | "stored" | "google" | "mail" | "send" | "failed" | "unreachable" | "retry" | "saved" | "saving" | "notSaved"
+    | "data" | "clips" | "clipsNote" | "google" | "mail" | "send" | "failed" | "unreachable" | "retry" | "saved" | "saving" | "notSaved"
     | "signOut" | "remove" | "removeSure" | "removeNote" | "forgetAccount",
     string
   > & { sent: (email: string) => string; tonesOf: (n: number) => string; due: (n: number) => string };

@@ -265,11 +265,11 @@ export const en: Dictionary = {
   profile: {
     title: "Profile", account: "Account", notYet: "Not available yet.",
     signIn: "Sign in", closed: "Signing in is not open yet.",
-    stored: "The account holds your e-mail address and your results. Voice recordings are not sent there.",
+    data: "Data", clips: "Recordings of hard syllables", clipsNote: "Only on this device",
     google: "Continue with Google", mail: "Sign in by e-mail", send: "Send a link",
     sent: (email) => `We sent a link to ${email}. Open it in this browser.`,
     failed: "Signing in did not work. Try again in a while.", unreachable: "The server did not answer.", retry: "Try again",
-    saved: "Your results are saved in your account.", saving: "Saving…", notSaved: "Not in your account yet. The results are safe on this device.",
+    saved: "Saved", saving: "Saving…", notSaved: "Not in your account yet. The results are safe on this device.",
     signOut: "Sign out", remove: "Delete account", removeSure: "Yes, delete the account",
     removeNote: "The account and the results in it are deleted for good. The results on this device stay.",
     forgetAccount: "The results are also deleted from your account and your other devices.",

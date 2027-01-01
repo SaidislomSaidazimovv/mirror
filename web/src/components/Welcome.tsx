@@ -36,7 +36,7 @@ export function Welcome() {
           </h1>
           <HeroFilm film={film} label={w.line} className="aspect-[4/3] max-h-[38svh] w-full wide:max-h-none wide:aspect-auto wide:absolute wide:inset-0" />
           <div className="relative z-[1] container pt-5 pb-10 wide:mt-auto wide:pb-10">
-            <div className="grid gap-6 wide:gap-12 wide:grid-cols-[1fr_minmax(0,21rem)] wide:items-end wide:max-w-[74%] wide:mx-0">
+            <div className="grid gap-6 wide:gap-12 wide:grid-cols-[1fr_minmax(0,17rem)] xl:wide:grid-cols-[1fr_minmax(0,21rem)] wide:items-end wide:max-w-[74%] wide:mx-0">
               <div>
                 <p className="text-lg sm:text-xl leading-snug max-w-[32rem]">{w.lead}</p>
                 <Listen on={player.playing === "film"} onClick={() => player.toggle("film", film.current)} className="mt-4" />

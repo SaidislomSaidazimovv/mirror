@@ -717,13 +717,19 @@ test("the profile shows measured results, and its settings are kept", async ({ p
   await expect(results).toContainText("1 due today");
   await expect(page.getByRole("region", { name: "Account" })).toContainText("learner-a@example.com");
 
-  await page.getByRole("group", { name: "Tutor's language" }).getByRole("button", { name: "Русский" }).click();
-  await page.getByRole("group", { name: "Interface language" }).getByRole("button", { name: "O'zbek" }).click();
+  // Choosing the interface language sets the tutor's too; it can then be given another.
+  await page.getByRole("main").getByLabel("Interface language").selectOption("uz");
+  await page.getByLabel("Ustoz tili").selectOption("ru");
   await expect(page.getByRole("heading", { name: "Sozlamalar" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
   await page.reload();
   await page.getByRole("button", { name: "Profil" }).click();
-  await expect(page.getByRole("group", { name: "Sayt tili" }).getByRole("button", { name: "O'zbek" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Sayt tili")).toHaveValue("uz");
+  await expect(page.getByLabel("Ustoz tili")).toHaveValue("ru");
+  const clips = page.getByRole("switch", { name: "Qiyin bo'g'inlar yozuvi" });
+  await clips.click();
+  await expect(clips).toHaveAttribute("aria-checked", "true");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mirror-progress")!).state.keepVoice)).toBe(true);
 
   await page.getByRole("button", { name: "Natija va yozuvlarni o'chirish" }).click();
   await page.getByRole("button", { name: "Hammasini o'chirish" }).click();
@@ -806,7 +812,7 @@ test("signing in joins the results of two devices, and a deletion reaches both",
 
   const account = page.getByRole("region", { name: "Account" });
   await expect(account).toContainText("learner-a@example.com");
-  await expect(account).toContainText("Your results are saved in your account.");
+  await expect(account.getByRole("status")).toHaveText("Saved");
   expect(new URL(page.url()).search).toBe("");
   const results = page.getByRole("region", { name: "Your results" });
   await expect(results).toContainText("of the last 4 measured");
@@ -839,7 +845,7 @@ test("results of one learner never reach another's account on a shared device", 
   await accounts(page, server);
   await page.getByRole("button", { name: "Continue with Google" }).click();
   await page.getByRole("button", { name: "Profile" }).click();
-  await expect(page.getByText("Your results are saved in your account.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Account" }).getByRole("status")).toHaveText("Saved");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("region", { name: "Your results" })).toHaveCount(0);
 
@@ -1129,7 +1135,7 @@ for (const name of DEVICES) {
     const look = async (where: string) => expect.soft(await faults(page), where).toEqual([]);
     const languages = async (where: string) => {
       for (const language of ["ru", "uz", "en"]) {
-        await page.getByRole("combobox").selectOption(language);
+        await page.getByRole("combobox").first().selectOption(language);
         await look(`${where}, ${language}`);
       }
     };

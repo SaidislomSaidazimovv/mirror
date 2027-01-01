@@ -2,8 +2,10 @@
 
 Rendered with Blender (`pip install bpy`, 5.3) from what Mirror measured: the lines and spans in
 `voice-line.json` (`e2e/logic.spec.ts` holds them to the recordings) and the pitch of `web/public/demo/tone/da1.wav` to `da4.wav`. Height is
-pitch, thickness is loudness. Nothing in the strokes is invented; the head's lips follow the same
-mouth shapes as the app's own (`web/src/lib/arkitVisemeMap.ts`).
+pitch, thickness is loudness. Nothing in the strokes is invented; the head's mouth forms
+the sounds of the sentence at the times measured in the recording (`SHAPE` and `SAY` in `hero.py`).
+The scan ends under the jaw; the neck and shoulders are built in `common.py` (`BUST`).
+For a quick look at the mouth: `CROP=.66,.8,.25,.6 python hero.py wide 0/1 16,24,50 8 100`.
 
 1. `data/` holds what is taken from the app and is not committed: `head.json` (run Vite on port 4310,
    then `node extract.cjs data`), `da.json` (`pitchContour` of the four syllables as `{"1": [[t, st, amp], ...]}`,
