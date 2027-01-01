@@ -109,6 +109,8 @@ export interface Dictionary {
   /** `agree`: what comes before the link, and the link. */
   welcome: Record<"title" | "lead" | "listen" | "stop" | "start" | "safe" | "line" | "end" | "source", string> & {
     agree: Pair;
+    /** One word said before signing in. */
+    tryIt: Record<"title" | "press" | "line" | "tone" | "next", string>;
     /** Said, found wrong, set right. */
     story: [Pair, Pair, Pair];
     /** What dā, dá, dǎ and dà mean. */

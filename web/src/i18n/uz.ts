@@ -281,7 +281,7 @@ export const uz: Dictionary = {
     voiceNow: "Tuzatilgan tonni o'z yozuvingizda hozir ham eshitasiz: u natijadan keyin chiqadi.",
   },
   privacy: {
-    title: "Maxfiylik siyosati", updated: "2026-yil 31-dekabrdan amal qiladi", back: "Mirror'ga qaytish",
+    title: "Maxfiylik siyosati", updated: "2027-yil 1-yanvardan amal qiladi", back: "Mirror'ga qaytish",
     lead: "Mirror xitoycha talaffuzni mashq qilishga yordam beradi. Bu sahifada qaysi ma'lumot nima uchun ishlatilishi yozilgan.",
     parts: [
       ["Nimani yig'amiz", [
@@ -293,7 +293,7 @@ export const uz: Dictionary = {
         "Sizni tanish, natijalarni hamma qurilmangizda bir xil ko'rsatish va keyingi mashqni tanlash uchun. Ma'lumotni sotmaymiz va reklama uchun ishlatmaymiz.",
       ]],
       ["Ovoz va kamera", [
-        "Yozilgan gapni matnga aylantirish uchun uni brauzeringizning nutq xizmati, OpenAI yoki Hugging Face qayta ishlashi mumkin. Yozuvlarni serverimizda saqlamaymiz. Kamera tasviri va kamera oldidagi ovoz tekshiruvi qurilmangizdan chiqmaydi.",
+        "Yozilgan gapni matnga aylantirish uchun uni brauzeringizning nutq xizmati, OpenAI yoki Hugging Face qayta ishlashi mumkin. Yozuvlarni serverimizda saqlamaymiz. Kamera tasviri, kamera oldidagi ovoz tekshiruvi va bosh sahifada aytilgan so'z qurilmangizdan chiqmaydi.",
       ]],
       ["Ma'lumotni kim qayta ishlaydi", [
         "Supabase (hisoblar, Germaniyada), Vercel (sayt serveri), OpenAI, Google Gemini va Hugging Face (nutq va maslahat), ElevenLabs (namuna ovoz). Har biri faqat o'z ishiga keragini oladi; nutq, maslahat va ovoz xizmatlariga pochtangiz berilmaydi.",
@@ -310,6 +310,7 @@ export const uz: Dictionary = {
     listen: "Eshitish", stop: "To'xtatish", start: "Boshlash",
     safe: "Ovoz yozuvlaringiz serverimizda saqlanmaydi. Hisobni istalgan payt o'chirasiz.",
     line: "Odam gapiradi va ovozi chiziqqa aylanadi: balandligi ohang, qalinligi ovoz kuchi",
+    tryIt: { title: "Bitta so'z ayting", press: "Bosing va ayting: dà", line: "Namuna va sizning ovozingiz bitta chizmada", tone: "Toni to'g'ri chiqdi.", next: "Endi butun gapni ayting" },
     story: [
       ["Gapirasiz", "Ovozingiz chiziqqa aylanadi."],
       ["Xato ton ko'rinadi", "大 oltin chiziqdek pasayishi kerak edi, lekin ko'tarildi."],
