@@ -79,6 +79,20 @@ def glyph(ch,size,m,depth=.03):
     c=bpy.data.curves.new('g'+ch,'FONT'); c.body=ch; c.size=size; c.extrude=depth; c.bevel_depth=.006; c.align_x='CENTER'
     c.font=next((f for f in bpy.data.fonts if 'ma.ttf' in f.filepath),None) or bpy.data.fonts.load(D+'ma.ttf')
     o=bpy.data.objects.new('g'+ch,c); bpy.context.collection.objects.link(o); c.materials.append(m); o.rotation_euler=(math.pi/2,0,0); return o
+# the bust under the scan, from the throat down: middle, half depth, half width, height, how much lower the front is
+BUST=[(.40,.66,.62,-1.30,.24),(.46,.67,.64,-1.50,.25),(.53,.71,.76,-1.70,.26),(.60,.78,1.02,-1.88,.24),(.63,.90,1.46,-2.03,.19),(.61,1.04,1.95,-2.18,.13),(.57,1.17,2.33,-2.38,.08),(.52,1.27,2.52,-2.68,.04),(.47,1.34,2.55,-3.05,0),(.45,1.36,2.5,-3.6,0),(.45,1.36,2.45,-4.4,0)]
+def bust(B,an):
+    """rings of points from the edge of the scan B down over the shoulders"""
+    S=np.array(BUST); rings=[]; c,sn=np.cos(an),np.sin(an)
+    side=np.abs(np.arctan2(sn,-c)) # 0 at the throat, pi at the nape
+    def ring(q):
+        # the muscle from behind the ear to the pit of the throat
+        k=np.clip((-q[3]-1.25)/.8,0,1); m=.07*np.sin(np.pi*np.clip(k*1.05,0,1))*np.exp(-((side-(1.45*(1-k)+.2*k))/.2)**2)
+        return np.stack([q[0]+(q[1]+m)*c,(q[2]+m)*sn,q[3]+q[4]*c],1)
+    first=ring(S[0])
+    for k in (.3,.65): rings.append(B*(1-k)+first*k)
+    for a,b in zip(S,S[1:]): rings+=[ring(a),ring((a+b)/2)]
+    return rings+[ring(S[-1])]
 def head(m,mt):
     """the face scan, facing -x, about 2.7 tall, mouth near the origin; returns (update(weights))"""
     J=json.load(open(D+'head.json')); objs=[]
@@ -114,13 +128,7 @@ def head(m,mt):
                 loops.append(L)
             W0=V[first]; L=max(loops,key=lambda L:len(L)); L=np.array([int(x) for x in L]); B=W0[L]
             print('loops',[(len(q),W0[[int(x) for x in q]].mean(0).round(2).tolist()) for q in loops])
-            ctr=np.array([.5,0,0]); an=np.unwrap(np.arctan2(B[:,1],B[:,0]-.35)); 
-            rings=[]; R=9
-            # equal steps round the neck, so that the rings do not bunch up
-            for r in range(1,R+1):
-                q=r/R; e=np.stack([.55+.62*np.cos(an)+.25*max(0,q-.55),.57*np.sin(an),np.full(len(an),-3.4)],1)
-                h=1-(1-q)**2.2; g=q**1.25
-                rings.append(np.c_[B[:,:2]*(1-h)+e[:,:2]*h, B[:,2]*(1-g)+e[:,2]*g])
+            an=np.unwrap(np.arctan2(B[:,1],B[:,0]-.35)); rings=bust(B,an); R=len(rings)
             n0=len(first); m1=len(L); neck=np.vstack(rings)
             idx=lambda r,j: int(L[j%m1]) if r==0 else n0+(r-1)*m1+j%m1
             quads=[(idx(r,j),idx(r,j+1),idx(r+1,j+1),idx(r+1,j)) for r in range(R) for j in range(m1)]
@@ -131,10 +139,20 @@ def head(m,mt):
         else: o=meshobj('head%d'%i,V[first],[tuple(int(x) for x in f) for f in F],mt[i])
         s=o.modifiers.new('s','SUBSURF'); s.levels=s.render_levels=2 if i==2 else 1
         objs.append(o)
-    o,p,M,mor,dic,neck=skin
-    def update(w):
+    o,p,M,mor,dic,neck=skin; rest=conv(world(p,M)); rim=L; fall=np.repeat((1-np.linspace(0,1,R+1)[1:]*R/4).clip(0,1),len(L))[:,None]
+    teeth=objs[3]; T=np.array([tuple(v.co) for v in teeth.data.vertices]); eyes=[objs[0],objs[1]]; E=[np.array([tuple(v.co) for v in e.data.vertices]) for e in eyes]
+    def nod(V,a,stiff=False):
+        """the head turns on the top of the neck; the neck gives way and the shoulders stay"""
+        c=np.array([.55,0,-1.15]); k=np.ones(len(V)) if stiff else ((V[:,2]+2.1)/1.2).clip(0,1); k=a*k*k*(3-2*k); d=V-c
+        return np.c_[c[0]+d[:,0]*np.cos(k)+d[:,2]*np.sin(k),V[:,1],c[2]-d[:,0]*np.sin(k)+d[:,2]*np.cos(k)]
+    def put(ob,V): ob.data.vertices.foreach_set('co',V.astype('f').ravel()); ob.data.update()
+    def update(w,tilt=0):
         v=p.copy()
         for n,x in w.items():
             if n in dic and x: v+=mor[dic[n]]*x
-        V=conv(world(v,M)); o.data.vertices.foreach_set('co',np.vstack([V,neck]).astype('f').ravel()); o.data.update(); return V
+        V=conv(world(v,M)); hang=np.tile(V[rim]-rest[rim],(R,1))*fall
+        put(o,nod(np.vstack([V,neck+hang]),tilt))
+        put(teeth,nod(T,tilt,True)) # only the upper row, which does not move with the jaw
+        for e,X in zip(eyes,E): put(e,nod(X,tilt,True))
+        return V
     return objs,update,J['weights']

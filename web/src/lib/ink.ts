@@ -1,5 +1,6 @@
 import { splitRuns, type PitchPoint } from "@/lib/pitch";
 
+/** The ink of the light theme and of the saved picture; `useInk` has the one on screen. */
 export const INK = "#0A0A0A";
 export const GOLD = "#C8932E";
 export const RANGE = 9; // semitones above and below the speaker's median
@@ -86,9 +87,10 @@ export function drawInk(
   ctx.restore();
 }
 
-export function drawStaff(ctx: CanvasRenderingContext2D, box: Box) {
+export function drawStaff(ctx: CanvasRenderingContext2D, box: Box, color = INK) {
   ctx.save();
-  ctx.fillStyle = "rgba(10, 10, 10, 0.09)";
+  ctx.globalAlpha = color === INK ? 0.09 : 0.16;
+  ctx.fillStyle = color;
   for (let i = 0; i < 5; i++) ctx.fillRect(box.x, Math.round(box.y + 6 + (i * (box.h - 13)) / 4), box.w, 1);
   ctx.restore();
 }

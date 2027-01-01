@@ -46,7 +46,7 @@ export function Listen({ on, onClick, className }: { on: boolean; onClick: () =>
       onClick={onClick}
       className={cn("group inline-flex items-center gap-3 min-h-12 pr-2 font-semibold", className)}
     >
-      <span className="grid place-items-center h-12 w-12 rounded-full bg-signal-600 text-white transition-transform duration-150 group-active:scale-95">
+      <span className="grid place-items-center h-12 w-12 rounded-full bg-signal-deep text-white transition-transform duration-150 group-active:scale-95">
         <Icon className="h-5 w-5" fill="currentColor" aria-hidden />
       </span>
       {on ? w.stop : w.listen}

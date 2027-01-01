@@ -114,7 +114,7 @@ export function ResolvedStage({ onAgain, onNext }: Props) {
         <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-10 lg:gap-14 items-center">
         {/* The loop as a signed sheet: sentence, both strokes, seal. */}
         {sentence && (
-          <div className="relative bg-white shadow-4 px-5 pt-9 pb-7 sm:px-10">
+          <div className="relative bg-surface shadow-4 px-5 pt-9 pb-7 sm:px-10">
             <ToneStaff hanzi={sentence.hanzi} size="compact" flagged={outcome.kind === "off" ? outcome.index : undefined} />
             <VoiceInk strokes={strokes} label={t.resolved.over} className="h-44 sm:h-52 mt-8" />
             <div className="mt-6 flex items-end justify-between gap-4 text-left">

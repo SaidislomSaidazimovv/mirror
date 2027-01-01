@@ -79,7 +79,7 @@ export function ToneReportCard() {
                     strokes={strokes}
                     gap={0.3}
                     label=""
-                    className="mt-2 h-20 bg-white border border-line/70 group-hover:border-fg/40 transition-colors"
+                    className="mt-2 h-20 bg-surface border border-line/70 group-hover:border-fg/40 transition-colors"
                   />
                   <Outcome r={r} />
                 </button>

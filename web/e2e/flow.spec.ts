@@ -717,13 +717,19 @@ test("the profile shows measured results, and its settings are kept", async ({ p
   await expect(results).toContainText("1 due today");
   await expect(page.getByRole("region", { name: "Account" })).toContainText("learner-a@example.com");
 
-  await page.getByRole("group", { name: "Tutor's language" }).getByRole("button", { name: "Русский" }).click();
-  await page.getByRole("group", { name: "Interface language" }).getByRole("button", { name: "O'zbek" }).click();
+  // Choosing the interface language sets the tutor's too; it can then be given another.
+  await page.getByRole("main").getByLabel("Interface language").selectOption("uz");
+  await page.getByLabel("Ustoz tili").selectOption("ru");
   await expect(page.getByRole("heading", { name: "Sozlamalar" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
   await page.reload();
   await page.getByRole("button", { name: "Profil" }).click();
-  await expect(page.getByRole("group", { name: "Sayt tili" }).getByRole("button", { name: "O'zbek" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Sayt tili")).toHaveValue("uz");
+  await expect(page.getByLabel("Ustoz tili")).toHaveValue("ru");
+  const clips = page.getByRole("switch", { name: "Qiyin bo'g'inlar yozuvi" });
+  await clips.click();
+  await expect(clips).toHaveAttribute("aria-checked", "true");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mirror-progress")!).state.keepVoice)).toBe(true);
 
   await page.getByRole("button", { name: "Natija va yozuvlarni o'chirish" }).click();
   await page.getByRole("button", { name: "Hammasini o'chirish" }).click();
@@ -806,7 +812,7 @@ test("signing in joins the results of two devices, and a deletion reaches both",
 
   const account = page.getByRole("region", { name: "Account" });
   await expect(account).toContainText("learner-a@example.com");
-  await expect(account).toContainText("Your results are saved in your account.");
+  await expect(account.getByRole("status")).toHaveText("Saved");
   expect(new URL(page.url()).search).toBe("");
   const results = page.getByRole("region", { name: "Your results" });
   await expect(results).toContainText("of the last 4 measured");
@@ -839,7 +845,7 @@ test("results of one learner never reach another's account on a shared device", 
   await accounts(page, server);
   await page.getByRole("button", { name: "Continue with Google" }).click();
   await page.getByRole("button", { name: "Profile" }).click();
-  await expect(page.getByText("Your results are saved in your account.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Account" }).getByRole("status")).toHaveText("Saved");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("region", { name: "Your results" })).toHaveCount(0);
 
@@ -1120,58 +1126,155 @@ const faults = (page: Page) =>
     return found;
   });
 
+/** Goes through every screen and stops at each; `free` is false where a window covers the header. */
+async function walk(page: Page, at: (where: string, free?: boolean) => Promise<void>) {
+  await open(page, { heard: MEANT, spoken: voice("learner"), synth: modelVoice, guest: true });
+  await accounts(page, { google: true, mail: true });
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await at("first page");
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(mic(page)).toBeVisible();
+  await at("practice");
+  await page.getByRole("button", { name: "Profile" }).click();
+  await at("profile");
+  await page.getByRole("navigation").getByRole("button").last().click();
+  await at("change");
+  await page.getByRole("navigation").getByRole("button").first().click();
+
+  await page.getByRole("button", { name: "Sentences" }).click();
+  await at("sentences", false);
+  await page.getByRole("button", { name: "Write your own" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(1); // the list has faded out
+  await at("own sentence", false);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await choose(page, MEANT);
+
+  await mic(page).click({ force: true });
+  await page.waitForTimeout(2800);
+  await at("recording");
+  await page.getByRole("button", { name: /stop/i }).first().click();
+  await expect(page.getByRole("heading", { name: "Mismatch at 达" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Tone by tone" })).toBeVisible();
+  await at("result");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("IN MANDARIN.")).toBeVisible();
+  await at("model voice");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Skip mirror")).toBeVisible();
+  await page.waitForTimeout(500);
+  await at("mirror");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Practice readout, not an assessment")).toBeVisible();
+  await at("summary");
+}
+
 for (const name of DEVICES) {
   test(`everything fits and can be tapped on ${name}`, async ({ browser }) => {
     test.setTimeout(75_000);
     const { defaultBrowserType: _, ...device } = devices[name];
     const context = await browser.newContext({ ...device, baseURL: "http://localhost:4199", serviceWorkers: "block", permissions: ["microphone", "camera"] });
     const page = await context.newPage();
-    const look = async (where: string) => expect.soft(await faults(page), where).toEqual([]);
-    const languages = async (where: string) => {
-      for (const language of ["ru", "uz", "en"]) {
-        await page.getByRole("combobox").selectOption(language);
-        await look(`${where}, ${language}`);
+    await walk(page, async (where, free = true) => {
+      for (const language of free ? ["ru", "uz", "en"] : ["en"]) {
+        if (free) await page.getByRole("combobox").first().selectOption(language);
+        expect.soft(await faults(page), `${where}, ${language}`).toEqual([]);
       }
+    });
+    await context.close();
+  });
+}
+
+test("the theme is chosen in the settings and is there before the page is drawn", async ({ page }) => {
+  const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+  const theme = page.getByRole("main").getByLabel("Appearance");
+  await open(page, { heard: HERO });
+  await accounts(page, {});
+  await page.getByRole("button", { name: "Profile" }).click();
+  await expect(theme).toHaveValue("light");
+  expect(await scheme()).toBe("light");
+  await theme.selectOption("dark");
+  expect(await scheme()).toBe("dark");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#121211");
+
+  // Kept, and set by a script that runs before the app: no white flash.
+  await page.route("**/assets/*.js", (r) => r.abort());
+  await page.reload();
+  expect(await scheme()).toBe("dark");
+  await page.unroute("**/assets/*.js");
+  await page.goto("/privacy");
+  expect(await scheme()).toBe("dark");
+  expect(await glare(page)).toEqual([]);
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Profile" }).click();
+  await theme.selectOption("system");
+  expect(await scheme()).toBe("light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(scheme).toBe("dark");
+  await theme.selectOption("light");
+  expect(await scheme()).toBe("light");
+});
+
+/** Words too faint against what is behind them, and bright patches left on a dark page. */
+const glare = (page: Page) =>
+  page.evaluate(() => {
+    const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+    const rgba = (color: string) => {
+      pen.clearRect(0, 0, 1, 1);
+      pen.fillStyle = color;
+      pen.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
     };
-    await open(page, { heard: MEANT, spoken: voice("learner"), synth: modelVoice, guest: true });
-    await accounts(page, { google: true, mail: true });
-    await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
-    await languages("first page");
-    await page.getByRole("button", { name: "Continue with Google" }).click();
-    await expect(mic(page)).toBeVisible();
-    await languages("practice");
-    await page.getByRole("button", { name: "Profile" }).click();
-    await languages("profile");
-    await page.getByRole("navigation").getByRole("button").last().click();
-    await languages("change");
-    await page.getByRole("navigation").getByRole("button").first().click();
+    const over = (top: number[], under: number[]) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]));
+    const light = (c: number[]) => {
+      const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const behind = (el: Element | null): number[] => {
+      if (!el) return rgba(getComputedStyle(document.documentElement).backgroundColor).slice(0, 3);
+      const own = rgba(getComputedStyle(el).backgroundColor);
+      return own[3] > 0.995 ? own.slice(0, 3) : over(own, behind(el.parentElement));
+    };
+    const faded = (el: Element | null): number => (el ? Number(getComputedStyle(el).opacity) * faded(el.parentElement) : 1);
+    const found = new Set<string>();
+    const box = [...document.querySelectorAll("[role=dialog]")].pop() ?? document.body;
+    for (const el of box.querySelectorAll<HTMLElement>("*")) {
+      const r = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      if (r.width < 2 || r.height < 2 || style.visibility === "hidden" || faded(el) < 0.9) continue;
+      const back = behind(el);
+      if (r.width * r.height > 40_000 && light(back) > 0.3) found.add(`${el.tagName}.${el.className} is bright`);
+      const words = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent!.trim()).map((n) => n.textContent!.trim()).join(" ");
+      if (!words || el.closest("svg, option") || style.color === "rgba(0, 0, 0, 0)") continue;
+      const [a, b] = [light(over(rgba(style.color), back)), light(back)].sort((x, y) => y - x);
+      const size = parseFloat(style.fontSize);
+      const big = size >= 24 || (size >= 18.6 && Number(style.fontWeight) >= 700);
+      const ratio = (a + 0.05) / (b + 0.05);
+      if (ratio < (big ? 3 : 4.5)) found.add(`"${words.slice(0, 30)}" ${ratio.toFixed(1)}`);
+    }
+    return [...found];
+  });
 
-    await page.getByRole("button", { name: "Sentences" }).click();
-    await look("sentences");
-    await page.getByRole("button", { name: "Write your own" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(1); // the list has faded out
-    await look("own sentence");
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toBeHidden();
-    await choose(page, MEANT);
-
-    await mic(page).click({ force: true });
-    await page.waitForTimeout(2800);
-    await languages("recording");
-    await page.getByRole("button", { name: /stop/i }).first().click();
-    await expect(page.getByRole("heading", { name: "Mismatch at 达" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Tone by tone" })).toBeVisible();
-    await languages("result");
-    await page.keyboard.press("Enter");
-    await expect(page.getByText("IN MANDARIN.")).toBeVisible();
-    await languages("model voice");
-    await page.keyboard.press("Enter");
-    await expect(page.getByText("Skip mirror")).toBeVisible();
-    await page.waitForTimeout(500);
-    await languages("mirror");
-    await page.keyboard.press("Enter");
-    await expect(page.getByText("Practice readout, not an assessment")).toBeVisible();
-    await languages("summary");
+for (const name of ["iPhone 17", "Desktop Chrome"]) {
+  test(`the night theme fits every screen on ${name}`, async ({ browser }) => {
+    test.setTimeout(75_000);
+    const { defaultBrowserType: _, ...device } = devices[name];
+    const context = await browser.newContext({ ...device, baseURL: "http://localhost:4199", serviceWorkers: "block", permissions: ["microphone", "camera"] });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("mirror-session")) localStorage.setItem("mirror-session", JSON.stringify({ state: { theme: "dark" }, version: 2 }));
+    });
+    const shots = process.env.NIGHT_SHOTS;
+    await walk(page, async (where) => {
+      await page.waitForTimeout(700); // what fades in has arrived
+      if (shots) await page.screenshot({ path: `${shots}/night-${name}-${where}.png`.replaceAll(" ", "_"), fullPage: true });
+      const night = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+      // The first page is white in either theme.
+      expect.soft(night, where).toBe(where === "first page" ? "light" : "dark");
+      if (night === "dark") expect.soft(await glare(page), where).toEqual([]);
+    });
     await context.close();
   });
 }

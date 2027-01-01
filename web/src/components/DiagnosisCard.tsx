@@ -139,7 +139,7 @@ export function DiagnosisCard({ outcome, noTones, attemptUrl, results, hero = tr
         // --shadow-4 (the dramatic depth), 64px padding, max-width 720px.
         // Padding scales down on mobile so the 80px display headline has
         // room to breathe instead of slamming into the card edges.
-        "relative w-full max-w-260 mx-auto bg-white rounded-xl shadow-4",
+        "relative w-full max-w-260 mx-auto bg-surface rounded-xl shadow-4",
         hero ? "p-6 sm:p-10 md:p-12" : "p-5 sm:p-8"
       )}
     >

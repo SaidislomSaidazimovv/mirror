@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { Privacy } from "./components/Privacy";
+import { startTheme } from "./lib/theme";
 
 // v02 §2 stack #12 — self-hosted JetBrains Mono via @fontsource so
 // the browser never hits Google Fonts for the data face. Noto Sans
@@ -15,6 +16,7 @@ import "@fontsource/jetbrains-mono/700.css";
 
 import "./index.css";
 
+startTheme();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {window.location.pathname.replace(/\/$/, "") === "/privacy" ? <Privacy /> : <App />}

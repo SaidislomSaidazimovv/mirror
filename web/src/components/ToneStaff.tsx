@@ -25,7 +25,7 @@ export function ToneLine({
     <svg viewBox="0 0 100 60" preserveAspectRatio="none" className={cn("block w-full", className)} aria-hidden>
       {lines &&
         [8, 19, 30, 41, 52].map((y) => (
-          <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="#0A0A0A" strokeOpacity="0.1" vectorEffect="non-scaling-stroke" />
+          <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="var(--color-fg)" strokeOpacity="0.12" vectorEffect="non-scaling-stroke" />
         ))}
       {shape && (
         <motion.g
@@ -98,7 +98,7 @@ export function ToneStaff({ hanzi, size = "hero", flagged, progress }: Props) {
                       color: "transparent",
                       backgroundClip: "text",
                       WebkitBackgroundClip: "text",
-                      backgroundImage: `linear-gradient(90deg, #A8791F ${filled * 100}%, #0A0A0A ${filled * 100}%)`,
+                      backgroundImage: `linear-gradient(90deg, var(--color-gold-ink) ${filled * 100}%, var(--color-fg) ${filled * 100}%)`,
                     }
               }
             >
@@ -108,7 +108,7 @@ export function ToneStaff({ hanzi, size = "hero", flagged, progress }: Props) {
               shape={c.shape}
               width={size === "hero" ? 5 : 3.5}
               delay={0.15 + i * 0.09}
-              color={filled ? "#C8932E" : "currentColor"}
+              color={filled ? "var(--color-gold)" : "currentColor"}
               className="h-[0.5em] mt-[0.1em] overflow-visible"
             />
             <span

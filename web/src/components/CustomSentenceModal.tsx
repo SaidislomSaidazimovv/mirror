@@ -141,7 +141,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-fg/30 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 dark:bg-black/60 backdrop-blur-sm"
           onClick={() => !loading && onClose()}
         >
           <motion.div
@@ -152,7 +152,7 @@ export function CustomSentenceModal({ open, onClose, onSelect }: Props) {
             role="dialog"
             aria-modal="true"
             aria-label={t.custom.title}
-            className="relative w-full max-w-xl bg-white rounded-xl shadow-4 p-5 sm:p-6 md:p-8 max-h-[90vh] overflow-y-auto"
+            className="relative w-full max-w-xl bg-surface rounded-xl shadow-4 p-5 sm:p-6 md:p-8 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between mb-5">

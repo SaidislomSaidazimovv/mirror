@@ -52,7 +52,7 @@ export function HeroFilm({ film, label, className }: { film: React.RefObject<HTM
         preload="auto"
         role="img"
         aria-label={label}
-        className="h-full w-full object-cover object-[50%_38%] wide:object-bottom"
+        className="h-full w-full object-cover object-[50%_38%] wide:object-[50%_65%]"
       >
         <Sources name={name} />
       </video>

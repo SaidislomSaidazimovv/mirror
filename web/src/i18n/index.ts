@@ -4,6 +4,7 @@ import { ru } from "@/i18n/ru";
 import { uz } from "@/i18n/uz";
 import type { Stage } from "@/store/session";
 import type { MismatchKind } from "@/lib/pronunciation";
+import type { Theme } from "@/lib/theme";
 import type { Topic } from "@/data/sentences";
 
 type Pair = [string, string];
@@ -99,10 +100,10 @@ export interface Dictionary {
   profile: Record<
     | "title" | "signIn" | "closed" | "account" | "notYet" | "results" | "sentences" | "tones" | "hard" | "none" | "settings"
     | "interface" | "tutor" | "voice" | "voiceNow" | "voiceReady"
-    | "stored" | "google" | "mail" | "send" | "failed" | "unreachable" | "retry" | "saved" | "saving" | "notSaved"
+    | "theme" | "data" | "clips" | "clipsNote" | "google" | "mail" | "send" | "failed" | "unreachable" | "retry" | "saved" | "saving" | "notSaved"
     | "signOut" | "remove" | "removeSure" | "removeNote" | "forgetAccount",
     string
-  > & { sent: (email: string) => string; tonesOf: (n: number) => string; due: (n: number) => string };
+  > & { themes: Record<Theme, string>; sent: (email: string) => string; tonesOf: (n: number) => string; due: (n: number) => string };
   /** `parts`: a heading and its paragraphs. */
   privacy: Record<"title" | "updated" | "lead" | "contact" | "contactBody" | "back", string> & { parts: [string, string[]][] };
   /** `agree`: what comes before the link, and the link. */

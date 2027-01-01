@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useInk } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 /**
@@ -229,6 +230,7 @@ interface RecordedTrack {
 
 export function SyntheticAvatar({ speaking = true, sentenceId, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const ink = useInk();
   const pointsRef = useRef<Point[] | null>(null);
   const neighboursRef = useRef<number[][] | null>(null);
   const trackRef = useRef<RecordedTrack | null>(null);
@@ -367,20 +369,17 @@ export function SyntheticAvatar({ speaking = true, sentenceId, className }: Prop
       // Mouth-inner ring renders slightly darker so the speech motion
       // reads at a glance. Outline dots are bumped 0.2 px so the jaw
       // contour reads cleanly against the lighter feature regions.
+      ctx.fillStyle = ink;
       for (const p of pts) {
         const px = p.x * w;
         const py = transformY(p, mouthOpen) * h;
-        ctx.fillStyle =
-          p.region === "mouth-inner"
-            ? "rgba(10, 10, 10, 0.92)"
-            : p.region === "pupil"
-              ? "rgba(10, 10, 10, 0.9)"
-              : "rgba(10, 10, 10, 0.78)";
+        ctx.globalAlpha = p.region === "mouth-inner" ? 0.92 : p.region === "pupil" ? 0.9 : 0.78;
         ctx.beginPath();
         ctx.arc(px, py, p.region === "outline" ? 2.2 : 2.0, 0, Math.PI * 2);
         ctx.fill();
       }
 
+      ctx.globalAlpha = 1;
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
@@ -391,7 +390,7 @@ export function SyntheticAvatar({ speaking = true, sentenceId, className }: Prop
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
     };
-  }, [speaking]);
+  }, [speaking, ink]);
 
   return (
     <canvas
